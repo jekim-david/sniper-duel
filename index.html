@@ -193,7 +193,7 @@ if(!window.THREE){document.body.insertAdjacentHTML('beforeend','<p class="err">3
 
 const opts={time:'dusk',weather:'clear',gauge:false};
 /* auto-update: on the hosted copy, compare this build stamp with the file on the server and reload to the newest one */
-const BUILD='20261205-012730';
+const BUILD='20261205-014024';
 const checkUpdate=()=>{if(!/\.github\.io$/.test(location.hostname)||BUILD.indexOf('__')===0)return;
  fetch(location.pathname+'?_='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(t=>{const m=t.match(/const BUILD='([^']+)'/);if(!m||m[1]===BUILD||m[1].indexOf('__')===0)return;
   try{if(sessionStorage.getItem('sd_upd')===m[1])return;sessionStorage.setItem('sd_upd',m[1]);}catch(e){}location.replace(location.pathname+'?v='+m[1]);}).catch(()=>{});};
@@ -693,9 +693,9 @@ function startCine(kind,o){
   if(!bulletMesh)bulletMesh=makeBulletMesh();
   scene.add(bulletMesh);bulletMesh.visible=false;
   /* the death cam opens on the shooter: a wide shot of the building, pushing in to the enemy on its roof as it fires */
-  const tm={death:[.8,2.4,2],kill:[.8,2.4,2.4],wound:[.6,2,2.4],miss:[.5,1.6,o.impact?2:.7]}[kind];
-  const C=Object.assign({kind,t:0,est:kind==='death'?2.6:0,pre:tm[0],fly:tm[1],post:tm[2],landed:false,fired:false,phase:kind==='death'?'shooter':'scope'},o);C.dur=C.est+C.pre+C.fly+C.post;
-  C.dir=C.to.clone().sub(C.from);C.D=C.dir.length();C.dir.divideScalar(C.D);
+  const tm={death:[.8,1.8,2.4],kill:[.8,2.4,2.4],wound:[.6,2,2.4],miss:[.5,1.6,o.impact?2:.7]}[kind];
+  const C=Object.assign({kind,t:0,est:kind==='death'?2.6:0,pre:tm[0],fly:tm[1],inc:kind==='death'?2.2:0,post:tm[2],landed:false,fired:false,phase:kind==='death'?'shooter':'scope'},o);C.dur=C.est+C.pre+C.fly+C.inc+C.post;
+  C.dir=C.to.clone().sub(C.from);C.D=C.dir.length();C.dir.divideScalar(C.D);C.incD=Math.min(60,C.D*.4);
   if(C.path){C.cum=[0];for(let i=1;i<C.path.length;i++)C.cum.push(C.cum[i-1]+C.path[i].distanceTo(C.path[i-1]));}
   C.side=new THREE.Vector3().crossVectors(C.dir,new THREE.Vector3(0,1,0)).normalize();
   if(C.est){
@@ -729,12 +729,20 @@ function updCine(dt){
     C.phase='scope';cineCam.position.copy(C.from);cineCam.fov=2*Math.atan(2.4/C.D)/D2R;cineCam.lookAt(C.to);
   }else if(tf<C.fly){
     C.phase='fly';
-    const u=tf/C.fly,s=Math.min(u<.8?u/.8*.97:.97+(u-.8)/.2*.03,.9995);
+    const u=tf/C.fly,s=C.inc?u*(1-C.incD/C.D):Math.min(u<.8?u/.8*.97:.97+(u-.8)/.2*.03,.9995);   /* my death: follow it until the last stretch */
     const bp=C.path?pathAt(C,s):C.from.clone().lerp(C.to,s),ahead=C.path?pathAt(C,Math.min(1,s+.01)):C.to.clone();
     const dv=ahead.clone().sub(bp);const dl=dv.length();if(dl>1e-4)dv.divideScalar(dl);else dv.copy(C.dir);
     bulletMesh.visible=true;bulletMesh.position.copy(bp);bulletMesh.lookAt(bp.clone().add(dv));bulletMesh.rotateZ(tf*25);
     cineCam.fov=50;cineCam.position.copy(bp).addScaledVector(dv,-.8).addScaledVector(C.side,.25);cineCam.position.y+=.08;
     cineCam.lookAt(bp.clone().addScaledVector(dv,2));
+  }else if(tf<C.fly+C.inc){
+    /* turn around: from just behind me, the bullet comes in out of the enemy's building and closes on me */
+    C.phase='incoming';
+    const u=(tf-C.fly)/C.inc,left=C.incD*Math.pow(1-u,1.6)+.25,bp=C.to.clone().addScaledVector(C.dir,-left);
+    bulletMesh.visible=true;bulletMesh.position.copy(bp);bulletMesh.lookAt(C.to);bulletMesh.rotateZ(tf*25);
+    C.bp=bp;
+    cineCam.position.copy(C.to).addScaledVector(C.dir,2.4).addScaledVector(C.side,.9);cineCam.position.y+=.55;
+    cineCam.fov=30;cineCam.lookAt(C.from.clone().lerp(C.to,.97));
   }else{
     C.phase='hit';
     const body=C.kind!=='miss';
@@ -744,7 +752,7 @@ function updCine(dt){
       if(C.kind==='death'){sndCrack();sndImpact(.7);}else if(body){if(C.kind==='kill')C.e.fallHold=false;sndImpact(.6);}else if(C.impact)sndImpact(.35);
       if(C.bone){const m=new THREE.Mesh(woundG,woundMat);m.position.copy(C.to);scene.add(m);C.bone.attach(m);}   /* a wound mark stays on the body part that was hit */
     }
-    const since=tf-C.fly,k=since/C.post,a=.7+k*.6,r=(body?2.3:4)+k*(body?.8:2);   /* start close on the hit, then pull back while orbiting */
+    const since=tf-C.fly-C.inc,k=since/C.post,a=.7+k*.6,r=(body?2.3:4)+k*(body?.8:2);   /* start close on the hit, then pull back while orbiting */
     const look=C.kind==='wound'||C.kind==='kill'?C.to.clone().lerp(C.e.torso,.45):C.to.clone();   /* keep the whole body in frame */
     if(C.kind==='miss'&&!C.impact){const end=C.path[C.path.length-1];cineCam.position.copy(end).addScaledVector(C.dir,-6);cineCam.fov=50;cineCam.lookAt(end);}
     else{cineCam.position.copy(look).addScaledVector(C.dir,(C.kind==='death'?1:-1)*Math.cos(a)*r)   /* my death is seen from behind me, over the parapet */.addScaledVector(C.side,Math.sin(a)*r);cineCam.position.y+=(body?.3:.8)+k*.3;
@@ -804,7 +812,16 @@ function drawCineOverlay(){
       c.fillStyle=`rgba(255,106,92,${a})`;c.font='700 16px '+FONT;c.textAlign='center';c.fillText('적 '+C.e.num,x,y-rr-31);
     }
   }
-  if(C.kind==='death'&&C.phase==='hit'){c.fillStyle=`rgba(140,10,5,${Math.min(.35,(C.t-C.est-C.pre-C.fly)*.3)})`;c.fillRect(0,0,W,H);}
+  if(C.kind==='death'&&C.phase==='hit'){c.fillStyle=`rgba(140,10,5,${Math.min(.35,(C.t-C.est-C.pre-C.fly-C.inc)*.3)})`;c.fillRect(0,0,W,H);}
+  if(C.phase==='incoming'){   /* tracer from the shooter's building to the bullet, and the shooter ringed */
+    const f=C.from.clone().project(cineCam),b=C.bp.clone().project(cineCam);
+    const fx=(f.x+1)/2*W,fy=(1-f.y)/2*H,bx=(b.x+1)/2*W,by=(1-b.y)/2*H;
+    if(f.z<1&&b.z<1){const g=c.createLinearGradient(fx,fy,bx,by);g.addColorStop(0,'rgba(255,210,140,0)');g.addColorStop(1,'rgba(255,230,180,.95)');
+      c.strokeStyle=g;c.lineWidth=3;c.beginPath();c.moveTo(fx,fy);c.lineTo(bx,by);c.stroke();
+      c.fillStyle='#fff3d6';c.beginPath();c.arc(bx,by,4,0,TAU);c.fill();}
+    if(f.z<1){const rr=14+4*Math.sin(C.t*9);c.strokeStyle='rgba(255,74,61,.95)';c.lineWidth=2.5;c.beginPath();c.arc(fx,fy,rr,0,TAU);c.stroke();
+      c.font='700 16px '+FONT;c.textAlign='center';c.lineWidth=4;c.strokeStyle='rgba(8,10,14,.8)';const lb='적 '+C.e.num+' · '+Math.round(C.D)+'m';c.strokeText(lb,fx,fy-rr-8);c.fillStyle='#ff6a5c';c.fillText(lb,fx,fy-rr-8);}
+  }
   if(C.phase==='hit'&&C.kind!=='death'&&(C.kind!=='miss'||C.impact)){   /* ring the spot the bullet struck, named by body part */
     const v=C.to.clone().project(cineCam);
     if(v.z<1){const x=(v.x+1)/2*W,y=(1-v.y)/2*H,rr=13+3*Math.sin(C.t*8),rgb=C.kind==='kill'?'255,74,61':C.kind==='wound'?'255,176,32':'80,220,255';
@@ -821,9 +838,9 @@ function drawCineOverlay(){
   const w0=c.measureText(head).width;
   c.font='600 15px '+FONT;c.fillStyle='#f3efe6';
   const D=Math.round(C.D)+'m',hitInfo={death:'명중 · '+D+' 거리에서',kill:C.part+' 명중 · 적 '+(C.e&&C.e.num)+' 제거 · '+D,wound:C.part+' 명중 · 적 '+(C.e&&C.e.num)+' 치명상 아님',miss:C.impact?'빗나감'+(C.note?' · '+C.note:''):'빗나감 · 탄이 멀리 날아갔어요'}[C.kind];
-  const info=C.phase==='shooter'?'적 '+C.e.num+' · '+D+' 떨어진 건물 '+(C.e.level>=2?'창문':'옥상')+'에서 발사':C.phase==='scope'?(C.kind==='death'?'적 '+C.e.num+' 스코프 시점':'내 스코프 시점 · 시간 정지'):C.phase==='fly'?'시간 정지 · 슬로모션 · '+D:hitInfo;
+  const info=C.phase==='shooter'?'적 '+C.e.num+' · '+D+' 떨어진 건물 '+(C.e.level>=2?'창문':'옥상')+'에서 발사':C.phase==='scope'?(C.kind==='death'?'적 '+C.e.num+' 스코프 시점':'내 스코프 시점 · 시간 정지'):C.phase==='fly'?(C.kind==='death'?'슬로모션 · 나에게 날아오는 탄 · '+D:'시간 정지 · 슬로모션 · '+D):C.phase==='incoming'?'적 '+C.e.num+'의 건물에서 날아온 탄 · '+D:hitInfo;
   c.fillText(info,x0+w0+14,bh/2+6);
-  c.textAlign='right';c.font='500 13px '+FONT;c.fillStyle='rgba(243,239,230,.7)';c.fillText('화면을 누르면 건너뛰기',W-16,H-bh/2+5);
+  if(C.kind!=='death'){c.textAlign='right';c.font='500 13px '+FONT;c.fillStyle='rgba(243,239,230,.7)';c.fillText('화면을 누르면 건너뛰기',W-16,H-bh/2+5);}
 }
 
 /* player shooting */
@@ -1355,7 +1372,7 @@ function inLens(x,y){
   if(S.mode==='bino'){const r=m*.4,off=Math.min(r*.55,(W/2-r)*.9+r*.2);return Math.hypot(x-cx+off,y-cy)<r||Math.hypot(x-cx-off,y-cy)<r;}
   return false;
 }
-cv.addEventListener('pointerdown',e=>{if(S.cine){endCine();return;}try{cv.setPointerCapture(e.pointerId);}catch(x){}ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY,lens:inLens(e.clientX,e.clientY)});if(ptrs.size===2){pinch0=pdist();mag0=S.mags[S.mode];}});
+cv.addEventListener('pointerdown',e=>{if(S.cine){if(S.cine.kind!=='death')endCine();return;}   /* my death always plays to the end */try{cv.setPointerCapture(e.pointerId);}catch(x){}ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY,lens:inLens(e.clientX,e.clientY)});if(ptrs.size===2){pinch0=pdist();mag0=S.mags[S.mode];}});
 cv.addEventListener('pointermove',e=>{
   const p=ptrs.get(e.pointerId);if(!p||!S.running)return;
   if(ptrs.size===1&&!p.lens){const k=fovV/H;S.yaw-=(e.clientX-p.x)*k;S.pitch=clamp(S.pitch-(e.clientY-p.y)*k,-1,.55);}
@@ -1366,7 +1383,7 @@ for(const ev of ['pointerup','pointercancel'])cv.addEventListener(ev,e=>{ptrs.de
 cv.addEventListener('wheel',e=>{e.preventDefault();if(S.running)setMag(S.mags[S.mode]*(e.deltaY<0?1.12:1/1.12));},{passive:false});
 addEventListener('keydown',e=>{
   if(!S.running||e.repeat)return;
-  if(S.cine){if(e.code==='Space'||e.key==='Escape'){e.preventDefault();endCine();}return;}
+  if(S.cine){if((e.code==='Space'||e.key==='Escape')&&S.cine.kind!=='death'){e.preventDefault();endCine();}return;}
   if(e.code==='Space'){e.preventDefault();fire();}
   else if(e.key==='Shift'){if(!e.repeat)toggleBreath();}
   else if(e.key==='1')setMode('eye');else if(e.key==='2')setMode('bino');else if(e.key==='3')setMode('scope');
