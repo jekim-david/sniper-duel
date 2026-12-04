@@ -229,7 +229,7 @@ const opts={time:'dusk',weather:'clear',gauge:false,hero:'m',gun:'bolt',city:'ny
 try{const c=localStorage.getItem('sniperDuel.city');if(c==='nyc'||c==='seoul'||c==='dubai'||c==='london')opts.city=c;}catch(e){}
 try{const h=localStorage.getItem('sniperDuel.hero');if(h==='m'||h==='f')opts.hero=h;const gn=localStorage.getItem('sniperDuel.gun');if(gn==='bolt'||gn==='supp'||gn==='heavy')opts.gun=gn;}catch(e){}
 /* auto-update: on the hosted copy, compare this build stamp with the file on the server and reload to the newest one */
-const BUILD='20261205-034522';
+const BUILD='20261205-040049';
 const checkUpdate=()=>{if(!/\.github\.io$/.test(location.hostname)||BUILD.indexOf('__')===0)return;
  fetch(location.pathname+'?_='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(t=>{const m=t.match(/const BUILD='([^']+)'/);if(!m||m[1]===BUILD||m[1].indexOf('__')===0)return;
   try{if(sessionStorage.getItem('sd_upd')===m[1])return;sessionStorage.setItem('sd_upd',m[1]);}catch(e){}location.replace(location.pathname+'?v='+m[1]);}).catch(()=>{});};
@@ -342,82 +342,147 @@ function gcyl(x,y0,z,rt,rb,h,col,seg,win,ry){const g=new THREE.CylinderGeometry(
 function solid(x0,y0,z0,x1,y1,z1){boxesArr.push(Math.min(x0,x1),y0,Math.min(z0,z1),Math.max(x0,x1),y1,Math.max(z0,z1));}
 const own=m=>{m.userData.own=true;return m;};
 
-/* Seoul: Namsan rises to the north-west, the N Seoul Tower on its summit */
-const NAM={x:-355,z:-1094,r:400};
-function buildNamsan(){
+/* Landmarks are real places in the game: each one registers sniper perches (LMBS), so enemies can hide on it,
+   and moves between its perches after a near miss. Layouts follow the real sites, scaled to their true heights. */
+let LMBS=[];
+const V3=(x,y,z)=>new THREE.Vector3(x,y,z);
+const lm=(name,x,z,hw,hd,top,spots)=>{const b={name,x,z,hw,hd,top,base:0,lm:true,spots};LMBS.push(b);return b;};
+const GREEN=[.2,.32,.17],ASPH=[.2,.2,.21],TREE=[.18,.3,.15];
+function trees(x0,x1,z,step,skip){const s=new THREE.SphereGeometry(1,8,6);for(let x=x0;x<=x1;x+=step){if(skip&&skip(x))continue;gcyl(x,0,z,.4,.5,4,[.25,.19,.13],5);pushGeo(s,M4(x,8,z,0,4.5,5,4.5),TREE.map(v=>v*R(.85,1.15)));}s.dispose();}
+
+/* ---- Seoul: from the south bank of the Han, over the river and its bridges, to Namsan and the N Seoul Tower ---- */
+const NAM={x:-140,z:-900,rx:380,rz:320,h:243};
+const HAN={near:-175,far:-525};
+function buildSeoul(night){
+  /* riverside: Olympic-daero expressway, green Hangang park, the river ~350 m wide, the same on the far bank */
+  gbox(0,0,-137,3400,.5,26,ASPH);gbox(0,0,-162,3400,.3,25,GREEN);gbox(0,0,-538,3400,.3,26,GREEN);gbox(0,0,-564,3400,.5,26,ASPH);
+  trees(-900,900,-160,22);trees(-900,900,-540,22);
+  /* a girder bridge (Banpo-style, low deck on round piers) and a steel arch bridge (Hangang-style) */
+  gbox(-330,13,-350,30,2.4,440,[.6,.6,.62]);for(let z=-545;z<=-155;z+=39)gcyl(-330,0,z,4,4.5,13,[.55,.55,.57],10);
+  gbox(300,11,-350,24,2,440,[.62,.63,.66]);for(let z=-525;z<=-175;z+=117)gbox(300,0,z,20,11,7,[.55,.55,.57]);
+  {const t=new THREE.TorusGeometry(56,1.1,6,40,Math.PI);for(const zc of [-467,-350,-233])for(const s of [-1,1])pushGeo(t,M4(300+s*11,13,zc,Math.PI/2,1,.42,1),[.82,.84,.86]);t.dispose();
+   for(const zc of [-467,-350,-233])for(let k=-4;k<=4;k++){const dz=k*11,hh=Math.sqrt(Math.max(0,56*56-dz*dz))*.42;for(const s of [-1,1])gbox(300+s*11,13,zc+dz,.3,hh,.3,[.8,.82,.84]);}}
+  solid(-345,0,-570,-315,15,-130);solid(288,0,-570,312,13,-130);
+  /* Namsan: forested hill with a lower ridge to the east */
   const hs=new THREE.SphereGeometry(1,48,18,0,TAU,0,Math.PI/2);
-  pushGeo(hs,M4(NAM.x,0,NAM.z,.3,400,235,330),[.16,.24,.14]);pushGeo(hs,M4(NAM.x+260,0,NAM.z+60,-.2,330,120,240),[.18,.26,.16]);
-  solid(NAM.x-260,0,NAM.z-210,NAM.x+260,170,NAM.z+210);
-  /* the ring of mountains round the city, blue in the haze */
-  for(const [b,dd,sx,sy,sz] of [[-75,3000,800,420,600],[-45,3300,900,520,700],[-20,3400,700,560,600],[5,3100,650,380,500],[30,3300,900,470,650],[60,2900,700,360,560],[100,3200,800,300,600],[160,3000,900,350,700],[210,3300,800,420,600],[260,3000,700,380,600]]){
-    const a=b*D2R;pushGeo(hs,M4(Math.sin(a)*dd,0,-Math.cos(a)*dd,a,sx,sy,sz),[.2,.28,.25]);
-  }
+  pushGeo(hs,M4(NAM.x,0,NAM.z,0,NAM.rx,NAM.h,NAM.rz),[.15,.25,.13]);pushGeo(hs,M4(NAM.x+300,0,NAM.z+20,0,300,150,230),[.17,.27,.15]);
+  solid(NAM.x-260,0,NAM.z-200,NAM.x+260,150,NAM.z+200);solid(NAM.x-120,150,NAM.z-100,NAM.x+120,228,NAM.z+100);
+  for(const [b,dd,sx,sy,sz] of [[-75,3000,800,420,600],[-45,3300,900,520,700],[-20,3500,700,560,600],[25,3300,900,470,650],[60,2900,700,360,560],[110,3200,800,300,600],[170,3000,900,350,700],[230,3300,800,420,600],[290,3000,700,380,600]]){
+    const a=b*D2R;pushGeo(hs,M4(Math.sin(a)*dd,0,-Math.cos(a)*dd,a,sx,sy,sz),[.2,.28,.25]);}
   hs.dispose();
-  const y0=232,x=NAM.x,z=NAM.z;
-  gcyl(x,y0-2,z,16,18,14,[.84,.84,.8],24,true);                 /* base building */
-  gcyl(x,y0+12,z,5,6.8,136,[.93,.93,.9],20);                      /* concrete shaft */
-  gcyl(x,y0+144,z,15,12,7,[.86,.86,.84],32);                      /* observation decks */
-  gcyl(x,y0+151,z,16.5,16.5,9,[.2,.26,.33],32,true);
-  gcyl(x,y0+160,z,12,15,7,[.86,.86,.84],32);
-  for(let k=0;k<7;k++)gcyl(x,y0+167+k*10,z,2.6-k*.2,2.8-k*.2,10,k%2?[.94,.94,.92]:[.8,.14,.12],12);   /* red-and-white antenna */
-  solid(x-8,y0,z-8,x+8,y0+240,z+8);
+  /* N Seoul Tower (236.7 m on a 243 m summit): plaza building, tapering concrete shaft, three observation rings, red-and-white mast */
+  const y0=240,x=NAM.x,z=NAM.z;
+  gcyl(x,y0-3,z,20,22,15,[.86,.86,.82],28,true);
+  gcyl(x,y0+12,z,5.2,7,132,[.94,.94,.91],20);
+  gcyl(x,y0+144,z,15,13,6,[.9,.9,.88],36);gcyl(x,y0+150,z,16.5,16.5,10,[.22,.28,.35],36,true);gcyl(x,y0+160,z,12,15,7,[.9,.9,.88],36);gcyl(x,y0+167,z,8,9,3,[.8,.8,.78],24);
+  for(let k=0;k<7;k++)gcyl(x,y0+170+k*9.5,z,2.5-k*.25,2.7-k*.25,9.5,k%2?[.95,.95,.93]:[.82,.14,.12],12);
+  solid(x-7,y0,z-7,x+7,y0+236,z+7);
+  /* perches: mast-ring roof, the ledge above the glass deck, the plaza roof, two spots on the wooded slope facing me */
+  const d=V3(-x,0,-z).normalize(),surf=t=>NAM.h*Math.sqrt(Math.max(0,1-Math.pow(d.x*t/NAM.rx,2)-Math.pow(d.z*t/NAM.rz,2)));
+  lm('N서울타워',x,z,22,22,y0+175,[V3(x+d.x*10.6,y0+167,z+d.z*10.6),V3(x+d.x*15.8,y0+160,z+d.z*15.8),V3(x+d.x*18,y0+12,z+d.z*18)]);
+  lm('남산',x,z,140,120,surf(140)+20,[V3(x+d.x*140,surf(140)-.3,z+d.z*140),V3(x+d.x*235,surf(235)-.3,z+d.z*235),V3(x+d.x*190+40,surf(190)-.3,z+d.z*190)]);
 }
-/* Dubai: the Burj Khalifa to the north-north-east: a Y-shaped plan whose three wings step back in a spiral round a core,
-   then a tapering top and a long spire */
-const BURJ={x:280,z:-1330};
-function buildBurj(){
-  const {x,z}=BURJ,glass=[.68,.74,.82],tops=[[170,290,410,520],[200,320,440,555],[230,350,470,590]],lens=[88,70,52,34];
-  gbox(x,0,z,210,10,210,[.82,.79,.72]);
-  for(let j=0;j<3;j++){const a=j*TAU/3+Math.PI/2;for(let s=0;s<4;s++){const L=lens[s],w=34-s*4;gbox(x+Math.cos(a)*L/2,0,z-Math.sin(a)*L/2,L,tops[j][s],w,glass,a,true);}}
-  gcyl(x,0,z,26,30,640,glass,6,true);gcyl(x,640,z,18,23,60,glass,6,true);gcyl(x,700,z,11,15,45,[.76,.8,.86],6,true);
-  gcyl(x,745,z,.7,7,83,[.84,.86,.9],12);
-  solid(x-40,0,z-40,x+40,745,z+40);
+/* ---- Dubai: Downtown across the Burj Lake and the fountain, the Burj Khalifa (828 m) rising behind ---- */
+const BURJ={x:150,z:-700};
+function buildDubai(night){
+  const {x,z}=BURJ,glass=[.7,.76,.84],tops=[[170,290,410,520],[200,320,440,555],[230,350,470,590]],lens=[88,70,52,34];
+  /* Burj Lake with the fountain jets, the Dubai Mall to the west */
+  const lake=new THREE.Mesh(new THREE.CircleGeometry(1,48),own(new THREE.MeshPhongMaterial({color:0x2a6f86,shininess:90,specular:0x99bbcc})));
+  lake.rotation.x=-Math.PI/2;lake.scale.set(200,80,1);lake.position.set(80,.6,-490);scene.add(lake);
+  for(let k=0;k<14;k++){const a=k/14*Math.PI;gcyl(80+Math.cos(a)*120,.6,-490+Math.sin(a)*22,.6,1.6,R(10,26),[.9,.95,.97],6);}
+  gbox(-190,0,-640,190,28,130,[.86,.82,.74],0,true);gbox(-190,28,-640,150,6,90,[.78,.75,.68]);
+  /* the Burj: Y-shaped podium, three wings stepping back in a spiral round the hexagonal core, tapering top, spire */
+  gbox(x,0,z,210,12,210,[.84,.81,.74]);
+  for(let j=0;j<3;j++){const a=j*TAU/3+Math.PI/2;for(let s=0;s<4;s++){const L=lens[s],w=34-s*4;gbox(x+Math.cos(a)*L/2,0,z-Math.sin(a)*L/2,L,tops[j][s],w,glass,a,true);
+    for(const sd of [-1,1])gbox(x+Math.cos(a)*L/2-Math.sin(a)*sd*(w/2+.4),0,z-Math.sin(a)*L/2-Math.cos(a)*sd*(w/2+.4),L,tops[j][s],.6,[.82,.85,.9],a);}}   /* silver fins */
+  gcyl(x,0,z,26,30,640,glass,6,true);gcyl(x,640,z,18,23,60,glass,6,true);gcyl(x,700,z,11,15,45,[.78,.82,.88],6,true);
+  gcyl(x,745,z,.7,7,83,[.86,.88,.92],12);
+  solid(x-24,0,z-24,x+24,745,z+24);
+  /* the Address Downtown (curved crown) and the Emirates Towers on Sheikh Zayed Road */
+  gbox(-40,0,-560,36,250,36,[.66,.72,.78],0,true);gcyl(-40,250,-560,10,20,52,[.7,.76,.82],24,true);
+  blds.push({x:-40,z:-560,hw:18,hd:18,top:250,base:0});solid(-58,0,-578,-22,250,-542);
+  gcyl(560,0,-980,0,26,355,[.62,.68,.74],3,true);gcyl(610,0,-930,0,22,309,[.62,.68,.74],3,true);
+  /* perches on the terraces of the two wings that face me (each wing step's roof), and the tip of the lowest wing */
+  const sp=[];for(const j of [1,2]){const a=j*TAU/3+Math.PI/2,c=Math.cos(a),s_=-Math.sin(a);
+    for(let s=0;s<3;s++){const r=(lens[s]+lens[s+1])/2;sp.push(V3(x+c*r,tops[j][s],z+s_*r));}
+    sp.push(V3(x+c*(lens[0]-4),tops[j][0],z+s_*(lens[0]-4)));}
+  lm('부르즈 할리파',x,z,60,60,480,sp);
 }
-/* London: the Thames in front, the Palace of Westminster on the far bank with the Elizabeth Tower (Big Ben) at its end,
-   the London Eye on the near bank, the Shard further east */
-const LON={river:-760,palZ:-935,bbX:-140,eye:{x:110,z:-640},shard:{x:640,z:-1000}};
+/* ---- London: from the South Bank over the Thames to the Palace of Westminster and Big Ben,
+   Westminster Bridge beside it, the London Eye on my side of the river ---- */
+const LON={near:-235,far:-470,front:-485,bb:{x:-20,z:-497},bridgeX:23,eye:{x:200,z:-222},shard:{x:900,z:-1300}};
 let clockTex=null;
 function makeClockTex(){
   return canvasTex(256,256,x=>{
     x.fillStyle='#c8a64a';x.beginPath();x.arc(128,128,126,0,TAU);x.fill();
     x.fillStyle='#f4efdc';x.beginPath();x.arc(128,128,108,0,TAU);x.fill();
     x.strokeStyle='#1d1b18';x.lineWidth=3;x.beginPath();x.arc(128,128,100,0,TAU);x.stroke();
-    x.fillStyle='#1d1b18';x.font='bold 22px serif';x.textAlign='center';x.textBaseline='middle';
-    const R=['XII','I','II','III','IV','V','VI','VII','VIII','IX','X','XI'];
-    for(let i=0;i<12;i++){const a=i/12*TAU;x.fillText(R[i],128+Math.sin(a)*82,128-Math.cos(a)*82);}
-    x.lineCap='round';x.lineWidth=7;x.beginPath();x.moveTo(128,128);x.lineTo(128+Math.sin(5.3)*48,128-Math.cos(5.3)*48);x.stroke();
-    x.lineWidth=4;x.beginPath();x.moveTo(128,128);x.lineTo(128+Math.sin(.6)*78,128-Math.cos(.6)*78);x.stroke();
+    for(let i=0;i<60;i++){const a=i/60*TAU,r0=i%5?96:90;x.lineWidth=i%5?1.5:3;x.beginPath();x.moveTo(128+Math.sin(a)*r0,128-Math.cos(a)*r0);x.lineTo(128+Math.sin(a)*104,128-Math.cos(a)*104);x.stroke();}
+    x.fillStyle='#1d1b18';x.font='bold 21px serif';x.textAlign='center';x.textBaseline='middle';
+    const RN=['XII','I','II','III','IV','V','VI','VII','VIII','IX','X','XI'];
+    for(let i=0;i<12;i++){const a=i/12*TAU;x.fillText(RN[i],128+Math.sin(a)*74,128-Math.cos(a)*74);}
+    x.lineCap='round';x.lineWidth=7;x.beginPath();x.moveTo(128,128);x.lineTo(128+Math.sin(5.3)*44,128-Math.cos(5.3)*44);x.stroke();
+    x.lineWidth=4;x.beginPath();x.moveTo(128,128);x.lineTo(128+Math.sin(.6)*70,128-Math.cos(.6)*70);x.stroke();
   });
 }
 function buildLondon(night){
-  const stone=[.82,.73,.54],stone2=[.72,.63,.45],slate=[.27,.31,.3],gold=[.8,.66,.32],z0=LON.palZ;
-  /* Palace of Westminster: long river front, steep slate roof, a row of pinnacles, the central lantern */
-  gbox(-315,0,z0,300,26,55,stone,0,true);gbox(-315,26,z0,296,7,38,slate);
-  for(let x=-462;x<=-170;x+=9){gbox(x,26,z0+27,1.2,10,1.2,stone2);gbox(x,26,z0-27,1.2,8,1.2,stone2);}
-  gcyl(-315,26,z0,7,7,52,stone2,8,true);gcyl(-315,78,z0,0,7.5,20,slate,8);
-  /* Victoria Tower at the far end */
-  gbox(-478,0,z0,24,98,24,stone,0,true);for(const [dx,dz] of [[-11,-11],[11,-11],[-11,11],[11,11]])gbox(-478+dx,98,z0+dz,2,12,2,stone2);
-  /* Elizabeth Tower: shaft, clock stage, belfry, pinnacles, the slate spire and its gilt finial */
-  const bx=LON.bbX,bz=z0+8;
-  gbox(bx,0,bz,12,55,12,stone,0,true);gbox(bx,55,bz,13.6,15,13.6,stone2);gbox(bx,70,bz,11.6,9,11.6,[.58,.52,.38]);
-  for(const [dx,dz] of [[-5.5,-5.5],[5.5,-5.5],[-5.5,5.5],[5.5,5.5]])gbox(bx+dx,79,bz+dz,1.2,6,1.2,stone2);
-  {const g=new THREE.ConeGeometry(8.6,15,4);pushGeo(g,M4(bx,79+7.5,bz,Math.PI/4),slate);g.dispose();}
-  gcyl(bx,94,bz,.3,1.1,9,gold,8);
-  solid(bx-7,0,bz-7,bx+7,96,bz+7);solid(-466,0,z0-28,-164,30,z0+28);solid(-490,0,z0-12,-466,98,z0+12);
+  const stone=[.84,.75,.55],stone2=[.74,.65,.46],slate=[.26,.3,.29],gold=[.85,.7,.33],grey=[.62,.6,.56];
+  const F=LON.front,PX0=-380,PX1=-40,PC=(PX0+PX1)/2,PL=PX1-PX0;
+  /* Thames embankments with plane trees on my bank */
+  gbox(0,0,LON.near+4,3400,3,8,grey);gbox(0,0,LON.far-4,3400,3,8,grey);
+  trees(-800,800,LON.near+18,16,x=>Math.abs(x-LON.bridgeX)<20||Math.abs(x-LON.eye.x)<45);
+  /* Palace of Westminster: 340 m river front, buttresses and pinnacles, projecting bays, slate roof, central spire */
+  gbox(PC,0,F-30,PL,28,60,stone,0,true);gbox(PC,28,F-34,PL-6,8,44,slate);
+  for(let x=PX0+4;x<=PX1-4;x+=8.5){gbox(x,0,F+.6,1.3,31,1.2,stone2);gbox(x,31,F+.6,.9,6,.9,stone2);}
+  for(const x of [PX0+34,PX0+102,PX1-102,PX1-34]){gbox(x,0,F+2,14,36,6,stone,0,true);for(const s of [-1,1])gbox(x+s*6.5,36,F+4,1.2,8,1.2,stone2);}
+  gcyl(PC,28,F-30,9,9,44,stone2,8,true);gcyl(PC,72,F-30,0,9.5,22,slate,8);
+  /* Victoria Tower (98 m) at the south end */
+  const vx=PX0-12,vz=F-20;
+  gbox(vx,0,vz,24,98,24,stone,0,true);for(const [dx,dz] of [[-10.5,-10.5],[10.5,-10.5],[-10.5,10.5],[10.5,10.5]])gbox(vx+dx,98,vz+dz,3,12,3,stone2);
+  gcyl(vx,98,vz,.3,.3,22,[.2,.2,.2],6);
+  solid(PX0,0,F-12,PX1,28,F);solid(PX0,0,F-60,PX1,36,F-12);solid(vx-12,0,vz-12,vx+12,98,vz+12);
+  /* the Elizabeth Tower (Big Ben, 96 m) at the north end: panelled shaft, clock stage with four 7 m dials, belfry, iron spire, gilt finial */
+  const bx=LON.bb.x,bz=LON.bb.z;
+  gbox(bx,0,bz,12,55,12,stone,0,true);
+  for(const o of [-4.5,-1.5,1.5,4.5]){gbox(bx+o,4,bz+6.05,.45,50,.3,stone2);gbox(bx+o,4,bz-6.05,.45,50,.3,stone2);gbox(bx+6.05,4,bz+o,.3,50,.45,stone2);gbox(bx-6.05,4,bz+o,.3,50,.45,stone2);}
+  gbox(bx,55,bz,13.6,14,13.6,stone2);gbox(bx,69,bz,11.6,8,11.6,[.62,.55,.4]);
+  for(let k=0;k<4;k++){const a=k*Math.PI/2;for(const o of [-3.2,0,3.2])gbox(bx+Math.sin(a)*5.85+Math.cos(a)*o,70.5,bz+Math.cos(a)*5.85-Math.sin(a)*o,Math.abs(Math.cos(a))>.5?1.8:.3,5,Math.abs(Math.cos(a))>.5?.3:1.8,[.1,.1,.1]);}
+  for(const [dx,dz] of [[-5.6,-5.6],[5.6,-5.6],[-5.6,5.6],[5.6,5.6]])gbox(bx+dx,77,bz+dz,1.3,6,1.3,stone2);
+  {const g=new THREE.ConeGeometry(8.2,13,4);pushGeo(g,M4(bx,77+6.5,bz,Math.PI/4),[.2,.24,.23]);g.dispose();}
+  gcyl(bx,83,bz,3.2,3.6,1,gold,8);gcyl(bx,90,bz,.25,1,6,gold,8);
+  solid(bx-6.9,0,bz-6.9,bx+6.9,69,bz+6.9);solid(bx-5.8,69,bz-5.8,bx+5.8,90,bz+5.8);
   if(!clockTex)clockTex=makeClockTex();
-  const cm=own(new THREE.MeshLambertMaterial({map:clockTex,emissive:0xfff2c8,emissiveMap:clockTex,emissiveIntensity:night?.9:.05}));
-  for(let k=0;k<4;k++){const a=k*Math.PI/2,f=new THREE.Mesh(new THREE.CircleGeometry(3.7,40),cm);f.position.set(bx+Math.sin(a)*6.86,62.5,bz+Math.cos(a)*6.86);f.rotation.y=a;scene.add(f);}
-  /* the London Eye on the near bank: rim, spokes, 32 capsules, hub and the A-frame legs */
-  const E=LON.eye,hy=72,R0=62,wm=own(new THREE.MeshLambertMaterial({color:0xe9ecef,emissive:0xbfd8ff,emissiveIntensity:night?.35:0})),eg=new THREE.Group();
-  const add=(geo,px,py,pz,rx,rz)=>{const o=new THREE.Mesh(geo,wm);o.position.set(px,py,pz);if(rx)o.rotation.x=rx;if(rz)o.rotation.z=rz;eg.add(o);return o;};
-  add(new THREE.TorusGeometry(R0,1.1,8,120),0,0,0);add(new THREE.TorusGeometry(R0-4,.5,6,120),0,0,0);
-  for(let k=0;k<32;k++){const a=k/32*TAU;add(new THREE.CylinderGeometry(.12,.12,R0,4),Math.cos(a)*R0/2,Math.sin(a)*R0/2,0,0,a-Math.PI/2);
-    const cp=add(new THREE.SphereGeometry(1.7,10,8),Math.cos(a)*(R0+1.6),Math.sin(a)*(R0+1.6),0);cp.scale.set(1.5,1,1);}
-  add(new THREE.CylinderGeometry(3,3,8,16),0,0,-2,Math.PI/2);
-  for(const s of [-1,1]){const leg=new THREE.Mesh(new THREE.CylinderGeometry(1.2,1.6,Math.hypot(30,hy),10),wm);leg.position.set(s*15,-hy/2,-14);leg.rotation.z=-s*Math.atan2(30,hy);leg.rotation.x=-.35;eg.add(leg);}
-  eg.position.set(E.x,hy,E.z);scene.add(eg);
-  /* the Shard: a slender glass pyramid */
+  const cm=own(new THREE.MeshLambertMaterial({map:clockTex,emissive:0xfff2c8,emissiveMap:clockTex,emissiveIntensity:night?.9:.08})),gm2=own(new THREE.MeshPhongMaterial({color:0xc9a443,shininess:80,specular:0xffe9a8}));
+  for(let k=0;k<4;k++){const a=k*Math.PI/2,px=bx+Math.sin(a)*6.86,pz=bz+Math.cos(a)*6.86;
+    const f=new THREE.Mesh(new THREE.CircleGeometry(3.5,40),cm);f.position.set(px,62,pz);f.rotation.y=a;scene.add(f);
+    const ring=new THREE.Mesh(new THREE.TorusGeometry(3.6,.28,6,40),gm2);ring.position.set(px+Math.sin(a)*.05,62,pz+Math.cos(a)*.05);ring.rotation.y=a;scene.add(ring);}
+  /* Westminster Bridge just north of Big Ben: seven shallow arches, green paint, stone piers, parapets and lamps */
+  const bg=[.27,.45,.35],X=LON.bridgeX,W_=LON.near-LON.far,span=W_/7,zm=(LON.near+LON.far)/2;
+  gbox(X,8,zm,26,1.8,W_+16,bg);
+  {const t=new THREE.TorusGeometry(span/2-1,1,6,30,Math.PI);for(let k=0;k<7;k++){const zc=LON.near-span/2-k*span;for(const s of [-1,1])pushGeo(t,M4(X+s*12.2,1,zc,Math.PI/2,1,.44,1),bg);}t.dispose();}
+  for(let k=1;k<7;k++)gbox(X,0,LON.near-k*span,28,8,5,grey);
+  for(const s of [-1,1]){gbox(X+s*12.6,9.8,zm,.5,1.2,W_+16,bg);for(let zz=LON.far+6;zz<=LON.near-6;zz+=24){gcyl(X+s*12.6,9.8,zz,.15,.2,5,[.15,.25,.2],6);gbox(X+s*12.6,14.8,zz,.8,1,.8,[.95,.88,.6]);}}
+  solid(X-13,0,LON.far-8,X+13,9.8,LON.near+8);
+  /* the London Eye (135 m) on my bank: rim, spokes, 32 glass capsules, hub, A-frame on the land side; turned to the river */
+  const E=LON.eye,hy=74,R0=61,wm=own(new THREE.MeshLambertMaterial({color:0xeef1f4,emissive:0xbfd8ff,emissiveIntensity:night?.35:0}));
+  const capM=own(new THREE.MeshPhongMaterial({color:0xcfe3ef,transparent:true,opacity:.45,shininess:90,specular:0xffffff,depthWrite:false}));
+  const eg=new THREE.Group();
+  const add=(geo,m,px,py,pz,rx,rz)=>{const o=new THREE.Mesh(geo,m);o.position.set(px,py,pz);if(rx)o.rotation.x=rx;if(rz)o.rotation.z=rz;eg.add(o);return o;};
+  add(new THREE.TorusGeometry(R0,1.2,8,128),wm,0,0,0);add(new THREE.TorusGeometry(R0-5,.5,6,128),wm,0,0,0);
+  const caps=[];
+  for(let k=0;k<32;k++){const a=k/32*TAU;add(new THREE.CylinderGeometry(.12,.12,R0,4),wm,Math.cos(a)*R0/2,Math.sin(a)*R0/2,0,0,a-Math.PI/2);
+    const cp=add(new THREE.SphereGeometry(2.2,14,10),capM,Math.cos(a)*(R0+2.6),Math.sin(a)*(R0+2.6),0);cp.scale.set(1.8,1.1,1.1);caps.push(cp);}
+  add(new THREE.CylinderGeometry(3.4,3.4,9,16),wm,0,0,2,Math.PI/2);
+  for(const s of [-1,1]){const leg=new THREE.Mesh(new THREE.CylinderGeometry(1.3,1.8,Math.hypot(30,hy),10),wm);leg.position.set(s*15,-hy/2,16);leg.rotation.z=-s*Math.atan2(30,hy);leg.rotation.x=.4;eg.add(leg);}
+  eg.position.set(E.x,hy,E.z);eg.rotation.y=-.45;scene.add(eg);eg.updateMatrixWorld(true);
+  /* County Hall beside it, the Shard far to the east */
+  gbox(E.x+120,0,E.z+60,110,30,60,[.8,.75,.66],0,true);gbox(E.x+120,30,E.z+60,104,6,50,[.35,.36,.38]);solid(E.x+65,0,E.z+30,E.x+175,30,E.z+90);
   {const g=new THREE.ConeGeometry(30,306,4,6);pushGeo(g,M4(LON.shard.x,153,LON.shard.z,Math.PI/4),[.62,.7,.79],{u:6,v:10});g.dispose();solid(LON.shard.x-22,0,LON.shard.z-22,LON.shard.x+22,250,LON.shard.z+22);}
+  /* perches: Big Ben's belfry ledge (front and sides), the palace roof walkway, Victoria Tower's top, capsules near the top of the Eye */
+  lm('빅벤',bx,bz,7,7,96,[V3(bx,69,bz+6.4),V3(bx+6.4,69,bz),V3(bx-6.4,69,bz)]);
+  lm('국회의사당',PC,F-15,PL/2,20,40,[V3(PX0+50,28,F-4),V3(PC,28,F-4),V3(PX1-60,28,F-4),V3(vx,98,vz+10.5)]);
+  const cw=[];for(const k of [7,8,9,5,11,3]){const p=new THREE.Vector3();caps[k].getWorldPosition(p);p.y-=1.4;cw.push(p);}
+  lm('런던 아이',E.x,E.z,55,12,hy+R0+6,cw);
 }
 const near=(cx,cz,x,z,r)=>Math.hypot(cx-x,cz-z)<r;
 /* keep a clear line of sight from my roof to a landmark: buildings within a few degrees of its bearing stay low */
@@ -426,25 +491,25 @@ const CITIES={
   nyc:{name:'뉴욕',sub:'뉴욕 빌딩숲',ground:0x2a2b2f,pal:PAL_NYC,water:[[-1025,0,270,12000]],
     skip:cx=>cx+23>-1160&&cx-23<-890,
     height:cx=>{if(cx<-1000)return R(8,38);return null;}},
-  seoul:{name:'서울',sub:'서울 도심 · 남산타워',ground:0x2c2e2b,water:[[0,1000,12000,560]],
-    pal:[[.84,.83,.8],[.72,.72,.7],[.6,.62,.64],[.52,.6,.68],[.78,.74,.66],[.66,.58,.5],[.44,.52,.6],[.9,.88,.84]],
-    skip:(cx,cz)=>near(cx,cz,NAM.x,NAM.z,NAM.r+40)||Math.abs(cz-1000)<300,
-    height:(cx,cz)=>{const core=Math.max(0,1-Math.hypot(cx+250,cz+300)/600);let h=rng()<.32?R(40,95):R(12,42);h+=core*rng()*rng()*150;if(rng()<.015+core*.04)h=R(150,250);return sightCap(cx,cz,NAM.x,NAM.z,7,h,R(20,45));},
-    landmark:buildNamsan},
-  dubai:{name:'두바이',sub:'두바이 도심 · 부르즈 할리파',ground:0xa8916c,water:[[-4150,0,6000,12000]],
+  seoul:{name:'서울',sub:'서울 · 한강과 남산타워',rangeMax:780,ground:0x2c2e2b,water:[[0,(HAN.near+HAN.far)/2,12000,HAN.near-HAN.far]],
+    pal:[[.88,.87,.84],[.84,.83,.8],[.76,.76,.74],[.62,.64,.66],[.52,.6,.68],[.8,.76,.68],[.9,.88,.84],[.7,.66,.6]],
+    skip:(cx,cz)=>(cz<-100&&cz>-600)||Math.pow((cx-NAM.x)/(NAM.rx+40),2)+Math.pow((cz-NAM.z)/(NAM.rz+40),2)<1||near(cx,cz,NAM.x+300,NAM.z+20,280),
+    height:(cx,cz)=>{let h=rng()<.5?R(40,78):R(12,38);if(rng()<.05)h=R(110,220);   /* apartment slabs and offices */
+      return sightCap(cx,cz,NAM.x,NAM.z,6,h,R(20,40));},
+    landmark:buildSeoul},
+  dubai:{name:'두바이',sub:'두바이 다운타운 · 부르즈 할리파',ground:0xa8916c,water:[[-4150,0,6000,12000]],
     pal:[[.62,.72,.8],[.55,.66,.76],[.8,.82,.85],[.86,.8,.68],[.72,.68,.6],[.45,.58,.7],[.9,.88,.84]],
-    skip:(cx,cz)=>cx<-1150||near(cx,cz,BURJ.x,BURJ.z,110)||(Math.hypot(cx,cz)>320&&rng()<.22),
-    height:(cx,cz)=>{const core=Math.max(0,1-Math.hypot(cx-BURJ.x,cz-BURJ.z)/750);let h=rng()<.35?R(70,190):R(18,55);h+=core*rng()*160;if(rng()<.03+core*.06)h=R(200,330);
-      if(Math.hypot(cx,cz)<750)h=Math.min(h,R(90,170));   /* nearer towers stay well under the Burj */
-      return sightCap(cx,cz,BURJ.x,BURJ.z,6,h,R(30,70));},
-    landmark:buildBurj},
-  london:{name:'런던',sub:'런던 도심 · 빅벤',ground:0x2b2c2e,water:[[0,LON.river,12000,220]],
+    skip:(cx,cz)=>cx<-1150||near(cx,cz,BURJ.x,BURJ.z,130)||(Math.abs((cx-80)/230)**2+Math.abs((cz+490)/110)**2<1)||(cx>-310&&cx<-70&&cz>-720&&cz<-560)||near(cx,cz,-40,-560,40)||near(cx,cz,585,-955,80)||(Math.hypot(cx,cz)>320&&rng()<.22),
+    height:(cx,cz)=>{let h=rng()<.35?R(70,180):R(18,55);if(rng()<.03)h=R(200,300);
+      if(Math.hypot(cx,cz)<760)h=Math.min(h,R(80,160));
+      return sightCap(cx,cz,BURJ.x,BURJ.z,7,h,R(25,60));},
+    landmark:buildDubai},
+  london:{name:'런던',sub:'런던 · 템스강과 빅벤',ground:0x2b2c2e,water:[[0,(LON.near+LON.far)/2,12000,LON.near-LON.far]],
     pal:[[.86,.82,.72],[.78,.74,.64],[.6,.36,.28],[.52,.3,.24],[.62,.63,.64],[.5,.52,.55],[.5,.6,.68],[.82,.78,.7]],
-    skip:(cx,cz)=>Math.abs(cz-LON.river)<140||(cx>-520&&cx<-120&&cz>-1000&&cz<-870)||near(cx,cz,LON.eye.x,LON.eye.z,80)||near(cx,cz,LON.shard.x,LON.shard.z,60),
-    height:(cx,cz)=>{let h=rng()<.3?R(36,72):R(10,30);if(rng()<.03)h=R(90,170);
-      const toB=Math.abs(relAng((Math.atan2(cx,-cz)/D2R+360)%360,(Math.atan2(LON.bbX,-LON.palZ)/D2R+360)%360));
-      if(toB<5)h=Math.min(h,R(14,40));   /* keep the line of sight to Big Ben open */
-      return h;},
+    skip:(cx,cz)=>(cz<LON.near+45&&cz>LON.far-45)||(cx>-430&&cx<70&&cz>-690&&cz<LON.far)||near(cx,cz,LON.eye.x,LON.eye.z,95)||near(cx,cz,LON.eye.x+120,LON.eye.z+60,85)||near(cx,cz,LON.shard.x,LON.shard.z,60),
+    height:(cx,cz)=>{let h=rng()<.22?R(30,58):R(12,28);if(Math.hypot(cx,cz)>950&&rng()<.05)h=R(80,150);
+      if(cz<LON.far&&cz>-1050&&cx>-600&&cx<200)h=Math.min(h,R(14,24));   /* low Westminster streets behind the palace, so it stands out */
+      h=sightCap(cx,cz,LON.bb.x,LON.bb.z,8,h,R(14,30));return sightCap(cx,cz,LON.eye.x,LON.eye.z,12,h,R(14,30));},
     landmark:buildLondon}
 };
 const city=()=>CITIES[opts.city]||CITIES.nyc;
@@ -493,7 +558,7 @@ function buildWorld(seed){
   const rm=new THREE.MeshPhongMaterial({color:opts.city==='dubai'?0x2a6a7a:0x34505f,shininess:70,specular:0x777777});rm.userData.own=true;
   for(const [wx,wz,ww,wd] of CY.water){const river=new THREE.Mesh(new THREE.PlaneGeometry(ww,wd),rm);river.rotation.x=-Math.PI/2;river.position.set(wx,.4,wz);scene.add(river);}
 
-  G={p:[],n:[],u:[],c:[]};boxesArr=[];blds=[];
+  G={p:[],n:[],u:[],c:[]};boxesArr=[];blds=[];LMBS=[];
   const Sg=64,Bk=46;
   for(let gx=-25;gx<=25;gx++)for(let gz=-25;gz<=25;gz++){
     const cx=gx*Sg,cz=gz*Sg,r=Math.hypot(cx,cz);
@@ -558,10 +623,22 @@ function los(a,b){const d=b.clone().sub(a),L=d.length();d.divideScalar(L);return
 
 /* enemies */
 function placeEnemies(){
-  const eye=new THREE.Vector3(0,EYE_AIM,0),[r0,r1]=env.Wt.range;
+  const eye=new THREE.Vector3(0,EYE_AIM,0),r0=env.Wt.range[0],r1=Math.max(env.Wt.range[1],city().rangeMax||0);
   const cands=blds.filter(b=>{const d=Math.hypot(b.x,b.z);return d>r0&&d<r1&&b.top>35&&b.top<240;});
   for(let i=cands.length-1;i>0;i--){const j=(rng()*(i+1))|0;[cands[i],cands[j]]=[cands[j],cands[i]];}
   const picked=[];
+  /* the city's landmarks come first: one sniper on a landmark perch (two from 4 enemies up), on different landmarks where there are several */
+  if(LMBS.length){
+    const lmN=Math.min(ENEMY_N,ENEMY_N>=4?2:1),pc=[];LMBS.forEach(L=>L.spots.forEach((p,i)=>pc.push({L,i,p})));
+    for(let i=pc.length-1;i>0;i--){const j=(rng()*(i+1))|0;[pc[i],pc[j]]=[pc[j],pc[i]];}
+    for(const pass of [0,1])for(const c of pc){
+      if(picked.length>=lmN)break;
+      if(picked.some(q=>q.b===c.L&&(pass===0||q.p.distanceTo(c.p)<4)))continue;
+      const torso=c.p.clone();torso.y+=.74;const dist=torso.distanceTo(eye),el=Math.asin((torso.y-eye.y)/dist)/D2R;
+      if(el<-14||el>30||!los(eye,torso))continue;
+      picked.push({b:c.L,p:c.p.clone(),brg:((Math.atan2(c.p.x,-c.p.z)/D2R)+360)%360,dist,lmIdx:c.i});
+    }
+  }
   /* enemies sit in front of my parapet (within ±ARC of north), so I always look out over it */
   for(const [sep,arc] of [[65,ARC],[35,ARC],[0,ARC],[0,180]]){
     for(const b of cands){
@@ -579,15 +656,20 @@ function placeEnemies(){
       picked.push({b,p,brg,dist});
     }
   }
-  picked.forEach((q,i)=>{const e=makeEnemy(q,i%2?TYPES[2]:TYPES[i%4?1:0]);   /* scouts and veterans in turn */e.idx=i;e.num=i+1;e.bld=q.b;e.roof=q.p.clone();e.level=0;e.moving=0;e.esc=null;e.wounds=0;enemies.push(e);
+  picked.forEach((q,i)=>{const e=makeEnemy(q,i%2?TYPES[2]:TYPES[i%4?1:0]);   /* scouts and veterans in turn */e.idx=i;e.num=i+1;e.bld=q.b;e.roof=q.p.clone();e.level=q.lmIdx!=null?100+q.lmIdx:0;e.moving=0;e.esc=null;e.wounds=0;enemies.push(e);
     /* most snipers hide in an open window on the facade facing the player instead of on the roof */
-    if(rng()<.75){const ws=enemySpots(e).filter(s=>s.n);if(ws.length)placeEnemyAt(e,ws[(rng()*ws.length)|0]);}
+    if(!q.b.lm&&rng()<.75){const ws=enemySpots(e).filter(s=>s.n);if(ws.length)placeEnemyAt(e,ws[(rng()*ws.length)|0]);}
     attachEnemy(e);});
 }
 /* after a near miss the enemy slips away and reappears on another floor of the same building (a fire escape on the facade facing the player, or back on the roof) */
 const escMat=new THREE.MeshLambertMaterial({color:0x5d5a55}),winDark=new THREE.MeshBasicMaterial({color:0x07080a});
 function enemySpots(e){
   const b=e.bld,eye=new THREE.Vector3(0,EYE_AIM,0),out=[];
+  if(b.lm){   /* on a landmark: another of its perches */
+    b.spots.forEach((p,i)=>{if(100+i===e.level)return;const torso=p.clone();torso.y+=.74;const el=Math.asin((torso.y-eye.y)/torso.distanceTo(eye))/D2R;
+      if(el>=-14&&el<=30&&los(eye,torso))out.push({p:p.clone(),level:100+i,n:null});});
+    return out;
+  }
   const d=Math.hypot(b.x,b.z),ux=-b.x/d,uz=-b.z/d,tx=Math.abs(ux)>1e-6?b.hw/Math.abs(ux):1e9,tz=Math.abs(uz)>1e-6?b.hd/Math.abs(uz):1e9;
   const xFace=tx<tz,t=Math.min(tx,tz),n=xFace?new THREE.Vector3(Math.sign(ux),0,0):new THREE.Vector3(0,0,Math.sign(uz));
   let fx=b.x+ux*t,fz=b.z+uz*t;
@@ -1171,7 +1253,7 @@ function drawCineOverlay(){
   const w0=c.measureText(head).width;
   c.font='600 15px '+FONT;c.fillStyle='#f3efe6';
   const D=Math.round(C.D)+'m',hitInfo={death:'명중 · '+D+' 거리에서',kill:C.part+' 명중 · 적 '+(C.e&&C.e.num)+' 제거 · '+D,wound:C.part+' 명중 · 적 '+(C.e&&C.e.num)+' 치명상 아님',miss:C.impact?'빗나감'+(C.note?' · '+C.note:''):'빗나감 · 탄이 멀리 날아갔어요'}[C.kind];
-  const info=C.phase==='shooter'?'적 '+C.e.num+' · '+D+' 떨어진 건물 '+(C.e.level>=2?'창문':'옥상')+'에서 발사':C.phase==='scope'?(C.kind==='death'?'적 '+C.e.num+' 스코프 시점':'내 스코프 시점 · 시간 정지'):C.phase==='fly'?(C.kind==='death'?'슬로모션 · 나에게 날아오는 탄 · '+D:'시간 정지 · 슬로모션 · '+D):C.phase==='incoming'?'적 '+C.e.num+'의 건물에서 날아온 탄 · '+D:hitInfo;
+  const info=C.phase==='shooter'?'적 '+C.e.num+' · '+D+' 떨어진 '+(C.e.bld.lm?C.e.bld.name:'건물 '+(C.e.level>=2?'창문':'옥상'))+'에서 발사':C.phase==='scope'?(C.kind==='death'?'적 '+C.e.num+' 스코프 시점':'내 스코프 시점 · 시간 정지'):C.phase==='fly'?(C.kind==='death'?'슬로모션 · 나에게 날아오는 탄 · '+D:'시간 정지 · 슬로모션 · '+D):C.phase==='incoming'?'적 '+C.e.num+'의 건물에서 날아온 탄 · '+D:hitInfo;
   c.fillText(info,x0+w0+14,bh/2+6);
   if(C.kind!=='death'){c.textAlign='right';c.font='500 13px '+FONT;c.fillStyle='rgba(243,239,230,.7)';c.fillText('화면을 누르면 건너뛰기',W-16,H-bh/2+5);}
 }
