@@ -192,7 +192,7 @@ if(!window.THREE){document.body.insertAdjacentHTML('beforeend','<p class="err">3
 
 const opts={time:'dusk',weather:'clear',gauge:false};
 /* auto-update: on the hosted copy, compare this build stamp with the file on the server and reload to the newest one */
-const BUILD='20261204-215529';
+const BUILD='20261204-220240';
 const checkUpdate=()=>{if(!/\.github\.io$/.test(location.hostname)||BUILD.indexOf('__')===0)return;
  fetch(location.pathname+'?_='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(t=>{const m=t.match(/const BUILD='([^']+)'/);if(!m||m[1]===BUILD||m[1].indexOf('__')===0)return;
   try{if(sessionStorage.getItem('sd_upd')===m[1])return;sessionStorage.setItem('sd_upd',m[1]);}catch(e){}location.replace(location.pathname+'?v='+m[1]);}).catch(()=>{});};
@@ -207,7 +207,8 @@ const TIMES={
 const WEATHER={clear:{fog:1,wind:[1,3],range:[230,640]},fog:{fog:4.2,wind:[.3,1.5],range:[180,420]},wind:{fog:1.15,wind:[6,10],range:[230,640]}};
 const TYPES=[{n:'정찰병',k:.35,acc:.4},{n:'정찰병',k:.45,acc:.45},{n:'베테랑',k:.9,acc:.7}];
 const LIM={eye:[1,1],bino:[2,30],scope:[4,90]};   /* the scope reaches three times as far as the binoculars */
-const DODGE_REAL=1;   /* seconds of real time to take cover from a shot the player saw coming */
+const INTRO_T=8;   /* the enemies' buildings are shown for the first seconds only */
+const DODGE_REAL=.5;   /* seconds of real time to take cover from a shot the player saw coming */
 const SPOTS=[-4.6,0,4.6],MOVE_T=1.6,MOVE_CD=6;   /* three sandbag nests on the bulkhead; crawl time and cooldown */
 const SAFE_T=5,FIRE_T=10;   /* seconds out of cover: safe until 5, aimed at until 10, then the enemies fire */
 
@@ -477,15 +478,15 @@ function enemyFire(e){
   const spr=makeSprite(0xffe2b0,true);spr.position.copy(e.flash.position);
   ebullets.push({spr,from:e.flash.position.clone(),to,t:0,dur:fly});
   startPov(e,hit,fly,to);
-  S.shotMarks=S.shotMarks.filter(m=>m.e!==e);S.shotMarks.push({e,life:6});
-  /* saw the muzzle flash through the binoculars or scope: slow time for the bullet's real flight (distance / speed) so there is a moment to take cover */
-  const seen=!S.cover&&inView(e.flash.position),vid=S.vid;
-  if(seen&&(!S.dodge||S.dodge.t>=S.dodge.dur))S.dodge={e,t:0,dur:fly,ts:Math.min(1,fly/DODGE_REAL)};   /* the bullet's flight is stretched (or kept) to one real second */
+  /* saw the muzzle flash through the binoculars or scope: exactly DODGE_REAL seconds of real time to take cover
+     (a short flight is slowed to fill it; a longer one is decided at that moment and the bullet flies on) */
+  const seen=!S.cover&&inView(e.flash.position),vid=S.vid;let dT=0,coverAt=null;
+  if(seen&&(!S.dodge||S.dodge.t>=S.dodge.dur)){const ts=Math.min(1,fly/DODGE_REAL);dT=DODGE_REAL*ts;S.dodge={e,t:0,dur:dT,ts};later(dT,()=>{coverAt=S.cover;});}
   later(fly,()=>{
-    if(S.dodge&&S.dodge.e===e)S.dodge=null;
     if(!S.running||S.over||vid!==S.vid)return;   /* shots cancelled by a kill cam never land */
-    if(seen&&S.cover)toast('회피 성공! 적 '+e.num+'의 탄을 피했어요');
-    if(hit&&!S.cover&&S.grace<=0)playerHit(e);else nearMiss(e,hit&&!S.cover&&S.grace>0?missPoint(e,false):(hit?null:to));
+    const cov=dT?(coverAt!==null?coverAt:S.cover):S.cover;
+    if(dT&&cov)toast('회피 성공! 적 '+e.num+'의 탄을 피했어요');
+    if(hit&&!cov&&S.grace<=0)playerHit(e);else nearMiss(e,hit&&!cov&&S.grace>0?missPoint(e,false):(hit?null:to));
   });
   later(e.dist/343,()=>{if(vid===S.vid)sndShot(e.dist);});
 }
@@ -830,8 +831,7 @@ function measure(){
   if(!S.running||S.mode==='eye')return;
   const r=rangeNow();if(r.t==null){toast('영점 실패: 거리를 잴 수 없어요');return;}
   S.zero=clamp(Math.round(r.t/25)*25,100,1500);
-  let msg='영점 '+S.zero+'m';if(r.en&&!r.en.marked){r.en.marked=true;msg='적 표시 · '+msg;}
-  toast(msg);
+  toast('영점 '+S.zero+'m');
 }
 
 /* effects */
@@ -864,7 +864,7 @@ function sndBeat(v){tone(58,.13,v,0,40);tone(52,.12,v*.7,.17,38);}
 function sndBirds(){for(let i=0;i<12;i++)noise(.05,'bandpass',R(1200,2300),.14,i*.055,2);}
 
 /* state */
-function fresh(){return{running:false,over:false,mode:'eye',mags:{eye:1,bino:8,scope:16},yaw:0,pitch:-.01,cover:false,expo:0,grace:0,vid:0,pov:null,dodge:null,spot:1,px:0,move:null,moveCD:0,shotMarks:[],impacts:[],bpm:66,beat:0,breathPh:0,breathAmp:1,holding:false,holdT:0,boost:1,breathLeft:BREATH_MAX,gasp:0,kick:0,recoil:0,shake:0,flash:0,reload:0,hp:100,zero:300,range:null,rangeEn:null,rangeT:0,time:0,shots:0,hits:0,heads:0,longest:0,threats:[],birdCD:0,eyeY:EYE_AIM};}
+function fresh(){return{running:false,over:false,mode:'eye',mags:{eye:1,bino:8,scope:16},yaw:0,pitch:-.01,cover:false,expo:0,grace:0,vid:0,introT:INTRO_T,pov:null,dodge:null,spot:1,px:0,move:null,moveCD:0,shotMarks:[],impacts:[],bpm:66,beat:0,breathPh:0,breathAmp:1,holding:false,holdT:0,boost:1,breathLeft:BREATH_MAX,gasp:0,kick:0,recoil:0,shake:0,flash:0,reload:0,hp:100,zero:300,range:null,rangeEn:null,rangeT:0,time:0,shots:0,hits:0,heads:0,longest:0,threats:[],birdCD:0,eyeY:EYE_AIM};}
 let S=fresh();
 const heading=()=>((-S.yaw/D2R)%360+360)%360;
 const fogF=d=>Math.exp(-Math.pow(scene.fog.density*d,2));
@@ -939,7 +939,7 @@ function update(dt){
   {const tgt=S.mode==='scope'&&S.holding&&S.holdT<FOCUS_T?FOCUS_X:1,b0=S.boost;S.boost+=(tgt-S.boost)*Math.min(1,dt*9);if(Math.abs(S.boost-tgt)<.003)S.boost=tgt;if(S.boost!==b0)updateFov();}
   const bt=S.gasp>0?2.3:(S.holding?0:1);S.breathAmp+=(bt-S.breathAmp)*Math.min(1,dt*4);
   S.kick*=Math.exp(-dt*10);S.recoil*=Math.exp(-dt*6);S.shake*=Math.exp(-dt*5);
-  S.grace=Math.max(0,S.grace-dt);
+  S.grace=Math.max(0,S.grace-dt);S.introT=Math.max(0,S.introT-dt);
   S.reload=Math.max(0,S.reload-dt);S.flash=Math.max(0,S.flash-dt*1.5);S.birdCD-=dt;
   for(const e of enemies)updEnemy(e,dt);
   updBullets(dt);updFx(dt);
@@ -1002,9 +1002,9 @@ function drawOverlay(){
     const r=m*.4,off=Math.min(r*.55,(W/2-r)*.9+r*.2);
     cutCircles(c,[[cx-off,cy,r],[cx+off,cy,r]]);
     c.strokeStyle=ink;c.lineWidth=1.2;c.beginPath();c.moveTo(cx-16,cy);c.lineTo(cx-5,cy);c.moveTo(cx+5,cy);c.lineTo(cx+16,cy);c.moveTo(cx,cy-16);c.lineTo(cx,cy-5);c.moveTo(cx,cy+5);c.lineTo(cx,cy+16);c.stroke();
-    c.textAlign='center';c.font='600 20px '+FONT;c.fillStyle=S.rangeEn?'#ffb020':(night?'#ff8a70':'#f3efe6');
+    c.textAlign='center';c.font='600 20px '+FONT;c.fillStyle=night?'#ff8a70':'#f3efe6';
     c.fillText(S.range!=null?Math.round(S.range)+' m':'--- m',cx,cy+r*.62);
-    c.font='600 14px '+FONT;c.fillStyle=night?'#ff8a70':'#f3efe6';c.fillText('x'+Math.round(S.mags.bino)+(S.rangeEn?' · 표적 포착':''),cx,cy-r*.62);
+    c.font='600 14px '+FONT;c.fillStyle=night?'#ff8a70':'#f3efe6';c.fillText('x'+Math.round(S.mags.bino),cx,cy-r*.62);
   }
   if(S.mode==='scope'){
     const r=m*.46;cutCircles(c,[[cx,cy,r]]);
@@ -1016,8 +1016,8 @@ function drawOverlay(){
     c.font='500 11px '+FONT;c.textAlign='left';
     for(let i=1;i<=10;i++){const y=cy+i*ppm;if(i*ppm>pIn-3)break;c.beginPath();c.arc(cx,y,i%5?1.6:2.5,0,TAU);c.fill();if(i%2===0)c.fillText(i,cx+7,y+4);}
     for(let i=-10;i<=10;i++){if(!i||Math.abs(i)*ppm>pIn-3)continue;c.beginPath();c.arc(cx+i*ppm,cy,i%5?1.6:2.5,0,TAU);c.fill();}
-    {const t=S.range!=null?Math.round(S.range)+' m'+(S.rangeEn?' · 표적':''):'--- m',y=cy-r*.62;c.font='600 18px '+FONT;c.textAlign='center';
-     const w=c.measureText(t).width+18;c.fillStyle='rgba(8,10,14,.55)';c.fillRect(cx-w/2,y-17,w,24);c.fillStyle=S.rangeEn?'#ffb020':'#f3efe6';c.fillText(t,cx,y);c.fillStyle=ink;}
+    {const t=S.range!=null?Math.round(S.range)+' m':'--- m',y=cy-r*.62;c.font='600 18px '+FONT;c.textAlign='center';
+     const w=c.measureText(t).width+18;c.fillStyle='rgba(8,10,14,.55)';c.fillRect(cx-w/2,y-17,w,24);c.fillStyle='#f3efe6';c.fillText(t,cx,y);c.fillStyle=ink;}
     const lines=['x'+Math.round(effMag())+(S.boost>1.05?' · 숨 집중':''),'영점 '+S.zero+'m','바람 '+env.windS.toFixed(1)+'m/s',S.reload>0?'장전 중':'발사 가능'];
     c.fillStyle='#ece6d8';c.font='600 16px '+FONT;
     if(W>H&&W-(cx+r)>150){const tx=W-254-SAR+12,ty=SAT+98;c.textAlign='left';   /* under the status panel */c.font='600 15px '+FONT;lines.forEach((l,i)=>c.fillText(l,tx,ty+i*21));windArrow(c,tx+c.measureText(lines[2]).width+12,ty+2*21-5);}
@@ -1031,7 +1031,10 @@ function drawOverlay(){
   }
   for(const t of S.threats){const a=relAng(t.b,heading())*D2R-Math.PI/2;c.strokeStyle=`rgba(255,74,61,${clamp(t.life/2.5,0,1)})`;c.lineWidth=6;c.lineCap='round';c.beginPath();c.arc(cx,cy,m*.38,a-.22,a+.22);c.stroke();}
   if(S.expo>=SAFE_T&&!S.over){const k=.22+.18*Math.sin(S.time*(S.expo>=FIRE_T?14:7));c.strokeStyle=`rgba(255,74,61,${S.expo>=FIRE_T?k+.3:k})`;c.lineWidth=8;c.strokeRect(4,4,W-8,H-8);}
-  drawShotMarks(c);
+  if(S.introT>0)for(const e of enemies){   /* opening briefing: each enemy's building, then the player is on their own */
+    if(!e.alive)continue;const r=bldRect(e),a=clamp(S.introT/2,0,1)*.9;
+    if(r)drawBldRect(c,r,'255,176,32',a,true,e.num,Math.round(e.dist)+'m');
+  }
   drawImpacts(c);
   drawCompass(c);
   if(S.flash>0){c.fillStyle=`rgba(190,20,10,${S.flash*.45})`;c.fillRect(0,0,W,H);}
@@ -1127,7 +1130,7 @@ function drawCompass(c){
   c.save();c.beginPath();c.rect(x0,y,w,26);c.clip();
   c.strokeStyle='rgba(243,239,230,.7)';c.fillStyle='#f3efe6';c.lineWidth=1;c.textAlign='center';c.font='600 12px '+FONT;
   for(let a=Math.ceil((hd-60)/5)*5;a<=hd+60;a+=5){const x=W/2+(a-hd)/120*w,n=((a%360)+360)%360,h=n%45===0?8:n%15===0?5:2.5;c.beginPath();c.moveTo(x,y+26);c.lineTo(x,y+26-h);c.stroke();if(n%45===0)c.fillText(NAMES[n/45],x,y+13);}
-  for(const e of enemies){if(!e.marked||!e.alive)continue;const r=relAng(e.brg,hd);if(Math.abs(r)>60)continue;const x=W/2+r/120*w;c.fillStyle='#ffb020';c.beginPath();c.moveTo(x,y+15);c.lineTo(x+4,y+19);c.lineTo(x,y+23);c.lineTo(x-4,y+19);c.fill();}
+  for(const e of enemies){if(!(e.marked||S.introT>0)||!e.alive)continue;const r=relAng(e.brg,hd);if(Math.abs(r)>60)continue;const x=W/2+r/120*w;c.fillStyle='#ffb020';c.beginPath();c.moveTo(x,y+15);c.lineTo(x+4,y+19);c.lineTo(x,y+23);c.lineTo(x-4,y+19);c.fill();}
   for(const t of S.threats){const r=relAng(t.b,hd);if(Math.abs(r)>60)continue;const x=W/2+r/120*w;c.fillStyle=`rgba(255,74,61,${clamp(t.life/2.5,0,1)})`;c.fillRect(x-3,y,6,26);}
   for(const m of S.shotMarks){if(!m.e.alive)continue;const r=relAng(m.e.brg,hd);if(Math.abs(r)>60)continue;const x=W/2+r/120*w;c.fillStyle=`rgba(255,74,61,${.45+.55*clamp(m.life/2,0,1)})`;c.beginPath();c.arc(x,y+13,9,0,TAU);c.fill();c.fillStyle='#fff';c.font='700 12px '+FONT;c.fillText(m.e.num,x,y+17);}
   c.restore();
@@ -1156,7 +1159,7 @@ function toast(msg){const t=$('#toast');t.textContent=msg;t.classList.remove('sh
 function startGame(){
   audioInit();keepAwake();buildWorld((Math.random()*1e9)|0);S=fresh();S.running=true;S.yaw=Math.random()*TAU;updateFov();
   $('#start').hidden=true;$('#end').hidden=true;$('#hud').hidden=false;syncHud();
-  toast('엄폐 없이 5초는 안전, 10초가 지나면 적들이 쏴요');
+  toast('적 3명이 있는 건물을 '+INTRO_T+'초 동안만 보여줘요 · 3명을 모두 제거하세요');
 }
 function endGame(win){
   if(!S.running)return;
