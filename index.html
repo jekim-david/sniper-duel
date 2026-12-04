@@ -208,7 +208,7 @@ if(!window.THREE){document.body.insertAdjacentHTML('beforeend','<p class="err">3
 const opts={time:'dusk',weather:'clear',gauge:false,hero:'m'};
 try{const h=localStorage.getItem('sniperDuel.hero');if(h==='m'||h==='f')opts.hero=h;}catch(e){}
 /* auto-update: on the hosted copy, compare this build stamp with the file on the server and reload to the newest one */
-const BUILD='20261205-021536';
+const BUILD='20261205-023106';
 const checkUpdate=()=>{if(!/\.github\.io$/.test(location.hostname)||BUILD.indexOf('__')===0)return;
  fetch(location.pathname+'?_='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(t=>{const m=t.match(/const BUILD='([^']+)'/);if(!m||m[1]===BUILD||m[1].indexOf('__')===0)return;
   try{if(sessionStorage.getItem('sd_upd')===m[1])return;sessionStorage.setItem('sd_upd',m[1]);}catch(e){}location.replace(location.pathname+'?v='+m[1]);}).catch(()=>{});};
@@ -486,7 +486,7 @@ function makeEnemy(q,type){
 }
 function updEnemy(e,dt){
   e.flashT=Math.max(0,e.flashT-dt);
-  if(!e.alive){if(!e.fallHold&&e.fall<1){e.fall=Math.min(1,e.fall+dt*2.2);e.inner.rotation.x=-e.fall*1.35;}e.glintLevel=0;return;}
+  if(!e.alive){if(!e.fallHold&&e.fall<1)e.fall=Math.min(1,e.fall+dt*FALL_RATE);e.glintLevel=0;return;}
   if(e.moving>0){e.moving-=dt;e.glintLevel=0;e.state='idle';if(e.moving<=0)placeEnemyAt(e,e.next);return;}
   if(S.over){e.glintLevel=0;return;}
   let gl=0;
@@ -669,39 +669,61 @@ function ik2(S0,T,a,b,pole){
 }
 function limb(up,lo,end,T,len,pole){const E=ik2(wp(up),T,len[0],len[1],pole);pointBone(up,lo,E);pointBone(lo,end,T);}
 /* kneeling sniper: w=0 scans with binoculars (rifle on the roof), w=1 rifle shouldered; crouch lowers the body behind cover */
-function poseHuman(H,w,pitch,t,seed,crouch){
-  const B=H.B,sp=H.space;
+const ease=x=>{x=clamp(x,0,1);return x*x*(3-2*x);};
+const FALL_RATE=.85;   /* a fall takes about 1.2 s */
+/* die 0..1: shot and falling backwards — the knees give, the hips drop and roll back, the back arches onto the ground,
+   the arms fly out wide and come down beside the head, the rifle tumbles away. Every joint stays inside a natural range
+   so the skinned mesh never folds through itself. */
+function poseHuman(H,w,pitch,t,seed,crouch,die){
+  const B=H.B,sp=H.space;die=die||0;
+  const d1=ease(die/.5),d2=ease((die-.12)/.7),d3=ease((die-.05)/.55),land=ease((die-.55)/.45);
+  if(die>0)w=w*(1-d3);
   H.rest.forEach((q,b)=>b.quaternion.copy(q));B.pelvis.position.copy(H.pelRest);
   sp.updateMatrixWorld(true);
   const L=(x,y,z)=>sp.localToWorld(new THREE.Vector3(x,y,z)),D=(x,y,z)=>new THREE.Vector3(x,y,z).transformDirection(sp.matrixWorld);
   const X=D(1,0,0),Y=D(0,1,0),Z=D(0,0,1);
-  B.pelvis.position.copy(B.pelvis.parent.worldToLocal(L(0,.5-.2*crouch,-.06)));B.pelvis.updateMatrixWorld(true);
-  rotWorld(B.spine_01,X,.14+.12*w+.35*crouch);rotWorld(B.spine_02,X,.06);
-  rotWorld(B.spine_03,Y,(1-w)*.3*Math.sin(t*.35+seed));
-  limb(B.thigh_l,B.calf_l,B.foot_l,L(.2,.09,.36),H.ll,D(0,.4,1));
-  limb(B.thigh_r,B.calf_r,B.foot_r,L(-.17,.1,-.5),H.ll,D(0,-1,.25));
+  const py=(.5-.2*crouch)*(1-d1)+.14*d1,pz=-.06-.22*d1;
+  B.pelvis.position.copy(B.pelvis.parent.worldToLocal(L(0,py,pz)));B.pelvis.updateMatrixWorld(true);
+  if(die>0){rotWorld(B.pelvis,X,-1.0*d2);rotWorld(B.pelvis,Z,.12*d2*Math.sin(seed*3+1));}   /* roll back, a little to one side */
+  rotWorld(B.spine_01,X,(.14+.12*w+.35*crouch)*(1-d2)-.22*d2);rotWorld(B.spine_02,X,.06-.2*d2);
+  rotWorld(B.spine_03,Y,(1-w)*.3*Math.sin(t*.35+seed)*(1-d2));if(die>0)rotWorld(B.spine_03,X,-.12*d2);
+  /* legs: kneeling, then sliding out in front as the body goes down */
+  const fl=L(.2,.09,.36).lerp(L(.17,.1,.62),d1),fr=L(-.17,.1,-.5).lerp(L(-.2,.1,.55),d1);
+  limb(B.thigh_l,B.calf_l,B.foot_l,fl,H.ll,D(0,.4,1).lerp(D(0,1,.3),d1).normalize());
+  limb(B.thigh_r,B.calf_r,B.foot_r,fr,H.ll,D(0,-1,.25).lerp(D(0,1,.3),d1).normalize());
   const sh=sp.worldToLocal(wp(B.upperarm_r)),hd=sp.worldToLocal(wp(B.head));
   const ap=new THREE.Vector3(sh.x+.1,sh.y-.03,sh.z+.06),aq=new THREE.Quaternion().setFromEuler(new THREE.Euler(-pitch,0,0));
   const rp=new THREE.Vector3(-.42,.04,.05),rq=new THREE.Quaternion().setFromEuler(new THREE.Euler(0,.25,Math.PI/2));
-  H.rifle.position.lerpVectors(rp,ap,w);H.rifle.quaternion.copy(rq).slerp(aq,w);H.rifle.updateMatrixWorld(true);
+  H.rifle.position.lerpVectors(rp,ap,w);H.rifle.quaternion.copy(rq).slerp(aq,w);
+  if(die>0){   /* the rifle leaves the hands and clatters down beside the body */
+    const rg=new THREE.Vector3(.38,.03,.3),q2=new THREE.Quaternion().setFromEuler(new THREE.Euler(0,.9,Math.PI/2));
+    H.rifle.position.lerp(rg,d3);H.rifle.position.y+=Math.sin(Math.PI*d3)*.25;H.rifle.quaternion.slerp(q2,d3);
+  }
+  H.rifle.updateMatrixWorld(true);
   const RW=(x,y,z)=>H.rifle.localToWorld(new THREE.Vector3(x,y,z));
-  const bp=new THREE.Vector3(hd.x,hd.y+.08,hd.z+.17);H.bino.position.copy(bp);H.bino.rotation.set(-pitch*.5,0,0);H.bino.visible=w<.5;H.bino.updateMatrixWorld(true);
-  const tR=L(bp.x-.06,bp.y-.04,bp.z-.05).lerp(RW(0,-.08,.26),w),tL=L(bp.x+.06,bp.y-.04,bp.z-.05).lerp(RW(0,-.04,.56),w);
-  limb(B.upperarm_r,B.lowerarm_r,B.hand_r,tR,H.la,D(-1,-.8,-.4));
-  limb(B.upperarm_l,B.lowerarm_l,B.hand_l,tL,H.la,D(.6,-1,-.2));
-  rotWorld(B.neck_01,X,.12*w-pitch*.5+.2*crouch);rotWorld(B.head,Z,-.16*w);
+  const bp=new THREE.Vector3(hd.x,hd.y+.08,hd.z+.17);H.bino.position.copy(bp);H.bino.rotation.set(-pitch*.5,0,0);H.bino.visible=w<.5&&die<.05;H.bino.updateMatrixWorld(true);
+  let tR=L(bp.x-.06,bp.y-.04,bp.z-.05).lerp(RW(0,-.08,.26),w),tL=L(bp.x+.06,bp.y-.04,bp.z-.05).lerp(RW(0,-.04,.56),w);
+  if(die>0){   /* arms thrown wide and up, then down to rest on the ground beside the head */
+    const sR=wp(B.upperarm_r),sL=wp(B.upperarm_l),up=wp(B.neck_01).sub(wp(B.spine_01)).normalize(),gy=sp.localToWorld(new THREE.Vector3()).y;
+    const fling=(s,sx)=>{const p=s.clone().addScaledVector(X,sx*.42).addScaledVector(up,.28).addScaledVector(Y,.22*Math.sin(Math.PI*d3)*(1-land));p.y=Math.max(p.y,gy+.06+(1-land)*.25);return p;};
+    tR.lerp(fling(sR,-1),d3);tL.lerp(fling(sL,1),d3);
+  }
+  limb(B.upperarm_r,B.lowerarm_r,B.hand_r,tR,H.la,D(-1,-.8,-.4).lerp(D(-.3,-1,0),d3).normalize());
+  limb(B.upperarm_l,B.lowerarm_l,B.hand_l,tL,H.la,D(.6,-1,-.2).lerp(D(.3,-1,0),d3).normalize());
+  rotWorld(B.neck_01,X,(.12*w-pitch*.5+.2*crouch)*(1-d2)-.18*d2);rotWorld(B.head,Z,-.16*w+.3*d2*Math.sin(seed*2+.5));
   return{lens:w>.5?RW(0,.085,.64):H.bino.localToWorld(new THREE.Vector3(0,0,.07)),muzzle:RW(0,.02,1.28)};
 }
 function poseAll(dt){
   const t=S.time;
   for(const e of enemies){
     const tw=(e.state==='aim'||e.state==='fire')?1:0;e.w+=(tw-e.w)*Math.min(1,dt*3);
-    if(e.H&&(e.alive||e.fallHold||e.fall<1)){const p=poseHuman(e.H,e.alive||e.fallHold?e.w:e.w*(1-e.fall),e.pitch,t,e.seed,0);if(e.alive){e.glint.position.copy(p.lens);e.flash.position.copy(p.muzzle);}}
+    if(e.H){const p=poseHuman(e.H,e.w,e.pitch,t,e.seed,0,e.alive||e.fallHold?0:e.fall);if(e.alive){e.glint.position.copy(p.lens);e.flash.position.copy(p.muzzle);}}
+    else if(!e.alive)e.inner.rotation.x=-ease(e.fall)*1.35;   /* box stand-in before the model loads */
   }
   if(avatar){
     const crouch=clamp((eyeAim()-S.eyeY)/(eyeAim()-eyeCover()),0,1),fx=avatar.hitT>0?Math.sin(avatar.hitT*22)*.15:0;
-    avatar.g.rotation.y=S.yaw;avatar.g.position.x=S.px;avatar.g.position.z=camZ();avatar.inner.rotation.x=fx+avatar.fall*1.3;
-    if(avatar.H){avatar.inner.position.y=0;poseHuman(avatar.H,1,S.pitch,t,0,crouch);}
+    avatar.g.rotation.y=S.yaw;avatar.g.position.x=S.px;avatar.g.position.z=camZ();avatar.inner.rotation.x=fx+(avatar.H?0:ease(avatar.fall)*1.3);
+    if(avatar.H){avatar.inner.position.y=0;poseHuman(avatar.H,1,S.pitch,t,.7,crouch*(1-avatar.fall),avatar.fall);}
     else avatar.inner.position.y=S.eyeY-EYE_AIM;
   }
 }
@@ -709,10 +731,16 @@ function poseAll(dt){
 /* ---- kill cam: the shooter's scope, the bullet in slow motion, then the hit up close ---- */
 const cineCam=new THREE.PerspectiveCamera(50,1,.05,7000);cineCam.layers.enable(1);
 let bulletMesh=null;
+/* a match-grade sniper bullet (shown about 3x life size so it reads on a phone): boat-tail base, cannelure groove,
+   long pointed ogive, polished copper jacket */
 function makeBulletMesh(){
-  const g=new THREE.Group(),m=new THREE.MeshLambertMaterial({color:0xc9a04a,emissive:0x3a2a08});
-  const b=new THREE.Mesh(new THREE.CylinderGeometry(.018,.018,.07,12),m);b.rotation.x=Math.PI/2;g.add(b);
-  const tip=new THREE.Mesh(new THREE.ConeGeometry(.018,.05,12),m);tip.rotation.x=Math.PI/2;tip.position.z=.06;g.add(tip);
+  const g=new THREE.Group(),R=.0135,pts=[new THREE.Vector2(0,0),new THREE.Vector2(.0092,0),new THREE.Vector2(.0101,.0015),new THREE.Vector2(R,.02),new THREE.Vector2(R,.062)];
+  for(let i=1;i<=14;i++){const f=i/14;pts.push(new THREE.Vector2(Math.max(.0004,R*Math.pow(1-Math.pow(f,1.7),.72)),.062+.068*f));}
+  pts.push(new THREE.Vector2(0,.1302));
+  const geo=new THREE.LatheGeometry(pts,28);geo.translate(0,-.065,0);geo.rotateX(Math.PI/2);   /* tip along +z, the way lookAt points */
+  const m=new THREE.MeshPhongMaterial({color:0xb5713e,specular:0xffd9a8,shininess:90,emissive:0x2a1206});
+  g.add(new THREE.Mesh(geo,m));
+  const groove=new THREE.Mesh(new THREE.TorusGeometry(R*.99,.0011,6,28),new THREE.MeshPhongMaterial({color:0x4a2a12,shininess:20}));groove.position.z=-.018;g.add(groove);
   const tr=new THREE.Mesh(new THREE.ConeGeometry(.028,1.6,10,1,true),new THREE.MeshBasicMaterial({color:0xfff2d0,transparent:true,opacity:.22,depthWrite:false,blending:THREE.AdditiveBlending}));
   tr.rotation.x=-Math.PI/2;tr.position.z=-.83;g.add(tr);
   return g;
@@ -721,7 +749,7 @@ function startCine(kind,o){
   if(!bulletMesh)bulletMesh=makeBulletMesh();
   scene.add(bulletMesh);bulletMesh.visible=false;
   /* the death cam opens on the shooter: a wide shot of the building, pushing in to the enemy on its roof as it fires */
-  const tm={death:[.8,1.8,2.4],kill:[.8,2.4,2.4],wound:[.6,2,2.4],miss:[.5,1.6,o.impact?2:.7]}[kind];
+  const tm={death:[.8,1.8,3],kill:[.8,2.4,2.4],wound:[.6,2,2.4],miss:[.5,1.6,o.impact?2:.7]}[kind];
   const C=Object.assign({kind,t:0,est:kind==='death'?2.6:0,pre:tm[0],fly:tm[1],inc:kind==='death'?2.2:0,post:tm[2],landed:false,fired:false,phase:kind==='death'?'shooter':'scope'},o);C.dur=C.est+C.pre+C.fly+C.inc+C.post;
   C.dir=C.to.clone().sub(C.from);C.D=C.dir.length();C.dir.divideScalar(C.D);C.incD=Math.min(60,C.D*.4);
   if(C.path){C.cum=[0];for(let i=1;i<C.path.length;i++)C.cum.push(C.cum[i-1]+C.path[i].distanceTo(C.path[i-1]));}
@@ -761,8 +789,9 @@ function updCine(dt){
     const bp=C.path?pathAt(C,s):C.from.clone().lerp(C.to,s),ahead=C.path?pathAt(C,Math.min(1,s+.01)):C.to.clone();
     const dv=ahead.clone().sub(bp);const dl=dv.length();if(dl>1e-4)dv.divideScalar(dl);else dv.copy(C.dir);
     bulletMesh.visible=true;bulletMesh.position.copy(bp);bulletMesh.lookAt(bp.clone().add(dv));bulletMesh.rotateZ(tf*25);
-    cineCam.fov=50;cineCam.position.copy(bp).addScaledVector(dv,-.8).addScaledVector(C.side,.25);cineCam.position.y+=.08;
-    cineCam.lookAt(bp.clone().addScaledVector(dv,2));
+    /* three-quarter view from behind and beside, close enough that the pointed nose and boat tail read */
+    cineCam.fov=42;cineCam.position.copy(bp).addScaledVector(dv,-.42).addScaledVector(C.side,.3);cineCam.position.y+=.07;
+    cineCam.lookAt(bp.clone().addScaledVector(dv,.9));
   }else if(tf<C.fly+C.inc){
     /* turn around: from just behind me, the bullet comes in out of the enemy's building and closes on me */
     C.phase='incoming';
@@ -778,17 +807,24 @@ function updCine(dt){
       C.landed=true;bulletMesh.visible=false;
       if(body)puff(C.to,0x6e2a22,.12,.9,.9);else if(C.impact)puff(C.to,0xd2c6b0,.3,2.6,1.4);
       if(C.kind==='death'){sndCrack();sndImpact(.7);}else if(body){if(C.kind==='kill')C.e.fallHold=false;sndImpact(.6);}else if(C.impact)sndImpact(.35);
-      if(C.bone){const m=new THREE.Mesh(woundG,woundMat);m.position.copy(C.to);scene.add(m);C.bone.attach(m);}   /* a wound mark stays on the body part that was hit */
+      if(C.bone){const m=new THREE.Mesh(woundG,woundMat);m.position.copy(C.to);scene.add(m);C.bone.attach(m);C.mark=m;}   /* a wound mark stays on the body part that was hit */
     }
     const since=tf-C.fly-C.inc,k=since/C.post,a=.7+k*.6,r=(body?2.3:4)+k*(body?.8:2);   /* start close on the hit, then pull back while orbiting */
     const look=C.kind==='wound'||C.kind==='kill'?C.to.clone().lerp(C.e.torso,.45):C.to.clone();   /* keep the whole body in frame */
+    const fe=ease(C.kind==='kill'?C.e.fall:C.kind==='death'&&avatar?avatar.fall:0);
+    look.addScaledVector(C.dir,.5*fe);look.y-=.5*fe;   /* follow the body as it goes over backwards */
     if(C.kind==='miss'&&!C.impact){const end=C.path[C.path.length-1];cineCam.position.copy(end).addScaledVector(C.dir,-6);cineCam.fov=50;cineCam.lookAt(end);}
-    else{cineCam.position.copy(look).addScaledVector(C.dir,(C.kind==='death'?1:-1)*Math.cos(a)*r)   /* my death is seen from behind me, over the parapet */.addScaledVector(C.side,Math.sin(a)*r);cineCam.position.y+=(body?.3:.8)+k*.3;
+    else if(C.kind==='death'){   /* my death: from the side and above, behind the parapet, so the whole fall is in frame */
+      const sgn=C.side.z>=0?1:-1;   /* the side that stays over my roof, never out past the parapet */
+      cineCam.position.copy(look).addScaledVector(C.side,sgn*(1.9+.4*k)).addScaledVector(C.dir,1.3);cineCam.position.y+=1.5+.4*k;
+      cineCam.position.z=Math.max(cineCam.position.z,.4);cineCam.position.x=clamp(cineCam.position.x,-8.3,8.3);
+      cineCam.fov=45;cineCam.lookAt(look);
+    }else{cineCam.position.copy(look).addScaledVector(C.dir,-Math.cos(a)*r).addScaledVector(C.side,Math.sin(a)*r);cineCam.position.y+=(body?.3:.8)+k*.3;
       cineCam.fov=42;cineCam.lookAt(look.x,look.y-(C.kind==='kill'||C.kind==='death'?.25*k:0),look.z);}
     if(C.kind==='wound'){const f=Math.sin(since*16)*.14*Math.exp(-since*3);C.e.inner.rotation.x=-f;C.e.inner.rotation.z=f*.6;}   /* flinches, but stays up */
     if(since>.35){   /* a beat on the hit, then the fall */
-      if(C.kind==='kill'){const e=C.e;e.fall=Math.min(1,e.fall+dt*1.8);e.inner.rotation.x=-e.fall*1.35;}
-      else if(C.kind==='death'&&avatar)avatar.fall=Math.min(1,avatar.fall+dt*1.8);
+      if(C.kind==='kill'){const e=C.e;e.fall=Math.min(1,e.fall+dt*FALL_RATE);}
+      else if(C.kind==='death'&&avatar)avatar.fall=Math.min(1,avatar.fall+dt*FALL_RATE);
     }else if(C.kind==='death'&&avatar)avatar.hitT=.35-since;
   }
   updFx(dt);
@@ -813,7 +849,7 @@ function endCine(){
   if(avatar)avatar.g.visible=true;if(C.e)C.e.inner.visible=true;
   if(!C.landed&&C.bone){const m=new THREE.Mesh(woundG,woundMat);m.position.copy(C.to);scene.add(m);C.bone.attach(m);}
   for(const b of bullets)b.spr.visible=true;for(const b of ebullets)b.spr.visible=true;
-  if(C.kind==='kill'){const e=C.e;e.fallHold=false;e.fall=1;e.inner.rotation.x=-1.35;}
+  if(C.kind==='kill'){const e=C.e;e.fallHold=false;e.fall=1;}
   if(C.kind==='death'){if(avatar)avatar.fall=1;endGame(false);return;}
   if(C.after){C.after();return;}
   if(!S.running)return;
@@ -851,7 +887,7 @@ function drawCineOverlay(){
       c.font='700 16px '+FONT;c.textAlign='center';c.lineWidth=4;c.strokeStyle='rgba(8,10,14,.8)';const lb='적 '+C.e.num+' · '+Math.round(C.D)+'m';c.strokeText(lb,fx,fy-rr-8);c.fillStyle='#ff6a5c';c.fillText(lb,fx,fy-rr-8);}
   }
   if(C.phase==='hit'&&C.kind!=='death'&&(C.kind!=='miss'||C.impact)){   /* ring the spot the bullet struck, named by body part */
-    const v=C.to.clone().project(cineCam);
+    const v=(C.mark?wp(C.mark):C.to.clone()).project(cineCam);   /* the ring rides on the wound as the body falls */
     if(v.z<1){const x=(v.x+1)/2*W,y=(1-v.y)/2*H,rr=13+3*Math.sin(C.t*8),rgb=C.kind==='kill'?'255,74,61':C.kind==='wound'?'255,176,32':'80,220,255';
       c.strokeStyle=`rgba(${rgb},.95)`;c.lineWidth=2.5;c.beginPath();c.arc(x,y,rr,0,TAU);c.stroke();
       c.beginPath();c.moveTo(x+rr*.7,y-rr*.7);c.lineTo(x+rr+22,y-rr-22);c.lineTo(x+rr+40,y-rr-22);c.stroke();
