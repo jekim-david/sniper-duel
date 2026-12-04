@@ -192,7 +192,7 @@ if(!window.THREE){document.body.insertAdjacentHTML('beforeend','<p class="err">3
 
 const opts={time:'dusk',weather:'clear',gauge:false};
 /* auto-update: on the hosted copy, compare this build stamp with the file on the server and reload to the newest one */
-const BUILD='20261204-204155';
+const BUILD='20261204-204530';
 const checkUpdate=()=>{if(!/\.github\.io$/.test(location.hostname)||BUILD.indexOf('__')===0)return;
  fetch(location.pathname+'?_='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(t=>{const m=t.match(/const BUILD='([^']+)'/);if(!m||m[1]===BUILD||m[1].indexOf('__')===0)return;
   try{if(sessionStorage.getItem('sd_upd')===m[1])return;sessionStorage.setItem('sd_upd',m[1]);}catch(e){}location.replace(location.pathname+'?v='+m[1]);}).catch(()=>{});};
@@ -724,7 +724,7 @@ function fire(){
   const up=new THREE.Vector3(0,1,0).applyQuaternion(camera.quaternion),th=9.81*S.zero/(2*V0*V0);
   dir.multiplyScalar(Math.cos(th)).addScaledVector(up,Math.sin(th)).normalize();
   const spr=makeSprite(0xfff0c8,true);spr.position.copy(camera.position);
-  bullets.push({p:camera.position.clone(),start:camera.position.clone(),v:dir.multiplyScalar(V0),life:0,spr});
+  bullets.push({p:camera.position.clone(),start:camera.position.clone(),v:dir.multiplyScalar(V0),life:0,spr,right:new THREE.Vector3(1,0,0).applyQuaternion(camera.quaternion).setY(0).normalize(),near:null});
   S.expo+=2;
   S.recoil+=.012;S.bpm+=3;sndShot(0);
 }
@@ -742,10 +742,25 @@ function updBullets(dt){
       t=raySphere(p0,seg,e.torso,.38,best);if(t>=0&&t<best){best=t;hitE=e;head=false;}
     }
     b.spr.position.copy(b.p);
+    /* closest pass to any living enemy, to tell the player how far off a miss was */
+    for(const e of enemies){
+      if(!e.alive)continue;const k=clamp(e.torso.clone().sub(p0).dot(seg),0,L),q=p0.clone().addScaledVector(seg,k),d=q.distanceTo(e.torso);
+      if(d<10&&(!b.near||d<b.near.d))b.near={e,d,off:q.sub(e.torso)};
+    }
+    if(!hitE&&(best<L||b.life>3))markImpact(b,best<L?p0.clone().addScaledVector(seg,best):null);
     if(hitE){kill(hitE,head,b.start,p0.clone().addScaledVector(seg,best));drop(b.spr);bullets.splice(i,1);}
     else if(best<L){puff(p0.clone().addScaledVector(seg,best),0xd2c6b0,.6,3.4,1.4);drop(b.spr);bullets.splice(i,1);}
     else if(b.life>3){drop(b.spr);bullets.splice(i,1);}
   }
+}
+/* a miss: mark where it landed and how far it passed from the nearest enemy */
+function markImpact(b,pt){
+  let note='';
+  if(b.near){const o=b.near.off,x=o.dot(b.right),y=o.y,f=v=>Math.abs(v)<.05?'':(Math.abs(v)<10?Math.abs(v).toFixed(1):Math.round(Math.abs(v)))+'m';
+    const parts=[];if(f(y))parts.push((y>0?'위 ':'아래 ')+f(y));if(f(x))parts.push((x>0?'오른쪽 ':'왼쪽 ')+f(x));
+    note='적 '+b.near.e.num+'의 '+(parts.join(' · ')||'바로 옆');}
+  S.impacts.push({p:pt,life:4,note});
+  if(note)toast('빗나감 · '+note);else if(!pt)toast('빗나감 · 탄착 지점이 안 보여요');
 }
 function kill(e,head,from,to){
   e.alive=false;e.glint.visible=false;S.hits++;if(head)S.heads++;S.longest=Math.max(S.longest,e.dist);
@@ -798,7 +813,7 @@ function sndBeat(v){tone(58,.13,v,0,40);tone(52,.12,v*.7,.17,38);}
 function sndBirds(){for(let i=0;i<12;i++)noise(.05,'bandpass',R(1200,2300),.14,i*.055,2);}
 
 /* state */
-function fresh(){return{running:false,over:false,mode:'eye',mags:{eye:1,bino:8,scope:16},yaw:0,pitch:-.01,cover:false,expo:0,grace:0,pov:null,dodge:null,spot:1,px:0,move:null,moveCD:0,shotMarks:[],bpm:66,beat:0,breathPh:0,breathAmp:1,holding:false,breathLeft:BREATH_MAX,gasp:0,kick:0,recoil:0,shake:0,flash:0,reload:0,hp:100,zero:300,range:null,rangeEn:null,rangeT:0,time:0,shots:0,hits:0,heads:0,longest:0,threats:[],birdCD:0,eyeY:EYE_AIM};}
+function fresh(){return{running:false,over:false,mode:'eye',mags:{eye:1,bino:8,scope:16},yaw:0,pitch:-.01,cover:false,expo:0,grace:0,pov:null,dodge:null,spot:1,px:0,move:null,moveCD:0,shotMarks:[],impacts:[],bpm:66,beat:0,breathPh:0,breathAmp:1,holding:false,breathLeft:BREATH_MAX,gasp:0,kick:0,recoil:0,shake:0,flash:0,reload:0,hp:100,zero:300,range:null,rangeEn:null,rangeT:0,time:0,shots:0,hits:0,heads:0,longest:0,threats:[],birdCD:0,eyeY:EYE_AIM};}
 let S=fresh();
 const heading=()=>((-S.yaw/D2R)%360+360)%360;
 const fogF=d=>Math.exp(-Math.pow(scene.fog.density*d,2));
@@ -847,6 +862,7 @@ function update(dt){
   }
   for(let i=ebullets.length-1;i>=0;i--){const b=ebullets[i];b.t+=dt;if(b.t>=b.dur){drop(b.spr);ebullets.splice(i,1);continue;}b.spr.position.lerpVectors(b.from,b.to,b.t/b.dur);}
   for(const m of S.shotMarks)m.life=Math.max(0,m.life-dt);
+  S.impacts=S.impacts.filter(m=>(m.life-=dt)>0);
   S.shotMarks=S.shotMarks.filter(m=>m.e.alive);
   if(S.pov&&(S.pov.t+=dt)>S.pov.dur)S.pov=null;
   if(S.dodge&&(S.dodge.t+=dt)>=S.dodge.dur)S.dodge=null;
@@ -953,6 +969,7 @@ function drawOverlay(){
   for(const t of S.threats){const a=relAng(t.b,heading())*D2R-Math.PI/2;c.strokeStyle=`rgba(255,74,61,${clamp(t.life/2.5,0,1)})`;c.lineWidth=6;c.lineCap='round';c.beginPath();c.arc(cx,cy,m*.38,a-.22,a+.22);c.stroke();}
   if(S.expo>=SAFE_T&&!S.over){const k=.22+.18*Math.sin(S.time*(S.expo>=FIRE_T?14:7));c.strokeStyle=`rgba(255,74,61,${S.expo>=FIRE_T?k+.3:k})`;c.lineWidth=8;c.strokeRect(4,4,W-8,H-8);}
   drawShotMarks(c);
+  drawImpacts(c);
   drawCompass(c);
   if(S.flash>0){c.fillStyle=`rgba(190,20,10,${S.flash*.45})`;c.fillRect(0,0,W,H);}
   if(S.mode==='eye'){c.fillStyle='rgba(255,255,255,.75)';c.beginPath();c.arc(cx,cy,1.7,0,TAU);c.fill();}
@@ -999,6 +1016,16 @@ function drawBldRect(c,r,rgb,a,fresh,n,label){
   const px=clamp((r.x0+r.x1)/2,20,W-20),py=clamp(r.top-22,SAT+92,H-20);
   numPin(c,px,py,n,a,fresh,rgb);
   c.font='600 13px '+FONT;c.textAlign='left';c.lineWidth=3;c.strokeStyle='rgba(8,10,14,.75)';c.strokeText(label,px+16,py+5);c.fillStyle=`rgba(255,255,255,${a})`;c.fillText(label,px+16,py+5);
+}
+/* where my missed shots landed: a ring with a cross, fading over 4 s */
+function drawImpacts(c){
+  for(const m of S.impacts){
+    if(!m.p)continue;const v=m.p.clone().project(camera);if(v.z>1)continue;
+    const x=(v.x+1)/2*W,y=(1-v.y)/2*H,a=clamp(m.life/1.5,0,1);if(x<-20||x>W+20||y<-20||y>H+20)continue;
+    c.strokeStyle=`rgba(80,220,255,${a})`;c.lineWidth=2;c.beginPath();c.arc(x,y,9,0,TAU);c.stroke();
+    c.beginPath();c.moveTo(x-14,y);c.lineTo(x-5,y);c.moveTo(x+5,y);c.lineTo(x+14,y);c.moveTo(x,y-14);c.lineTo(x,y-5);c.moveTo(x,y+5);c.lineTo(x,y+14);c.stroke();
+    c.font='600 13px '+FONT;c.textAlign='left';c.lineWidth=3;c.strokeStyle=`rgba(8,10,14,${.75*a})`;c.strokeText('탄착',x+16,y-8);c.fillStyle=`rgba(160,235,255,${a})`;c.fillText('탄착',x+16,y-8);
+  }
 }
 function drawShotMarks(c){
   const hd=heading();
