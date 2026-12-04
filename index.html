@@ -71,9 +71,9 @@ html,body{height:100%;margin:0;background:#0b0d10;color:var(--ink);overflow:hidd
 #moveBtn{background:conic-gradient(rgba(255,255,255,.3) calc(var(--c,0)*360deg),rgba(10,12,16,.6) 0)}
 #moveBtn.on{border:2px solid #5b8cf0}
 #moveBtn:disabled{opacity:.6}
-/* right thumb: breath above fire, cover beside it, measure above cover, move on the outside */
+/* right thumb: cover above fire, breath beside it, measure above breath, move on the outside */
 #rightCtl{position:fixed;right:calc(14px + env(safe-area-inset-right,0px));bottom:calc(14px + env(safe-area-inset-bottom,0px));display:grid;grid-template-columns:64px 64px 88px;grid-template-rows:64px 88px;gap:10px;place-items:center}
-#measure{grid-area:1/2}#breath{grid-area:1/3}#moveBtn{grid-area:2/1;align-self:end}#coverBtn{grid-area:2/2;align-self:end}#fire{grid-area:2/3}
+#measure{grid-area:1/2}#coverBtn{grid-area:1/3}#moveBtn{grid-area:2/1;align-self:end}#breath{grid-area:2/2;align-self:end}#fire{grid-area:2/3}
 #fire{width:88px;height:88px;font-size:17px;background:conic-gradient(rgba(255,255,255,.32) calc(var(--r,0)*360deg),rgba(196,38,28,.75) 0);border-color:rgba(255,130,110,.6)}
 #fire.off{opacity:.3}
 #toast{position:fixed;left:50%;top:66%;transform:translateX(-50%);background:rgba(8,10,14,.7);padding:8px 16px;border-radius:20px;font:600 15px "Noto Sans KR",system-ui;white-space:nowrap;opacity:0;pointer-events:none}
@@ -192,7 +192,7 @@ if(!window.THREE){document.body.insertAdjacentHTML('beforeend','<p class="err">3
 
 const opts={time:'dusk',weather:'clear',gauge:false};
 /* auto-update: on the hosted copy, compare this build stamp with the file on the server and reload to the newest one */
-const BUILD='20261204-201531';
+const BUILD='20261204-202529';
 const checkUpdate=()=>{if(!/\.github\.io$/.test(location.hostname)||BUILD.indexOf('__')===0)return;
  fetch(location.pathname+'?_='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(t=>{const m=t.match(/const BUILD='([^']+)'/);if(!m||m[1]===BUILD||m[1].indexOf('__')===0)return;
   try{if(sessionStorage.getItem('sd_upd')===m[1])return;sessionStorage.setItem('sd_upd',m[1]);}catch(e){}location.replace(location.pathname+'?v='+m[1]);}).catch(()=>{});};
