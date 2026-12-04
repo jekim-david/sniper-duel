@@ -23,6 +23,7 @@
 <link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon-180.png">
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
 <title>스나이퍼 듀얼 뉴욕</title>
+
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
 <style>
@@ -53,7 +54,7 @@ html,body{height:100%;margin:0;background:#0b0d10;color:var(--ink);overflow:hidd
 #menuBtn{position:fixed;top:calc(10px + env(safe-area-inset-top,0px));right:calc(12px + env(safe-area-inset-right,0px))}
 #leftCtl{position:fixed;left:calc(12px + env(safe-area-inset-left,0px));bottom:calc(12px + env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;gap:10px;align-items:flex-start}
 #modes,.row2{display:flex;gap:8px}
-#zoom{position:fixed;left:calc(12px + env(safe-area-inset-left,0px));top:calc(12px + env(safe-area-inset-top,0px));bottom:calc(142px + env(safe-area-inset-bottom,0px));width:68px;pointer-events:auto;touch-action:none;cursor:ns-resize}
+#zoom{position:fixed;left:calc(max(100px,50vw - 62vmin - 72px) + env(safe-area-inset-left,0px));top:calc(12px + env(safe-area-inset-top,0px));bottom:calc(66px + env(safe-area-inset-bottom,0px));width:68px;pointer-events:auto;touch-action:none;cursor:ns-resize}
 #ztrack{position:absolute;left:25px;top:14px;bottom:14px;width:18px;border-radius:9px;background:rgba(10,12,16,.62);border:1px solid rgba(255,176,32,.6);overflow:hidden}
 #zfill{position:absolute;left:0;right:0;bottom:0;background:rgba(255,176,32,.38)}
 #zknob{position:absolute;left:2px;width:64px;height:30px;margin-top:-15px;border-radius:15px;background:rgba(10,12,16,.88);border:1.5px solid #f3efe6;display:grid;place-items:center;pointer-events:none}
@@ -67,7 +68,9 @@ html,body{height:100%;margin:0;background:#0b0d10;color:var(--ink);overflow:hidd
 #moveBtn{background:conic-gradient(rgba(255,255,255,.3) calc(var(--c,0)*360deg),rgba(10,12,16,.6) 0)}
 #moveBtn.on{border:2px solid #5b8cf0}
 #moveBtn:disabled{opacity:.6}
-#rightCtl{position:fixed;right:calc(14px + env(safe-area-inset-right,0px));bottom:calc(14px + env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;align-items:center;gap:12px}
+#rightCtl{position:fixed;right:calc(14px + env(safe-area-inset-right,0px));bottom:calc(14px + env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;align-items:flex-end;gap:12px}
+#rightCtl #measure{margin-right:12px}
+.row3{display:flex;gap:10px;align-items:flex-end}
 #fire{width:88px;height:88px;font-size:17px;background:conic-gradient(rgba(255,255,255,.32) calc(var(--r,0)*360deg),rgba(196,38,28,.75) 0);border-color:rgba(255,130,110,.6)}
 #fire.off{opacity:.3}
 #toast{position:fixed;left:50%;top:66%;transform:translateX(-50%);background:rgba(8,10,14,.7);padding:8px 16px;border-radius:20px;font:600 15px "Noto Sans KR",system-ui;white-space:nowrap;opacity:0;pointer-events:none}
@@ -119,20 +122,19 @@ h1,h2{font:700 clamp(34px,6vw,48px)/1.05 "Noto Sans KR",system-ui;letter-spacing
   <div id="zoom" hidden><div id="ztrack"><i id="zfill"></i></div><div id="zknob"><b id="zval">x8</b></div></div>
   <button id="menuBtn" class="pill">메뉴</button>
   <div id="leftCtl">
-    <div class="row2">
-      <button id="breath" class="b">숨<br><small>참기</small></button>
-      <button id="coverBtn" class="b" aria-pressed="false">엄폐</button>
-      <button id="moveBtn" class="b">위치<br><small>이동</small></button>
-    </div>
     <div id="modes">
-      <button class="pill" data-m="eye">맨눈</button>
       <button class="pill" data-m="bino">망원경</button>
       <button class="pill" data-m="scope">스코프</button>
     </div>
   </div>
   <div id="rightCtl">
     <button id="measure" class="b">측정</button>
-    <button id="fire" class="b">발사</button>
+    <div class="row3">
+      <button id="moveBtn" class="b">위치<br><small>이동</small></button>
+      <button id="coverBtn" class="b" aria-pressed="false">엄폐</button>
+      <button id="breath" class="b">숨<br><small>참기</small></button>
+      <button id="fire" class="b">발사</button>
+    </div>
   </div>
   <div id="toast"></div>
 </div>
@@ -189,7 +191,7 @@ if(!window.THREE){document.body.insertAdjacentHTML('beforeend','<p class="err">3
 
 const opts={time:'dusk',weather:'clear',gauge:false};
 /* auto-update: on the hosted copy, compare this build stamp with the file on the server and reload to the newest one */
-const BUILD='20261204-182821';
+const BUILD='20261204-195004';
 const checkUpdate=()=>{if(!/\.github\.io$/.test(location.hostname)||BUILD.indexOf('__')===0)return;
  fetch(location.pathname+'?_='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(t=>{const m=t.match(/const BUILD='([^']+)'/);if(!m||m[1]===BUILD||m[1].indexOf('__')===0)return;
   try{if(sessionStorage.getItem('sd_upd')===m[1])return;sessionStorage.setItem('sd_upd',m[1]);}catch(e){}location.replace(location.pathname+'?v='+m[1]);}).catch(()=>{});};
@@ -217,7 +219,7 @@ const scene=new THREE.Scene();
 const camera=new THREE.PerspectiveCamera(55,1,.1,7000);
 camera.rotation.order='YXZ';
 const ov=$('#ov'),g2=ov.getContext('2d');
-let W=1,H=1,DPR=1,SAT=0,fovV=1;
+let W=1,H=1,DPR=1,SAT=0,SAL=0,fovV=1;
 
 function canvasTex(w,h,draw){const c=document.createElement('canvas');c.width=w;c.height=h;draw(c.getContext('2d'));return new THREE.CanvasTexture(c);}
 const facadeTex=canvasTex(256,256,x=>{x.fillStyle='#fff';x.fillRect(0,0,256,256);for(let i=0;i<8;i++)for(let j=0;j<8;j++){const v=.28+Math.random()*.14;x.fillStyle=`rgb(${v*170|0},${v*188|0},${v*212|0})`;x.fillRect(i*32+7,j*32+6,18,20);}});
@@ -935,7 +937,7 @@ function drawOverlay(){
     for(let i=-10;i<=10;i++){if(!i||Math.abs(i)*ppm>pIn-3)continue;c.beginPath();c.arc(cx+i*ppm,cy,i%5?1.6:2.5,0,TAU);c.fill();}
     const lines=['x'+Math.round(S.mags.scope),'영점 '+S.zero+'m','바람 '+env.windS.toFixed(1)+'m/s',S.reload>0?'장전 중':'발사 가능'];
     c.fillStyle='#ece6d8';c.font='600 16px '+FONT;
-    if(W>H&&cx-r>180){const tx=cx-r-22,ty=cy-34;c.textAlign='right';lines.forEach((l,i)=>c.fillText(l,tx,ty+i*22));windArrow(c,tx+12,ty+2*22-5);}
+    if(W>H&&cx-r>150){const tx=16+SAL,ty=SAT+28;c.textAlign='left';c.font='600 15px '+FONT;lines.forEach((l,i)=>c.fillText(l,tx,ty+i*21));windArrow(c,tx+c.measureText(lines[2]).width+12,ty+2*21-5);}
     else{c.textAlign='center';const ty=Math.min(H-12,cy+r+24);c.fillText(lines.join('  ·  '),cx,ty);windArrow(c,cx,Math.max(14,cy-r-16));}
   }
   if(S.expo>3){const a=clamp((S.expo-3)/7,0,1)*.55,g=c.createRadialGradient(cx,cy,m*.35,cx,cy,Math.hypot(cx,cy));g.addColorStop(0,'rgba(0,0,0,0)');g.addColorStop(1,`rgba(0,0,0,${a})`);c.fillStyle=g;c.fillRect(0,0,W,H);}
@@ -1096,7 +1098,7 @@ $('#go').addEventListener('click',startGame);
 $('#again').addEventListener('click',startGame);
 $('#toMenu').addEventListener('click',showMenu);
 $('#menuBtn').addEventListener('click',showMenu);
-document.querySelectorAll('#modes button').forEach(b=>b.addEventListener('pointerdown',e=>{e.preventDefault();setMode(b.dataset.m);}));
+document.querySelectorAll('#modes button').forEach(b=>b.addEventListener('pointerdown',e=>{e.preventDefault();setMode(S.mode===b.dataset.m?'eye':b.dataset.m);}));
 $('#coverBtn').addEventListener('pointerdown',e=>{e.preventDefault();setCover(!S.cover);});
 $('#moveBtn').addEventListener('pointerdown',e=>{e.preventDefault();relocate();});
 $('#measure').addEventListener('pointerdown',e=>{e.preventDefault();measure();});
@@ -1136,7 +1138,7 @@ addEventListener('keyup',e=>{if(e.key==='Shift')S.holding=false;});
 function resize(){
   W=innerWidth;H=innerHeight;renderer.setSize(W,H);camera.aspect=W/H;
   DPR=Math.min(devicePixelRatio||1,2);ov.width=W*DPR;ov.height=H*DPR;ov.style.width=W+'px';ov.style.height=H+'px';
-  SAT=parseFloat(getComputedStyle($('#safe')).paddingTop)||0;updateFov();
+  SAT=parseFloat(getComputedStyle($('#safe')).paddingTop)||0;SAL=parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--sal'))||0;updateFov();
 }
 addEventListener('resize',resize);
 
