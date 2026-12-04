@@ -181,7 +181,7 @@ h1,h2{font:700 clamp(34px,6vw,48px)/1.05 "Noto Sans KR",system-ui;letter-spacing
 <script>
 {
 const $=s=>document.querySelector(s);
-const TAU=Math.PI*2,D2R=Math.PI/180,V0=850,BREATH_MAX=6,EYE_AIM=101.05,EYE_COVER=100.5;   /* crouched below the top of the 75 cm brick wall */
+const TAU=Math.PI*2,D2R=Math.PI/180,V0=850,BREATH_MAX=6,EYE_AIM=101.05,EYE_COVER=100.35;   /* aim at full eye height, duck below the sandbag tops in cover */
 const clamp=(v,a,b)=>v<a?a:v>b?b:v;
 const relAng=(a,b)=>((a-b)%360+540)%360-180;
 const angDiff=(a,b)=>Math.abs(relAng(a,b));
@@ -193,7 +193,7 @@ if(!window.THREE){document.body.insertAdjacentHTML('beforeend','<p class="err">3
 
 const opts={time:'dusk',weather:'clear',gauge:false};
 /* auto-update: on the hosted copy, compare this build stamp with the file on the server and reload to the newest one */
-const BUILD='20261205-010202';
+const BUILD='20261205-011323';
 const checkUpdate=()=>{if(!/\.github\.io$/.test(location.hostname)||BUILD.indexOf('__')===0)return;
  fetch(location.pathname+'?_='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(t=>{const m=t.match(/const BUILD='([^']+)'/);if(!m||m[1]===BUILD||m[1].indexOf('__')===0)return;
   try{if(sessionStorage.getItem('sd_upd')===m[1])return;sessionStorage.setItem('sd_upd',m[1]);}catch(e){}location.replace(location.pathname+'?v='+m[1]);}).catch(()=>{});};
@@ -240,7 +240,7 @@ const cylG=new THREE.CylinderGeometry(2.3,2.3,4,10),coneG=new THREE.ConeGeometry
 let BX=new Float32Array(0),env=null;
 const enemies=[],bullets=[],ebullets=[],fx=[],birds=[],timers=[];
 let G=null,boxesArr=[],blds=[],coverMesh=null;
-const COVER_ROWS=6;   /* 6 courses of 12.5 cm: a 75 cm wall, waist high on a kneeling sniper */
+const COVER_TOP=.5;   /* sandbag height (the first version was .56) */
 
 function quad(a,b,c,d,n,uw,vh,u0,v0,col){
   const P=[a,b,c,a,c,d],U=[[u0,v0],[u0+uw,v0],[u0+uw,v0+vh],[u0,v0],[u0+uw,v0+vh],[u0,v0+vh]];
@@ -338,20 +338,11 @@ function buildWorld(seed){
   G={p:[],n:[],u:[],c:[]};
   box(0,0,15,6,96,4,[.6,.58,.55],false,false);
   mesh().layers.set(1);
-  /* waist-high brick walls ringing each nest: staggered courses, a ragged top, gaps toward the neighbouring nests.
-     Drawn in my own view only while I crouch in cover; the cinematic cameras always see them */
+  /* sandbag rings round each nest, a little lower than the first version (top 100.5): I duck behind them in cover,
+     and when I rise to aim they sit well below any enemy, so they never hide one */
   G={p:[],n:[],u:[],c:[]};
-  {const brick=new THREE.BoxGeometry(.36,.115,.2),m4=new THREE.Matrix4(),q=new THREE.Quaternion(),Y=new THREE.Vector3(0,1,0),one=new THREE.Vector3(1,1,1),R0=1.75,n=Math.round(TAU*R0/.38);
-   for(const sx of SPOTS)for(let row=0;row<COVER_ROWS;row++)for(let i=0;i<n;i++){
-     const a=(i+(row%2?.5:0))/n*TAU,sa=Math.sin(a),ca=Math.cos(a);
-     if(Math.abs(sa)>.93&&Math.abs(sx+Math.sign(sa)*4.6)<4.7)continue;
-     if(row===COVER_ROWS-1&&rng()<.28)continue;
-     const r=R0+(rng()-.5)*.05,y=100+row*.125+.0575+(row===COVER_ROWS-1?(rng()-.5)*.03:0),k=R(.78,1.12);
-     m4.compose(new THREE.Vector3(sx+sa*r,y,-ca*r),q.setFromAxisAngle(Y,-a+(rng()-.5)*.06),one);
-     addGeo(brick,m4,rng()<.12?[.36*k,.2*k,.16*k]:[.6*k,.29*k,.2*k]);
-   }
-   brick.dispose();}
-  coverMesh=mesh();coverMesh.layers.set(1);
+  for(const sx of SPOTS)for(let i=0;i<16;i++){const a=i/16*TAU;box(sx+Math.sin(a)*1.75,-Math.cos(a)*1.75,.75,.75,100,i%2?COVER_TOP:COVER_TOP-.05,[.56,.5,.38],false,false);}
+  coverMesh=mesh();
   G=null;
 
   const wb=R(0,360),ws=R(Wt.wind[0],Wt.wind[1]);
@@ -489,7 +480,7 @@ function updEnemy(e,dt){
   e.glintLevel=gl;
 }
 function later(t,fn){timers.push({t,fn});}
-const chest=()=>new THREE.Vector3(S.px,100.9,0);   /* above the waist-high wall while aiming */
+const chest=()=>new THREE.Vector3(S.px,100.72,0);
 function missPoint(e,cover){
   const dx=Math.sin(e.brg*D2R),dz=-Math.cos(e.brg*D2R),r=cover?R(1.55,1.9):R(.9,3.2),lat=cover?R(-.6,.6):R(-1.6,1.6);
   return new THREE.Vector3(S.px+dx*r-dz*lat,100+(cover?R(.2,.5):R(0,1.6)),dz*r+dx*lat);
@@ -1073,7 +1064,6 @@ function render(dt){
   poseAll(dt);
   if(S.cine){renderCine();return;}
   applyCamera(dt);
-  if(coverMesh)coverMesh.layers.set(S.running&&S.eyeY<EYE_AIM-.15?0:1);   /* the wall shows only while I'm down behind it */
   const ppr=(H/2)/Math.tan(fovV/2),opt=S.mode!=='eye',night=opts.time==='night';
   for(const e of enemies){
     const ff=fogF(e.dist);
