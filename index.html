@@ -23,7 +23,6 @@
 <link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon-180.png">
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
 <title>스나이퍼 듀얼 뉴욕</title>
-
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
 <style>
@@ -152,12 +151,12 @@ h1,h2{font:700 clamp(34px,6vw,48px)/1.05 "Noto Sans KR",system-ui;letter-spacing
     <ol class="how">
       <li><b>찾기</b>적은 맨눈으로 안 보여요. 렌즈 반짝임, 갑자기 날아오르는 새떼, 총구 화염이 단서예요.</li>
       <li><b>영점</b>망원경·스코프 가운데 십자까지의 거리가 자동으로 나와요. 적에게 십자를 맞추고 영점을 누르면 그 거리로 영점이 맞춰지고 적의 건물이 표시돼요.</li>
-      <li><b>사격</b>스코프로 바꾸고 숨을 참은 채 발사. 바람이 세면 눈금만큼 옆을 겨눠요.</li>
+      <li><b>사격</b>스코프로 바꾸고 숨참기를 한 번 누르면 3초 동안 흔들림이 멎고 배율이 2배가 돼요. 그때 발사. 바람이 세면 눈금만큼 옆을 겨눠요.</li>
       <li><b>생존</b>엄폐 없이 5초가 지나면 조준당하고, 10초가 지나면 적들이 쏴요. 엄폐하면 다시 안전해져요.</li>
     </ol>
     <button id="go" class="go">작전 시작</button>
     <p class="best" id="best"></p>
-    <p class="note">가로 화면 권장 · 드래그로 둘러보기, 두 손가락이나 휠로 배율 조절<br>PC: Space 발사 · Shift 숨 참기 · 1 2 3 장비 · C 엄폐 · M 위치 이동 · R 영점</p>
+    <p class="note">가로 화면 권장 · 드래그로 둘러보기, 두 손가락이나 휠로 배율 조절<br>PC: Space 발사 · Shift 숨 참기(3초) · 1 2 3 장비 · C 엄폐 · M 위치 이동 · R 영점</p>
     <p class="note">© 2026 jekim-david. All rights reserved.</p>
   </div>
 </div>
@@ -192,7 +191,7 @@ if(!window.THREE){document.body.insertAdjacentHTML('beforeend','<p class="err">3
 
 const opts={time:'dusk',weather:'clear',gauge:false};
 /* auto-update: on the hosted copy, compare this build stamp with the file on the server and reload to the newest one */
-const BUILD='20261204-205407';
+const BUILD='20261204-210345';
 const checkUpdate=()=>{if(!/\.github\.io$/.test(location.hostname)||BUILD.indexOf('__')===0)return;
  fetch(location.pathname+'?_='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(t=>{const m=t.match(/const BUILD='([^']+)'/);if(!m||m[1]===BUILD||m[1].indexOf('__')===0)return;
   try{if(sessionStorage.getItem('sd_upd')===m[1])return;sessionStorage.setItem('sd_upd',m[1]);}catch(e){}location.replace(location.pathname+'?v='+m[1]);}).catch(()=>{});};
@@ -868,6 +867,12 @@ const fogF=d=>Math.exp(-Math.pow(scene.fog.density*d,2));
 
 /* holding the breath in the scope focuses: twice the power for the first 3 s of the hold */
 const FOCUS_T=3,FOCUS_X=2;
+/* one tap holds the breath for FOCUS_T seconds (steady aim, and in the scope twice the power), then breathes out by itself; a second tap breathes out early */
+function toggleBreath(){
+  if(!S.running||S.over)return;
+  if(S.holding){S.holding=false;return;}
+  if(S.gasp<=0&&!S.cover&&S.breathLeft>0){S.holding=true;S.holdT=0;}
+}
 const effMag=()=>S.mags[S.mode]*(S.mode==='scope'?S.boost:1);
 function updateFov(){
   const base=55*D2R;let v=W>=H?base:2*Math.atan(Math.tan(base/2)*H/W);
@@ -926,6 +931,7 @@ function update(dt){
   else if(!S.holding)S.breathLeft=Math.min(BREATH_MAX,S.breathLeft+dt*(S.cover?1.5:.8));
   S.gasp=Math.max(0,S.gasp-dt);
   S.holdT=S.holding?S.holdT+dt:0;
+  if(S.holding&&S.holdT>=FOCUS_T)S.holding=false;
   {const tgt=S.mode==='scope'&&S.holding&&S.holdT<FOCUS_T?FOCUS_X:1,b0=S.boost;S.boost+=(tgt-S.boost)*Math.min(1,dt*9);if(Math.abs(S.boost-tgt)<.003)S.boost=tgt;if(S.boost!==b0)updateFov();}
   const bt=S.gasp>0?2.3:(S.holding?0:1);S.breathAmp+=(bt-S.breathAmp)*Math.min(1,dt*4);
   S.kick*=Math.exp(-dt*10);S.recoil*=Math.exp(-dt*6);S.shake*=Math.exp(-dt*5);
@@ -1190,8 +1196,7 @@ $('#moveBtn').addEventListener('pointerdown',e=>{e.preventDefault();relocate();}
 $('#measure').addEventListener('pointerdown',e=>{e.preventDefault();measure();});
 $('#fire').addEventListener('pointerdown',e=>{e.preventDefault();fire();});
 const br=$('#breath');
-br.addEventListener('pointerdown',e=>{e.preventDefault();try{br.setPointerCapture(e.pointerId);}catch(x){}if(S.running&&S.gasp<=0&&!S.cover)S.holding=true;});
-for(const ev of ['pointerup','pointercancel','lostpointercapture'])br.addEventListener(ev,()=>{S.holding=false;});
+br.addEventListener('pointerdown',e=>{e.preventDefault();toggleBreath();});
 document.addEventListener('contextmenu',e=>e.preventDefault());
 /* zoom slider: drag up to zoom in (log scale over the current device's range) */
 const zEl=$('#zoom');let zDrag=false;
@@ -1222,11 +1227,10 @@ addEventListener('keydown',e=>{
   if(!S.running||e.repeat)return;
   if(S.cine){if(e.code==='Space'||e.key==='Escape'){e.preventDefault();endCine();}return;}
   if(e.code==='Space'){e.preventDefault();fire();}
-  else if(e.key==='Shift'){if(S.gasp<=0&&!S.cover)S.holding=true;}
+  else if(e.key==='Shift'){if(!e.repeat)toggleBreath();}
   else if(e.key==='1')setMode('eye');else if(e.key==='2')setMode('bino');else if(e.key==='3')setMode('scope');
   else if(e.key==='c'||e.key==='C')setCover(!S.cover);else if(e.key==='m'||e.key==='M')relocate();else if(e.key==='r'||e.key==='R')measure();
 });
-addEventListener('keyup',e=>{if(e.key==='Shift')S.holding=false;});
 
 function resize(){
   W=innerWidth;H=innerHeight;renderer.setSize(W,H);camera.aspect=W/H;
