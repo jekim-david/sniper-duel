@@ -192,7 +192,7 @@ if(!window.THREE){document.body.insertAdjacentHTML('beforeend','<p class="err">3
 
 const opts={time:'dusk',weather:'clear',gauge:false};
 /* auto-update: on the hosted copy, compare this build stamp with the file on the server and reload to the newest one */
-const BUILD='20261204-204530';
+const BUILD='20261204-205107';
 const checkUpdate=()=>{if(!/\.github\.io$/.test(location.hostname)||BUILD.indexOf('__')===0)return;
  fetch(location.pathname+'?_='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(t=>{const m=t.match(/const BUILD='([^']+)'/);if(!m||m[1]===BUILD||m[1].indexOf('__')===0)return;
   try{if(sessionStorage.getItem('sd_upd')===m[1])return;sessionStorage.setItem('sd_upd',m[1]);}catch(e){}location.replace(location.pathname+'?v='+m[1]);}).catch(()=>{});};
@@ -265,11 +265,11 @@ function addBuilding(x,z,w,d,h){
   if(h>130&&rng()<.75){
     const h1=h*R(.4,.55),h2=h*R(.25,.35),h3=h-h1-h2,w2=w*R(.62,.8),d2=d*R(.62,.8),w3=w2*R(.55,.75),d3=d2*R(.55,.75);
     box(x,z,w,d,0,h1,col,true);box(x,z,w2,d2,h1,h2,col,true);box(x,z,w3,d3,h1+h2,h3,col,true);
-    blds.push({x,z,hw:w3/2,hd:d3/2,top:h});
+    blds.push({x,z,hw:w3/2,hd:d3/2,top:h,base:h1+h2});
     if(rng()<.35)box(x,z,1.4,1.4,h,R(18,45),[.78,.78,.8],false);
   }else{
     box(x,z,w,d,0,h,col,true);
-    blds.push({x,z,hw:w/2,hd:d/2,top:h});
+    blds.push({x,z,hw:w/2,hd:d/2,top:h,base:0});
     if(h<110&&rng()<.33)waterTower(x+R(-w/5,w/5),z+R(-d/5,d/5),h);
     else if(rng()<.3)box(x+R(-w/5,w/5),z+R(-d/5,d/5),R(4,8),R(4,8),h,R(2.5,4),col.map(v=>v*.8),false);
   }
@@ -377,7 +377,53 @@ function placeEnemies(){
       picked.push({b,p,brg,dist});
     }
   }
-  picked.forEach((q,i)=>{const e=makeEnemy(q,TYPES[i]);e.idx=i;e.num=i+1;e.bld=q.b;enemies.push(e);attachEnemy(e);});
+  picked.forEach((q,i)=>{const e=makeEnemy(q,TYPES[i]);e.idx=i;e.num=i+1;e.bld=q.b;e.roof=q.p.clone();e.level=0;e.moving=0;e.esc=null;enemies.push(e);attachEnemy(e);});
+}
+/* after a near miss the enemy slips away and reappears on another floor of the same building (a fire escape on the facade facing the player, or back on the roof) */
+const escMat=new THREE.MeshLambertMaterial({color:0x2b2a2c});escMat.userData.own=true;
+function enemySpots(e){
+  const b=e.bld,eye=new THREE.Vector3(0,EYE_AIM,0),out=[];
+  const d=Math.hypot(b.x,b.z),ux=-b.x/d,uz=-b.z/d,tx=Math.abs(ux)>1e-6?b.hw/Math.abs(ux):1e9,tz=Math.abs(uz)>1e-6?b.hd/Math.abs(uz):1e9;
+  const xFace=tx<tz,t=Math.min(tx,tz),n=xFace?new THREE.Vector3(Math.sign(ux),0,0):new THREE.Vector3(0,0,Math.sign(uz));
+  let fx=b.x+ux*t,fz=b.z+uz*t;
+  if(xFace)fz=clamp(fz,b.z-b.hd+1.6,b.z+b.hd-1.6);else fx=clamp(fx,b.x-b.hw+1.6,b.x+b.hw-1.6);
+  if(e.level!==0)out.push({p:e.roof.clone(),level:0,n:null});
+  for(let k=2;k<=15;k++){
+    const y=b.top-k*3.5;if(y<Math.max(b.base+4,b.top-55,12)||k===e.level)continue;
+    const p=new THREE.Vector3(fx,y,fz).addScaledVector(n,.75),torso=p.clone().setY(y+.74),dist=torso.distanceTo(eye),el=Math.asin((torso.y-eye.y)/dist)/D2R;
+    if(el<-16||el>20||!los(eye,torso))continue;
+    out.push({p,level:k,n});
+  }
+  if(out.length<=(e.level!==0?1:0)){   /* lower floors hidden behind nearer buildings: shift along the roof edge instead */
+    const lat=xFace?new THREE.Vector3(0,0,1):new THREE.Vector3(1,0,0),half=(xFace?b.hd:b.hw)-1.2;
+    for(const [lv,f] of [[-1,-.75],[-2,.75],[-3,-.4],[-4,.4]]){
+      if(lv===e.level)continue;
+      const p=e.roof.clone().addScaledVector(lat,f*half);
+      if(Math.abs(p.x-b.x)>b.hw-.6||Math.abs(p.z-b.z)>b.hd-.6)continue;
+      const torso=p.clone().setY(p.y+.74);if(los(eye,torso))out.push({p,level:lv,n:null});
+    }
+  }
+  return out;
+}
+function enemyEvade(e){
+  if(!e.alive||e.moving>0||S.over)return;
+  const spots=enemySpots(e);if(!spots.length)return;
+  e.next=spots[(rng()*spots.length)|0];e.moving=R(2.5,4);e.g.visible=false;e.glintLevel=0;e.state='idle';
+  toast('적 '+e.num+'이(가) 숨었어요 · 같은 건물 다른 층으로 옮기는 중');
+}
+function placeEnemyAt(e,sp){
+  const p=sp.p;e.level=sp.level;e.g.position.copy(p);e.g.lookAt(0,p.y,0);e.g.updateMatrixWorld(true);e.g.visible=true;
+  e.pitch=Math.atan2(EYE_AIM-(p.y+1.1),Math.hypot(p.x,p.z));
+  const t=p.clone().setY(p.y+.74);e.dist=t.distanceTo(new THREE.Vector3(S.px,EYE_AIM,0));e.brg=((Math.atan2(p.x,-p.z)/D2R)+360)%360;
+  if(e.H){poseHuman(e.H,1,e.pitch,0,e.seed,0);e.torso=wp(e.H.B.spine_02);e.head=wp(e.H.B.head).add(new THREE.Vector3(0,.1,0));}
+  else{e.torso=t;e.head=e.g.localToWorld(new THREE.Vector3(0,1.13,.06));}
+  if(e.esc){scene.remove(e.esc);e.esc=null;}
+  if(sp.n){   /* fire-escape landing: grated floor, low rail, two posts */
+    const g=new THREE.Group(),add=(w,h,d,x,y,z)=>{const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),escMat);m.position.set(x,y,z);g.add(m);};
+    add(2.8,.08,1.35,0,-.04,0);add(2.8,.05,.05,0,.62,.66);add(.05,.05,1.35,-1.4,.62,0);add(.05,.05,1.35,1.4,.62,0);
+    for(const x of [-1.4,-.7,0,.7,1.4])add(.03,.62,.03,x,.31,.66);
+    g.position.copy(p).addScaledVector(sp.n,-.05);g.lookAt(g.position.clone().add(sp.n));scene.add(g);e.esc=g;
+  }
 }
 function makeEnemy(q,type){
   const outer=new THREE.Group();outer.position.copy(q.p);outer.lookAt(0,q.p.y,0);
@@ -401,6 +447,7 @@ function makeEnemy(q,type){
 function updEnemy(e,dt){
   e.flashT=Math.max(0,e.flashT-dt);
   if(!e.alive){if(!e.fallHold&&e.fall<1){e.fall=Math.min(1,e.fall+dt*2.2);e.inner.rotation.x=-e.fall*1.35;}e.glintLevel=0;return;}
+  if(e.moving>0){e.moving-=dt;e.glintLevel=0;e.state='idle';if(e.moving<=0)placeEnemyAt(e,e.next);return;}
   if(S.over){e.glintLevel=0;return;}
   let gl=0;
   if(S.expo>=FIRE_T){
@@ -737,7 +784,7 @@ function updBullets(dt){
     const seg=b.p.clone().sub(p0),L=seg.length();seg.divideScalar(L);
     let best=castRay(p0.x,p0.y,p0.z,seg.x,seg.y,seg.z,L),hitE=null,head=false;
     for(const e of enemies){
-      if(!e.alive)continue;
+      if(!e.alive||e.moving>0)continue;
       let t=raySphere(p0,seg,e.head,.15,best);if(t>=0){best=t;hitE=e;head=true;}
       t=raySphere(p0,seg,e.torso,.38,best);if(t>=0&&t<best){best=t;hitE=e;head=false;}
     }
@@ -760,6 +807,7 @@ function markImpact(b,pt){
     const parts=[];if(f(y))parts.push((y>0?'위 ':'아래 ')+f(y));if(f(x))parts.push((x>0?'오른쪽 ':'왼쪽 ')+f(x));
     note='적 '+b.near.e.num+'의 '+(parts.join(' · ')||'바로 옆');}
   S.impacts.push({p:pt,life:4,note});
+  if(b.near&&b.near.d<6)later(R(1.2,1.6),()=>enemyEvade(b.near.e));
   if(note)toast('빗나감 · '+note);else if(!pt)toast('빗나감 · 탄착 지점이 안 보여요');
 }
 function kill(e,head,from,to){
@@ -771,7 +819,7 @@ function kill(e,head,from,to){
 function rangeNow(){
   const o=camera.position,d=new THREE.Vector3();camera.getWorldDirection(d);
   let t=castRay(o.x,o.y,o.z,d.x,d.y,d.z,3000),en=null;
-  for(const e of enemies){if(!e.alive)continue;const tc=d.dot(e.torso.clone().sub(o));if(tc<=0||tc>t+3)continue;if(closest(o,d,4000,e.torso)<2.5){t=tc;en=e;}}
+  for(const e of enemies){if(!e.alive||e.moving>0)continue;const tc=d.dot(e.torso.clone().sub(o));if(tc<=0||tc>t+3)continue;if(closest(o,d,4000,e.torso)<2.5){t=tc;en=e;}}
   return{t:t>=3000?null:t,en};
 }
 /* zero the scope to the range under the crosshair (binoculars or scope), marking the enemy if one is there */
@@ -1196,7 +1244,7 @@ function boot(data){
   syncOpts();showBest();resize();loadModel();buildWorld(4242);S.yaw=1.2;requestAnimationFrame(frame);checkUpdate();
 }
 document.addEventListener('visibilitychange',()=>{if(document.hidden)return;if(S.running)keepAwake();else checkUpdate();});
-window.__sd={relocate,castRay,rangeNow,getBX:()=>BX,camera,enemies,getS:()=>S,setMag,setMode,kill,playerHit,model:()=>!!MODEL};
+window.__sd={enemyEvade,enemySpots,relocate,castRay,rangeNow,getBX:()=>BX,camera,enemies,getS:()=>S,setMag,setMode,kill,playerHit,model:()=>!!MODEL};
 const hot=window.claude&&window.claude.hot;
 if(hot&&hot.snapshot)hot.snapshot(()=>({opts}));
 if(hot&&hot.ready)hot.ready(boot);else boot(hot&&hot.data||{});
