@@ -12,8 +12,9 @@
 - 용도: 사람 모델 불러오기와 복제 (jsDelivr에서 불러오고, 연결이 안 될 때를 위해 assets/lib에 사본 포함)
 - 라이선스: MIT License (three.js와 동일)
 
-## MakeHuman 저격수 모델 (assets/sniper_m.glb)
-- 용도: 적 저격수와 내 캐릭터의 몸, 얼굴, 머리카락, 작업복, 신발
+## MakeHuman 저격수 모델 (assets/sniper_m.glb, assets/hero_m.glb, assets/hero_f.glb, 초상화 assets/hero_m.png, assets/hero_f.png)
+- 용도: 적 저격수의 몸, 그리고 고를 수 있는 두 주인공(케인, 스칼렛)의 몸, 얼굴, 머리카락, 옷, 신발과 시작 화면 초상화
+- 주인공은 이 게임을 위해 새로 만든 캐릭터로, 옷 색(가죽 재킷, 위장복)·머리색·수염·모자·탄창 주머니는 직접 칠하고 만든 것입니다
 - 제작: MakeHuman 커뮤니티의 MPFB(Blender 확장)로 생성, makehuman_system_assets_cc0 자료 사용
 - 라이선스: MakeHuman으로 만든 모델과 CC0 자료집은 CC0 1.0 (상업적 사용 가능) — https://www.makehumancommunity.org/content/license_explanation.html
 - 작업복 색은 위장 무늬로 다시 칠했습니다. MPFB 프로그램 자체(GPL)는 게임에 포함되지 않습니다.
