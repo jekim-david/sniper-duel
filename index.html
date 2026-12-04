@@ -94,6 +94,13 @@ h1,h2{font:700 clamp(34px,6vw,48px)/1.05 "Noto Sans KR",system-ui;letter-spacing
 .hero small{font-size:12px;color:#dcd7cb}
 .hero[aria-pressed=true]{border-color:var(--acc);box-shadow:0 0 0 2px var(--acc)}
 .hero[aria-pressed=false]{opacity:.62}
+.guns{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:0 0 16px}
+.gun{display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:6px 8px 8px;border:2px solid var(--line);border-radius:12px;background:linear-gradient(#2a2e34,#15181c);color:var(--ink);text-align:left;cursor:pointer}
+.gun canvas{width:100%;height:auto;aspect-ratio:300/110;display:block}
+.gun b{font:700 15px/1.2 "Noto Sans KR",system-ui}
+.gun small{font-size:11px;line-height:1.35;color:var(--dim)}
+.gun[aria-pressed=true]{border-color:var(--acc);box-shadow:0 0 0 2px var(--acc)}
+.gun[aria-pressed=false]{opacity:.62}
 .og{display:grid;grid-template-columns:44px 1fr;align-items:center;gap:10px;margin-bottom:10px;font-weight:500}
 .seg{display:flex;gap:6px}
 .seg button{flex:1;height:42px;border-radius:10px;border:1px solid var(--line);background:rgba(255,255,255,.06);color:var(--ink);font:500 14px "Noto Sans KR",system-ui}
@@ -161,6 +168,11 @@ h1,h2{font:700 clamp(34px,6vw,48px)/1.05 "Noto Sans KR",system-ui;letter-spacing
       <button class="hero" data-h="m"><img src="assets/hero_m.png" alt=""><span><b>케인</b><small>노련한 저격수</small></span></button>
       <button class="hero" data-h="f"><img src="assets/hero_f.png" alt=""><span><b>스칼렛</b><small>냉정한 명사수</small></span></button>
     </div>
+    <div class="guns" role="group" aria-label="총 고르기">
+      <button class="gun" data-g="bolt"><canvas width="300" height="110"></canvas><b>레인저 M7</b><small>정밀 볼트액션<br>탄속 850 · 장전 1.6초</small></button>
+      <button class="gun" data-g="supp"><canvas width="300" height="110"></canvas><b>섀도우 S9</b><small>일체형 소음기<br>조용함 · 장전 1.2초 · 바람에 약함</small></button>
+      <button class="gun" data-g="heavy"><canvas width="300" height="110"></canvas><b>타이탄 50</b><small>대구경 대물<br>탄속 960 · 바람에 강함 · 장전 2.4초</small></button>
+    </div>
     <div class="og"><span>시간</span><div class="seg" data-k="time"><button data-v="day">낮</button><button data-v="dusk">석양</button><button data-v="night">밤</button></div></div>
     <div class="og"><span>날씨</span><div class="seg" data-k="weather"><button data-v="clear">맑음</button><button data-v="fog">안개</button><button data-v="wind">강풍</button></div></div>
     <label class="chk"><input type="checkbox" id="gauge"> 노출 게이지 표시 (개발용)</label>
@@ -205,10 +217,10 @@ const R=(a,b)=>a+rng()*(b-a);
 
 if(!window.THREE){document.body.insertAdjacentHTML('beforeend','<p class="err">3D 엔진을 불러오지 못했어요. 새로고침해 주세요.</p>');throw new Error('three missing');}
 
-const opts={time:'dusk',weather:'clear',gauge:false,hero:'m'};
-try{const h=localStorage.getItem('sniperDuel.hero');if(h==='m'||h==='f')opts.hero=h;}catch(e){}
+const opts={time:'dusk',weather:'clear',gauge:false,hero:'m',gun:'bolt'};
+try{const h=localStorage.getItem('sniperDuel.hero');if(h==='m'||h==='f')opts.hero=h;const gn=localStorage.getItem('sniperDuel.gun');if(gn==='bolt'||gn==='supp'||gn==='heavy')opts.gun=gn;}catch(e){}
 /* auto-update: on the hosted copy, compare this build stamp with the file on the server and reload to the newest one */
-const BUILD='20261205-023106';
+const BUILD='20261205-025132';
 const checkUpdate=()=>{if(!/\.github\.io$/.test(location.hostname)||BUILD.indexOf('__')===0)return;
  fetch(location.pathname+'?_='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(t=>{const m=t.match(/const BUILD='([^']+)'/);if(!m||m[1]===BUILD||m[1].indexOf('__')===0)return;
   try{if(sessionStorage.getItem('sd_upd')===m[1])return;sessionStorage.setItem('sd_upd',m[1]);}catch(e){}location.replace(location.pathname+'?v='+m[1]);}).catch(()=>{});};
@@ -371,6 +383,7 @@ function buildWorld(seed){
   env.windB=wb;env.windS=ws;env.windNow=ws;env.wind=new THREE.Vector3(Math.sin(wb*D2R)*ws,0,-Math.cos(wb*D2R)*ws);
   placeEnemies();
   avatar=makeAvatar();attachAvatar();
+  vm=null;   /* rebuilt with this map's light on first use */
 }
 
 /* rays */
@@ -614,6 +627,109 @@ function makeBino(){
   for(const x of [-.035,.035]){const o=new THREE.Mesh(new THREE.CylinderGeometry(.022,.026,.13,10),RM1);o.rotation.x=Math.PI/2;o.position.set(x,0,0);g.add(o);}
   g.add(new THREE.Mesh(new THREE.BoxGeometry(.05,.025,.06),RM1));return g;
 }
+/* ---- the player's three rifles (original designs). Frame shared with makeRifle: butt at z 0, pistol grip near z .3,
+   handguard z .5-.9, scope on top around y .1, muzzle near z 1.28 ---- */
+const GMAT={};
+function gmat(k){
+  if(GMAT[k])return GMAT[k];
+  const P=(c,s,sp,em)=>new THREE.MeshPhongMaterial({color:c,shininess:s,specular:sp||0x333333,emissive:em||0});
+  return GMAT[k]={dark:P(0x1c1e20,40),gray:P(0x8e908c,25,0x3a3a3a),metal:P(0x5a5e63,90,0x999999),black:P(0x111213,18,0x222222),
+    orange:P(0xff6a1a,30,0x442200,0x7a2a00),glass:P(0x0c2236,140,0xffffff,0x061018),rubber:P(0x161616,4,0x080808),gunmetal:P(0x3c4146,70,0x777777)}[k];
+}
+function makeGun(type){
+  const g=new THREE.Group();
+  const B=(w,h,d,x,y,z,m,rx,ry,rz)=>{const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),gmat(m));o.position.set(x,y,z);o.rotation.set(rx||0,ry||0,rz||0);g.add(o);return o;};
+  const C=(r1,r2,l,x,y,z,m,seg)=>{const o=new THREE.Mesh(new THREE.CylinderGeometry(r1,r2,l,seg||18),gmat(m));o.rotation.x=Math.PI/2;o.position.set(x,y,z);g.add(o);return o;};
+  const V=(r,h,x,y,z,m,rz)=>{const o=new THREE.Mesh(new THREE.CylinderGeometry(r,r,h,14),gmat(m));o.position.set(x,y,z);if(rz)o.rotation.z=rz;g.add(o);return o;};
+  const S=(r,x,y,z,m)=>{const o=new THREE.Mesh(new THREE.SphereGeometry(r,12,8),gmat(m));o.position.set(x,y,z);g.add(o);return o;};
+  /* riflescope: tube, objective and ocular bells, glass, elevation/windage/parallax turrets, two rings */
+  const scope=(len,r,objR,z0,y,ring,caps)=>{
+    C(r,r,len,0,y,z0,'dark');C(objR,r,.08,0,y,z0+len/2+.04,'dark');C(objR*.86,objR*.86,.004,0,y,z0+len/2+.081,'glass');
+    C(r*1.2,r*1.3,.075,0,y,z0-len/2-.037,'dark');C(r*1.05,r*1.05,.004,0,y,z0-len/2-.076,'glass');
+    V(r*.62,.03,0,y+r+.014,z0+.01,'black');V(r*.62,.03,-r-.014,y,z0+.01,'black',Math.PI/2);V(r*.5,.022,r+.01,y,z0+.01,'black',Math.PI/2);
+    for(const dz of [-.09,.1]){B(.022,y-.045,.024,0,(y+.045)/2-.003,z0+dz,'black');const t=new THREE.Mesh(new THREE.TorusGeometry(r+.003,.004,6,20),gmat(ring||'black'));t.position.set(0,y,z0+dz);g.add(t);}
+    if(caps){   /* flip-up lens caps standing open */
+      const fc=new THREE.Mesh(new THREE.CylinderGeometry(objR*1.02,objR*1.02,.006,20),gmat('black'));fc.position.set(0,y+objR+.012,z0+len/2+.09);fc.rotation.x=.25;g.add(fc);
+      const rc=new THREE.Mesh(new THREE.CylinderGeometry(r*1.25,r*1.25,.006,18),gmat('black'));rc.position.set(r*1.3+.01,y,z0-len/2-.08);rc.rotation.z=Math.PI/2;rc.rotation.y=-.3;g.add(rc);
+    }
+  };
+  /* the shooter's right is -x in this frame (muzzle +z, up +y) */
+  const boltHandle=knob=>{const o=new THREE.Mesh(new THREE.CylinderGeometry(.005,.005,.05,8),gmat('metal'));o.rotation.z=Math.PI/2;o.position.set(-.037,.028,.35);g.add(o);S(.011,-.063,.024,.35,knob||'black');};
+  if(type==='supp'){
+    B(.045,.025,.03,0,-.03,.012,'rubber');B(.045,.12,.25,0,-.012,.14,'black');B(.038,.03,.14,0,.06,.15,'black');
+    for(const s of [-1,1])B(.002,.006,.23,s*.0235,.036,.14,'orange');
+    B(.032,.1,.045,0,-.085,.31,'black',.35);B(.034,.006,.04,0,-.05,.33,'orange',.35);B(.008,.03,.06,0,-.05,.36,'dark');
+    B(.05,.062,.22,0,.02,.42,'black');for(const s of [-1,1])B(.002,.005,.2,s*.0255,.0,.42,'orange');
+    B(.03,.07,.08,0,-.05,.44,'black');boltHandle('orange');
+    B(.064,.076,.42,0,.012,.73,'black');B(.026,.012,.5,0,.056,.65,'dark');
+    for(const s of [-1,1]){B(.002,.005,.42,s*.0325,.047,.73,'orange');B(.002,.005,.42,s*.0325,-.022,.73,'orange');for(const z of [.53,.93])B(.002,.074,.005,s*.0325,.012,z,'orange');}
+    C(.029,.029,.36,0,.012,1.12,'black',22);C(.031,.031,.02,0,.012,1.3,'dark',22);C(.008,.008,.003,0,.012,1.311,'rubber');
+    scope(.28,.016,.022,.45,.1,'orange',false);
+  }else if(type==='heavy'){
+    B(.05,.035,.03,0,-.03,.015,'rubber');B(.05,.13,.2,0,-.02,.12,'gunmetal');B(.04,.03,.12,0,.06,.14,'gunmetal');
+    V(.008,.12,0,-.13,.12,'dark');B(.03,.01,.04,0,-.19,.12,'dark');
+    B(.072,.1,.36,0,.0,.38,'gunmetal');for(const z of [.28,.34,.4,.46])B(.074,.012,.03,0,.02,z,'black');
+    B(.036,.11,.05,0,-.1,.31,'rubber',.3);B(.008,.035,.07,0,-.06,.36,'dark');
+    B(.046,.1,.11,0,-.09,.47,'dark');boltHandle('black');
+    B(.032,.014,.56,0,.06,.52,'dark');
+    C(.018,.02,.6,0,.01,.96,'metal');
+    for(const z of [.6,.68,.76]){const t=new THREE.Mesh(new THREE.TorusGeometry(.034,.006,6,20),gmat('gunmetal'));t.position.set(0,.01,z);g.add(t);}
+    for(let k=0;k<3;k++){const a=k/3*TAU+.5;B(.01,.01,.24,Math.cos(a)*.034,.01+Math.sin(a)*.034,.68,'gunmetal');}
+    B(.064,.048,.12,0,.01,1.27,'dark');for(const z of [-.03,0,.03])B(.066,.012,.02,0,.01,1.27+z,'black');
+    for(const s of [-1,1])C(.007,.007,.26,s*.026,-.045,.86,'dark');
+    scope(.4,.021,.034,.45,.13,'black',true);
+  }else{   /* bolt: precision rifle on a light-grey chassis with a skeleton stock */
+    B(.045,.14,.025,0,-.03,.012,'rubber');B(.04,.032,.25,0,.035,.14,'gray');B(.034,.028,.22,0,-.07,.13,'gray',-.22);B(.036,.03,.13,0,.064,.17,'gray');
+    B(.05,.1,.08,0,-.005,.28,'gray');B(.032,.1,.045,0,-.088,.32,'rubber',.35);B(.008,.03,.06,0,-.05,.365,'dark');
+    C(.024,.024,.22,0,.028,.43,'dark');boltHandle('black');B(.032,.075,.085,0,-.06,.45,'dark');
+    B(.058,.066,.44,0,.006,.75,'gray');B(.026,.012,.64,0,.046,.62,'dark');
+    for(const s of [-1,1])for(let z=.6;z<.95;z+=.08)B(.002,.012,.045,s*.03,.006,z,'dark');
+    C(.013,.016,.5,0,.012,1.0,'metal');B(.036,.03,.075,0,.012,1.285,'dark');for(const z of [-.018,.018])B(.038,.007,.014,0,.012,1.285+z,'black');
+    for(const s of [-1,1])C(.006,.006,.22,s*.022,-.04,.86,'dark');
+    scope(.36,.017,.026,.46,.1,'black',true);
+  }
+  return g;
+}
+const GUNS={
+  bolt:{name:'레인저 M7',kind:'정밀 볼트액션',v0:850,reload:1.6,recoil:.012,wind:1,loud:1,note:'탄속 850 · 장전 1.6초'},
+  supp:{name:'섀도우 S9',kind:'일체형 소음기',v0:720,reload:1.2,recoil:.008,wind:1.25,loud:.4,note:'조용함 · 장전 1.2초 · 바람에 약함'},
+  heavy:{name:'타이탄 50',kind:'대구경 대물',v0:960,reload:2.4,recoil:.022,wind:.55,loud:1.6,note:'탄속 960 · 바람에 강함 · 장전 2.4초'}};
+const gun=()=>GUNS[opts.gun]||GUNS.bolt;
+/* ---- first-person view: my rifle and gloved hands in the lower right, drawn over the scene (own camera, own depth)
+   while I'm up out of cover looking with the naked eye; it sinks out of view as I duck ---- */
+const vmScene=new THREE.Scene(),vmCam=new THREE.PerspectiveCamera(50,1,.01,10);
+let vm=null;
+const camoTex=canvasTex(64,64,x=>{x.fillStyle='#665638';x.fillRect(0,0,64,64);const cs=['#4b4a2b','#2f2519','#8a7650'];for(let i=0;i<26;i++){x.fillStyle=cs[i%3];x.beginPath();x.ellipse(Math.random()*64,Math.random()*64,4+Math.random()*7,3+Math.random()*5,Math.random()*3,0,TAU);x.fill();}});
+camoTex.wrapS=camoTex.wrapT=THREE.RepeatWrapping;camoTex.repeat.set(2,3);
+function cylBetween(a,b,r1,r2,mat){const d=b.clone().sub(a),L=d.length(),o=new THREE.Mesh(new THREE.CylinderGeometry(r2,r1,L,14),mat);o.position.copy(a).addScaledVector(d,.5);o.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),d.normalize());return o;}
+function buildVM(){
+  vmScene.clear();
+  const T=env?env.T:TIMES.dusk;
+  vmScene.add(new THREE.HemisphereLight(T.hemiS,T.hemiG,T.hemiI*1.15));
+  const dl=new THREE.DirectionalLight(T.sun,Math.max(.45,T.sunI));dl.position.set(-1.2,2,.8);vmScene.add(dl);
+  const g=new THREE.Group();g.add(makeGun(opts.gun));
+  const sleeve=opts.hero==='f'?new THREE.MeshLambertMaterial({map:camoTex}):new THREE.MeshPhongMaterial({color:0x2e1f15,shininess:35,specular:0x2a2018});
+  const glove=new THREE.MeshPhongMaterial({color:0x18191b,shininess:14,specular:0x222222}),V3=(x,y,z)=>new THREE.Vector3(x,y,z);
+  const blob=(sx,sy,sz,x,y,z)=>{const o=new THREE.Mesh(new THREE.SphereGeometry(1,16,12),glove);o.scale.set(sx,sy,sz);o.position.set(x,y,z);g.add(o);};
+  /* right hand wrapped round the pistol grip, index finger along the trigger guard; forearm back and down out of frame */
+  blob(.036,.052,.05,-.006,-.095,.31);blob(.012,.014,.03,.024,-.06,.33);g.add(cylBetween(V3(-.004,-.058,.35),V3(-.006,-.066,.39),.009,.008,glove));
+  g.add(cylBetween(V3(-.01,-.13,.28),V3(-.06,-.24,.17),.033,.037,glove));g.add(cylBetween(V3(-.055,-.23,.18),V3(-.17,-.44,-.06),.042,.05,sleeve));
+  /* left hand cradling the handguard from below, fingers up the far side, thumb on the near side */
+  blob(.042,.03,.058,0,-.036,.66);blob(.01,.026,.05,.036,-.012,.66);blob(.01,.02,.03,-.034,-.01,.645);
+  g.add(cylBetween(V3(.01,-.06,.63),V3(.08,-.17,.55),.031,.035,glove));g.add(cylBetween(V3(.075,-.16,.56),V3(.27,-.46,.36),.042,.05,sleeve));
+  vmScene.add(g);vm={g,hero:opts.hero,gun:opts.gun};
+}
+function updVM(){
+  if(!S.running||S.cine||S.over||S.mode!=='eye')return false;
+  if(!vm||vm.hero!==opts.hero||vm.gun!==opts.gun)buildVM();
+  const u=clamp((S.eyeY-eyeCover())/(eyeAim()-eyeCover()),0,1);if(u<.03)return false;
+  const G=gun(),rl=S.reload>0?Math.sin(Math.PI*(1-S.reload/G.reload)):0,br=.006*Math.sin(TAU*S.breathPh)*S.breathAmp;
+  vm.g.position.set(VM_POS[0],VM_POS[1]-.45*(1-u)-.03*rl,VM_POS[2]+S.recoil*6);
+  vm.g.rotation.set(VM_ROT[0]+S.recoil*5+br,VM_ROT[1],VM_ROT[2]-.3*rl);   /* kick back on a shot, roll for the bolt while reloading */
+  vmCam.aspect=W/H;vmCam.updateProjectionMatrix();
+  return true;
+}
+const VM_POS=[.3,-.27,-.42],VM_ROT=[.08,Math.PI+.22,-.1];
 function makeHuman(space,layer,M){
   M=M||MODEL;const root=THREE.SkeletonUtils.clone(M.scene);root.scale.setScalar(M.scale);space.add(root);
   const B={};root.traverse(o=>{if(o.isBone)B[o.name]=o;if(o.isMesh)o.frustumCulled=false;});
@@ -621,7 +737,7 @@ function makeHuman(space,layer,M){
   root.updateMatrixWorld(true);
   const rest=new Map();root.traverse(o=>{if(o.isBone)rest.set(o,o.quaternion.clone());});
   const d=(a,b)=>wp(a).distanceTo(wp(b));
-  const H={root,B,rest,space,pelRest:B.pelvis.position.clone(),la:[d(B.upperarm_l,B.lowerarm_l),d(B.lowerarm_l,B.hand_l)],ll:[d(B.thigh_l,B.calf_l),d(B.calf_l,B.foot_l)],rifle:makeRifle(),bino:makeBino()};
+  const H={root,B,rest,space,pelRest:B.pelvis.position.clone(),la:[d(B.upperarm_l,B.lowerarm_l),d(B.lowerarm_l,B.hand_l)],ll:[d(B.thigh_l,B.calf_l),d(B.calf_l,B.foot_l)],rifle:M.hero?makeGun(opts.gun):makeRifle(),bino:makeBino()};
   space.add(H.rifle,H.bino);
   if(!M.hero)addGear(H);   /* enemy soldiers get helmet, vest and pack; heroes carry their own gear in the model */
   if(layer)[root,H.rifle,H.bino].forEach(g=>g.traverse(o=>o.layers.set(layer)));
@@ -649,8 +765,8 @@ function attachEnemy(e){
 function attachAvatar(){
   const hm=HEROES[opts.hero]&&HEROES[opts.hero].model;
   if(!avatar||!hm)return;
-  if(avatar.H){if(avatar.hero===opts.hero)return;avatar.space.remove(avatar.H.root,avatar.H.rifle,avatar.H.bino);avatar.H=null;}
-  avatar.H=makeHuman(avatar.space,1,hm);avatar.hero=opts.hero;
+  if(avatar.H){if(avatar.hero===opts.hero&&avatar.gun===opts.gun)return;avatar.space.remove(avatar.H.root,avatar.H.rifle,avatar.H.bino);avatar.H=null;}
+  avatar.H=makeHuman(avatar.space,1,hm);avatar.hero=opts.hero;avatar.gun=opts.gun;
   avatar.prims.forEach(p=>p.visible=!avatar.H);
 }
 function rotWorld(bone,axis,ang){
@@ -910,14 +1026,14 @@ function drawCineOverlay(){
 /* player shooting */
 function fire(){
   if(!S.running||S.over||S.mode!=='scope'||S.cover||S.reload>0)return;
-  S.reload=1.6;S.shots++;
+  const G=gun();S.reload=G.reload;S.shots++;
   const dir=new THREE.Vector3();camera.getWorldDirection(dir);
-  const up=new THREE.Vector3(0,1,0).applyQuaternion(camera.quaternion),th=9.81*S.zero/(2*V0*V0);
+  const up=new THREE.Vector3(0,1,0).applyQuaternion(camera.quaternion),th=9.81*S.zero/(2*G.v0*G.v0);
   dir.multiplyScalar(Math.cos(th)).addScaledVector(up,Math.sin(th)).normalize();
   const right=new THREE.Vector3(1,0,0).applyQuaternion(camera.quaternion).setY(0).normalize();
-  const shot=traceShot(camera.position.clone(),dir.multiplyScalar(V0),right);
+  const shot=traceShot(camera.position.clone(),dir.multiplyScalar(G.v0),right);
   S.expo+=2;
-  S.recoil+=.012;S.bpm+=3;sndShot(0);
+  S.recoil+=G.recoil;S.bpm+=3;sndShot(0,G.loud);
   shotCam(shot);
 }
 /* hit zones from the posed skeleton: head and chest are lethal, belly, arms and legs only wound */
@@ -943,7 +1059,7 @@ function segCaps(p,d,L,a,b,r){
 }
 /* fly the whole shot at once (gravity + wind), recording its path, what it hits and its closest pass to an enemy */
 function traceShot(start,v,right){
-  const acc=GV.clone().addScaledVector(env.wind,.7),p=start.clone(),pts=[p.clone()],dt=1/120;let life=0,near=null;
+  const acc=GV.clone().addScaledVector(env.wind,.7*gun().wind),p=start.clone(),pts=[p.clone()],dt=1/120;let life=0,near=null;   /* heavier bullets drift less */
   const tg=enemies.filter(e=>e.alive&&!(e.moving>0)).map(e=>({e,parts:enemyParts(e)}));
   while(life<3){
     const p0=p.clone();v.addScaledVector(acc,dt);p.addScaledVector(v,dt);life+=dt;
@@ -1048,7 +1164,8 @@ let ac=null,noiseBuf=null;
 function audioInit(){try{ac=ac||new(window.AudioContext||window.webkitAudioContext)();if(ac.resume)ac.resume();if(!noiseBuf){noiseBuf=ac.createBuffer(1,ac.sampleRate,ac.sampleRate);const d=noiseBuf.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;}}catch(e){ac=null;}}
 function noise(dur,type,freq,gain,delay,q){if(!ac)return;try{const t=ac.currentTime+(delay||0),s=ac.createBufferSource(),f=ac.createBiquadFilter(),g=ac.createGain();s.buffer=noiseBuf;f.type=type;f.frequency.value=freq;f.Q.value=q||1;g.gain.setValueAtTime(gain,t);g.gain.exponentialRampToValueAtTime(.0001,t+dur);s.connect(f);f.connect(g);g.connect(ac.destination);s.start(t);s.stop(t+dur+.05);}catch(e){}}
 function tone(freq,dur,gain,delay,f2){if(!ac)return;try{const t=ac.currentTime+(delay||0),o=ac.createOscillator(),g=ac.createGain();o.frequency.setValueAtTime(freq,t);if(f2)o.frequency.exponentialRampToValueAtTime(f2,t+dur);g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(gain,t+.012);g.gain.exponentialRampToValueAtTime(.0001,t+dur);o.connect(g);g.connect(ac.destination);o.start(t);o.stop(t+dur+.05);}catch(e){}}
-function sndShot(d){if(d===0){noise(.55,'lowpass',1800,.9);tone(95,.35,.6,0,35);}else{const v=clamp(260/d,.08,.5);noise(.9,'lowpass',520,v);tone(60,.5,v*.6,0,30);}}
+function sndShot(d,loud){if(d===0){const L=loud||1;   /* the suppressed rifle gives a dull thud, the .50 a deep boom */
+  noise(.55*Math.min(1.4,L),'lowpass',L<.7?700:1800,Math.min(1,.9*L));tone(L>1.2?70:95,.35*Math.min(1.5,L),Math.min(.9,.6*L),0,L>1.2?25:35);}else{const v=clamp(260/d,.08,.5);noise(.9,'lowpass',520,v);tone(60,.5,v*.6,0,30);}}
 function sndCrack(){noise(.05,'highpass',3000,.75);}
 function sndImpact(v){noise(.09,'bandpass',900,v,0,1.5);}
 function sndBeat(v){tone(58,.13,v,0,40);tone(52,.12,v*.7,.17,38);}
@@ -1167,6 +1284,7 @@ function render(dt){
   for(const b of bullets)b.spr.scale.setScalar(2.2/ppr);
   for(const b of ebullets)b.spr.scale.setScalar(2.2/ppr);
   renderer.render(scene,camera);
+  if(updVM()){renderer.autoClear=false;renderer.clearDepth();renderer.render(vmScene,vmCam);renderer.autoClear=true;}
   renderPov();
   drawOverlay();
 }
@@ -1193,8 +1311,8 @@ function windArrow(c,x,y){const rel=relAng(env.windB,heading())*D2R;c.save();c.t
 const windWord=s=>s<3?'(약)':s<6?'(중)':'(강)';
 /* how far the wind pushes the bullet sideways at the range under the crosshair (or the zero): 1/2 · a · t², same physics as the shot */
 function windDrift(){
-  const rg=S.range!=null?S.range:S.zero,t=rg/V0,right=new THREE.Vector3(1,0,0).applyQuaternion(camera.quaternion).setY(0).normalize();
-  const d=.5*.7*env.wind.dot(right)*t*t,cm=Math.round(Math.abs(d)*100);
+  const rg=S.range!=null?S.range:S.zero,t=rg/gun().v0,right=new THREE.Vector3(1,0,0).applyQuaternion(camera.quaternion).setY(0).normalize();
+  const d=.5*.7*gun().wind*env.wind.dot(right)*t*t,cm=Math.round(Math.abs(d)*100);
   return cm<1?'바람 휨 없음':'바람에 '+(d>0?'오른쪽':'왼쪽')+' '+cm+'cm 휨 ('+Math.round(rg)+'m)';
 }
 function drawOverlay(){
@@ -1358,7 +1476,7 @@ function syncHud(){
   $('#hp').style.width=S.hp+'%';$('#hp').style.background=S.hp>50?'#7fd17f':'#ff4a3d';
   $('#left').textContent='남은 적 '+enemies.filter(e=>e.alive).length;
   $('#bpmv').textContent=Math.round(S.bpm);
-  const f=$('#fire');f.classList.toggle('off',S.mode!=='scope'||S.cover);f.style.setProperty('--r',(S.reload/1.6).toFixed(3));
+  const f=$('#fire');f.classList.toggle('off',S.mode!=='scope'||S.cover);f.style.setProperty('--r',(S.reload/gun().reload).toFixed(3));
   const b=$('#breath');b.style.setProperty('--p',(S.breathLeft/BREATH_MAX).toFixed(3));b.classList.toggle('gasp',S.gasp>0);b.classList.toggle('on',S.holding);
   $('#measure').style.visibility=S.mode!=='eye'?'visible':'hidden';$('#zeroR').textContent=S.range!=null?Math.round(S.range)+'m':'---';
   const zo=$('#zoom');zo.hidden=S.mode==='eye';
@@ -1405,7 +1523,25 @@ function showBest(){
 function showMenu(){S.running=false;S.holding=false;S.mode='eye';updateFov();$('#hud').hidden=true;$('#end').hidden=true;$('#start').hidden=false;buildWorld(4242);}
 
 function syncOpts(){document.querySelectorAll('.seg').forEach(seg=>seg.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(opts[seg.dataset.k]===b.dataset.v))));$('#gauge').checked=opts.gauge;
-  document.querySelectorAll('.hero').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.h===opts.hero)));}
+  document.querySelectorAll('.hero').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.h===opts.hero)));
+  document.querySelectorAll('.gun').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.g===opts.gun)));}
+document.querySelectorAll('.gun').forEach(b=>b.addEventListener('click',()=>{
+  opts.gun=b.dataset.g;try{localStorage.setItem('sniperDuel.gun',opts.gun);}catch(e){}
+  syncOpts();attachAvatar();vm=null;
+}));
+/* card pictures: each rifle rendered once in profile by a small throwaway renderer */
+function drawGunCards(){
+  let r;try{r=new THREE.WebGLRenderer({antialias:true,alpha:true,preserveDrawingBuffer:true});}catch(e){return;}
+  r.setPixelRatio(1);r.setSize(300,110);
+  const sc=new THREE.Scene();sc.add(new THREE.HemisphereLight(0xdfe6f0,0x3a3530,1.0));const dl=new THREE.DirectionalLight(0xffffff,.8);dl.position.set(.5,1,2);sc.add(dl);
+  const cam=new THREE.PerspectiveCamera(20,300/110,.1,20);cam.position.set(.64,.05,1.6);cam.lookAt(.64,.04,0);
+  document.querySelectorAll('.gun').forEach(b=>{
+    const g=makeGun(b.dataset.g);g.rotation.set(0,Math.PI/2,.05);sc.add(g);
+    r.render(sc,cam);const c=b.querySelector('canvas'),x=c.getContext('2d');x.clearRect(0,0,c.width,c.height);x.drawImage(r.domElement,0,0);
+    sc.remove(g);
+  });
+  r.dispose();try{r.forceContextLoss();}catch(e){}
+}
 document.querySelectorAll('.hero').forEach(b=>b.addEventListener('click',()=>{
   opts.hero=b.dataset.h;try{localStorage.setItem('sniperDuel.hero',opts.hero);}catch(e){}
   syncOpts();loadHero(opts.hero);attachAvatar();
@@ -1477,9 +1613,10 @@ function frame(now){
 function boot(data){
   if(data&&data.opts)Object.assign(opts,data.opts);
   syncOpts();showBest();resize();loadModel();buildWorld(4242);S.yaw=1.2;requestAnimationFrame(frame);checkUpdate();
+  try{drawGunCards();}catch(e){}
 }
 document.addEventListener('visibilitychange',()=>{if(document.hidden)return;if(S.running)keepAwake();else checkUpdate();});
-window.__sd={enemyEvade,fire,traceShot,enemyParts,shotCam,enemySpots,relocate,castRay,rangeNow,getBX:()=>BX,camera,enemies,getS:()=>S,setMag,setMode,kill,playerHit,model:()=>!!MODEL,heroModel:k=>!!(HEROES[k]&&HEROES[k].model),avatar:()=>avatar,opts};
+window.__sd={enemyEvade,fire,traceShot,enemyParts,shotCam,enemySpots,relocate,castRay,rangeNow,getBX:()=>BX,camera,enemies,getS:()=>S,setMag,setMode,kill,playerHit,model:()=>!!MODEL,VM_POS,VM_ROT,heroModel:k=>!!(HEROES[k]&&HEROES[k].model),avatar:()=>avatar,opts};
 const hot=window.claude&&window.claude.hot;
 if(hot&&hot.snapshot)hot.snapshot(()=>({opts}));
 if(hot&&hot.ready)hot.ready(boot);else boot(hot&&hot.data||{});
