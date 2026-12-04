@@ -53,7 +53,7 @@ html,body{height:100%;margin:0;background:#0b0d10;color:var(--ink);overflow:hidd
 #menuBtn{position:fixed;top:calc(10px + env(safe-area-inset-top,0px));right:calc(12px + env(safe-area-inset-right,0px))}
 #leftCtl{position:fixed;left:calc(12px + env(safe-area-inset-left,0px));bottom:calc(12px + env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;gap:10px;align-items:flex-start}
 #modes,.row2{display:flex;gap:8px}
-#zoom{position:fixed;left:calc(14px + env(safe-area-inset-left,0px));top:calc(84px + env(safe-area-inset-top,0px));bottom:calc(150px + env(safe-area-inset-bottom,0px));width:68px;pointer-events:auto;touch-action:none;cursor:ns-resize}
+#zoom{position:fixed;left:calc(184px + env(safe-area-inset-left,0px));top:calc(46px + env(safe-area-inset-top,0px));bottom:calc(66px + env(safe-area-inset-bottom,0px));width:68px;pointer-events:auto;touch-action:none;cursor:ns-resize}
 #ztrack{position:absolute;left:25px;top:14px;bottom:14px;width:18px;border-radius:9px;background:rgba(10,12,16,.62);border:1px solid rgba(255,176,32,.6);overflow:hidden}
 #zfill{position:absolute;left:0;right:0;bottom:0;background:rgba(255,176,32,.38)}
 #zknob{position:absolute;left:2px;width:64px;height:30px;margin-top:-15px;border-radius:15px;background:rgba(10,12,16,.88);border:1.5px solid #f3efe6;display:grid;place-items:center;pointer-events:none}
@@ -185,7 +185,7 @@ if(!window.THREE){document.body.insertAdjacentHTML('beforeend','<p class="err">3
 
 const opts={time:'dusk',weather:'clear',gauge:false};
 /* auto-update: on the hosted copy, compare this build stamp with the file on the server and reload to the newest one */
-const BUILD='20261204-164502';
+const BUILD='20261204-180128';
 const checkUpdate=()=>{if(!/\.github\.io$/.test(location.hostname)||BUILD.indexOf('__')===0)return;
  fetch(location.pathname+'?_='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(t=>{const m=t.match(/const BUILD='([^']+)'/);if(!m||m[1]===BUILD||m[1].indexOf('__')===0)return;
   try{if(sessionStorage.getItem('sd_upd')===m[1])return;sessionStorage.setItem('sd_upd',m[1]);}catch(e){}location.replace(location.pathname+'?v='+m[1]);}).catch(()=>{});};
@@ -199,7 +199,8 @@ const TIMES={
 };
 const WEATHER={clear:{fog:1,wind:[1,3],range:[230,640]},fog:{fog:4.2,wind:[.3,1.5],range:[180,420]},wind:{fog:1.15,wind:[6,10],range:[230,640]}};
 const TYPES=[{n:'정찰병',k:.35,acc:.4},{n:'정찰병',k:.45,acc:.45},{n:'베테랑',k:.9,acc:.7}];
-const LIM={eye:[1,1],bino:[2,30],scope:[4,60]};   /* the scope reaches twice as far as the binoculars */
+const LIM={eye:[1,1],bino:[2,30],scope:[4,90]};   /* the scope reaches three times as far as the binoculars */
+const SLOWMO=.25;   /* time scale while dodging a shot the player saw coming */
 const SAFE_T=5,FIRE_T=10;   /* seconds out of cover: safe until 5, aimed at until 10, then the enemies fire */
 
 /* renderer */
@@ -422,8 +423,22 @@ function enemyFire(e){
   ebullets.push({spr,from:e.flash.position.clone(),to,t:0,dur:fly});
   startPov(e,hit,fly,to);
   S.shotMarks=S.shotMarks.filter(m=>m.e!==e);S.shotMarks.push({e,life:6});
-  later(fly,()=>{if(!S.running||S.over)return;if(hit&&!S.cover&&S.grace<=0)playerHit(e);else nearMiss(e,hit&&!S.cover&&S.grace>0?missPoint(e,false):(hit?null:to));});
+  /* saw the muzzle flash through the binoculars or scope: slow time for the bullet's real flight (distance / speed) so there is a moment to take cover */
+  const seen=!S.cover&&inView(e.flash.position);
+  if(seen&&(!S.dodge||S.dodge.t>=S.dodge.dur))S.dodge={e,t:0,dur:fly,ts:Math.min(SLOWMO,fly/1.8)};   /* at least ~1.8 s of real time to react */
+  later(fly,()=>{
+    if(S.dodge&&S.dodge.e===e)S.dodge=null;
+    if(!S.running||S.over)return;
+    if(seen&&S.cover)toast('회피 성공! 적 '+e.num+'의 탄을 피했어요');
+    if(hit&&!S.cover&&S.grace<=0)playerHit(e);else nearMiss(e,hit&&!S.cover&&S.grace>0?missPoint(e,false):(hit?null:to));
+  });
   later(e.dist/343,()=>sndShot(e.dist));
+}
+/* is a world point inside the binocular / scope picture right now? */
+function inView(p){
+  if(S.mode==='eye')return false;
+  const v=p.clone().project(camera);if(v.z>1||v.z<-1)return false;
+  const x=v.x*W/2,y=v.y*H/2;return Math.hypot(x,y)<Math.min(W,H)*.46;
 }
 function threat(e){S.threats.push({b:e.brg,life:2.5});}
 function playerHit(e){
@@ -595,17 +610,35 @@ function makeBulletMesh(){
 function startCine(kind,o){
   if(!bulletMesh)bulletMesh=makeBulletMesh();
   scene.add(bulletMesh);bulletMesh.visible=false;
-  const C=Object.assign({kind,t:0,pre:.8,fly:2.4,post:2,landed:false,phase:'scope'},o);C.dur=C.pre+C.fly+C.post;
+  /* the death cam opens on the shooter: a wide shot of the building, pushing in to the enemy on its roof as it fires */
+  const C=Object.assign({kind,t:0,est:kind==='death'?2.6:0,pre:.8,fly:2.4,post:2,landed:false,fired:false,phase:kind==='death'?'shooter':'scope'},o);C.dur=C.est+C.pre+C.fly+C.post;
   C.dir=C.to.clone().sub(C.from);C.D=C.dir.length();C.dir.divideScalar(C.D);
   C.side=new THREE.Vector3().crossVectors(C.dir,new THREE.Vector3(0,1,0)).normalize();
+  if(C.est){
+    const far=Math.min(55,C.D*.25),clear=p=>{const d=p.clone().sub(C.from),L=d.length();d.divideScalar(L);return castRay(C.from.x,C.from.y+.3,C.from.z,d.x,d.y,d.z,L)>=L-.5;};
+    let side=far*.16;C.camFar=C.from.clone().addScaledVector(C.dir,far).addScaledVector(C.side,side);C.camFar.y+=far*.1;
+    if(!clear(C.camFar)){side=-side;C.camFar=C.from.clone().addScaledVector(C.dir,far).addScaledVector(C.side,side);C.camFar.y+=far*.1;}
+    if(!clear(C.camFar)){C.camFar=C.from.clone().addScaledVector(C.dir,far);C.camFar.y+=2;}
+    C.camNear=C.from.clone().addScaledVector(C.dir,4.5).addScaledVector(C.side,Math.sign(side||1)*2.2);C.camNear.y+=.5;
+  }
   S.cine=C;S.pov=null;S.holding=false;$('#hud').hidden=true;
   for(const e of enemies){e.glint.visible=false;e.flash.visible=false;}
   for(const b of bullets)b.spr.visible=false;for(const b of ebullets)b.spr.visible=false;
-  noise(1.4,'bandpass',500,.14,C.pre,.7);
+  noise(1.4,'bandpass',500,.14,C.est+C.pre,.7);
 }
 function updCine(dt){
-  const C=S.cine;C.t+=dt;const tf=C.t-C.pre;
-  if(C.t<C.pre){
+  const C=S.cine;C.t+=dt;const t0=C.t-C.est,tf=t0-C.pre;
+  if(C.t<C.est){
+    C.phase='shooter';
+    const u=C.t/C.est,k=u<.75?(u/.75)*(u/.75)*(3-2*u/.75):1;   /* push in for the first 3/4, then hold for the shot */
+    cineCam.position.lerpVectors(C.camFar,C.camNear,k);cineCam.fov=40-k*8;
+    cineCam.lookAt(C.from.x,C.from.y-.25,C.from.z);
+    const e=C.e,fire=C.t>C.est-.45;
+    if(fire&&!C.fired){C.fired=true;sndShot(25);puff(C.from.clone(),0xd8d2c4,.1,1.2,1.2);}
+    e.flash.visible=fire&&C.t<C.est-.33;
+    if(e.flash.visible){const ppr=(H/2)/Math.tan(cineCam.fov*D2R/2);e.flash.scale.setScalar(60/ppr);e.flash.material.opacity=1;}
+  }else if(t0<C.pre){
+    C.e.flash.visible=false;
     C.phase='scope';cineCam.position.copy(C.from);cineCam.fov=2*Math.atan(2.4/C.D)/D2R;cineCam.lookAt(C.to);
   }else if(tf<C.fly){
     C.phase='fly';
@@ -634,7 +667,7 @@ function renderCine(){
   const C=S.cine;
   cineCam.aspect=W/H;cineCam.updateProjectionMatrix();
   if(avatar)avatar.g.visible=C.kind==='death';
-  if(C.kind==='death')C.e.inner.visible=!(C.phase==='scope'||(C.phase==='fly'&&C.t-C.pre<.5));
+  if(C.kind==='death')C.e.inner.visible=!(C.phase==='scope'||(C.phase==='fly'&&C.t-C.est-C.pre<.5));
   renderer.render(scene,cineCam);
   drawCineOverlay();
 }
@@ -654,14 +687,23 @@ function drawCineOverlay(){
     const r=Math.min(W,H)*.46;cutCircles(c,[[W/2,H/2,r]]);
     c.strokeStyle=C.kind==='death'?'rgba(255,74,61,.9)':'rgba(10,10,10,.85)';c.lineWidth=1;c.beginPath();c.moveTo(W/2-r,H/2);c.lineTo(W/2+r,H/2);c.moveTo(W/2,H/2-r);c.lineTo(W/2,H/2+r);c.stroke();
   }
-  if(C.kind==='death'&&C.phase==='hit'){c.fillStyle=`rgba(140,10,5,${Math.min(.35,(C.t-C.pre-C.fly)*.3)})`;c.fillRect(0,0,W,H);}
+  if(C.phase==='shooter'){   /* ring the shooter so it reads in the wide shot, fading as the camera closes in */
+    const v=C.from.clone().project(cineCam),a=clamp(1.3-C.t/C.est*1.6,0,1);
+    if(v.z<1&&a>0){
+      const x=(v.x+1)/2*W,y=(1-v.y)/2*H,rr=16+5*Math.sin(C.t*9);
+      c.strokeStyle=`rgba(255,74,61,${a})`;c.lineWidth=2.5;c.beginPath();c.arc(x,y,rr,0,TAU);c.stroke();
+      c.beginPath();c.moveTo(x,y-rr-4);c.lineTo(x,y-rr-26);c.stroke();
+      c.fillStyle=`rgba(255,106,92,${a})`;c.font='700 16px '+FONT;c.textAlign='center';c.fillText('적 '+C.e.num,x,y-rr-31);
+    }
+  }
+  if(C.kind==='death'&&C.phase==='hit'){c.fillStyle=`rgba(140,10,5,${Math.min(.35,(C.t-C.est-C.pre-C.fly)*.3)})`;c.fillRect(0,0,W,H);}
   const bh=Math.round(H*.11);c.fillStyle='#000';c.fillRect(0,0,W,bh);c.fillRect(0,H-bh,W,bh);
   const x0=16+(parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--sal'))||0);
   c.textAlign='left';c.font='700 18px '+FONT;c.fillStyle=C.kind==='death'?'#ff6a5c':'#ffb020';
   c.fillText(C.kind==='death'?'적 '+C.e.num+'의 저격':'킬캠',x0,bh/2+6);
   const w0=c.measureText(C.kind==='death'?'적 '+C.e.num+'의 저격':'킬캠').width;
   c.font='600 15px '+FONT;c.fillStyle='#f3efe6';
-  const info=C.phase==='scope'?(C.kind==='death'?'적 '+C.e.num+' 스코프 시점':'내 스코프 시점'):C.phase==='fly'?'슬로모션 · '+Math.round(C.D)+'m':(C.kind==='death'?'명중 · '+Math.round(C.D)+'m 거리에서':(C.head?'헤드샷 · ':'명중 · ')+'적 '+C.e.num+' · '+Math.round(C.D)+'m');
+  const info=C.phase==='shooter'?'적 '+C.e.num+' · '+Math.round(C.D)+'m 떨어진 건물 옥상에서 발사':C.phase==='scope'?(C.kind==='death'?'적 '+C.e.num+' 스코프 시점':'내 스코프 시점'):C.phase==='fly'?'슬로모션 · '+Math.round(C.D)+'m':(C.kind==='death'?'명중 · '+Math.round(C.D)+'m 거리에서':(C.head?'헤드샷 · ':'명중 · ')+'적 '+C.e.num+' · '+Math.round(C.D)+'m');
   c.fillText(info,x0+w0+14,bh/2+6);
   c.textAlign='right';c.font='500 13px '+FONT;c.fillStyle='rgba(243,239,230,.7)';c.fillText('화면을 누르면 건너뛰기',W-16,H-bh/2+5);
 }
@@ -747,7 +789,7 @@ function sndBeat(v){tone(58,.13,v,0,40);tone(52,.12,v*.7,.17,38);}
 function sndBirds(){for(let i=0;i<12;i++)noise(.05,'bandpass',R(1200,2300),.14,i*.055,2);}
 
 /* state */
-function fresh(){return{running:false,over:false,mode:'eye',mags:{eye:1,bino:8,scope:16},yaw:0,pitch:-.01,cover:false,expo:0,grace:0,pov:null,shotMarks:[],bpm:66,beat:0,breathPh:0,breathAmp:1,holding:false,breathLeft:BREATH_MAX,gasp:0,kick:0,recoil:0,shake:0,flash:0,reload:0,hp:100,zero:300,range:null,rangeEn:null,rangeT:0,time:0,shots:0,hits:0,heads:0,longest:0,threats:[],birdCD:0,eyeY:EYE_AIM};}
+function fresh(){return{running:false,over:false,mode:'eye',mags:{eye:1,bino:8,scope:16},yaw:0,pitch:-.01,cover:false,expo:0,grace:0,pov:null,dodge:null,shotMarks:[],bpm:66,beat:0,breathPh:0,breathAmp:1,holding:false,breathLeft:BREATH_MAX,gasp:0,kick:0,recoil:0,shake:0,flash:0,reload:0,hp:100,zero:300,range:null,rangeEn:null,rangeT:0,time:0,shots:0,hits:0,heads:0,longest:0,threats:[],birdCD:0,eyeY:EYE_AIM};}
 let S=fresh();
 const heading=()=>((-S.yaw/D2R)%360+360)%360;
 const fogF=d=>Math.exp(-Math.pow(scene.fog.density*d,2));
@@ -758,7 +800,7 @@ function updateFov(){
 }
 function setMag(m){const l=LIM[S.mode];S.mags[S.mode]=clamp(m,l[0],l[1]);updateFov();}
 function setMode(m){if(!S.running||S.over||(S.cover&&m!=='eye'))return;S.mode=m;updateFov();}
-function setCover(v){if(!S.running||S.over)return;S.cover=v;if(v){S.mode='eye';S.holding=false;}updateFov();}
+function setCover(v){if(!S.running||S.over)return;S.cover=v;if(v){S.mode='eye';S.holding=false;S.dodge=null;}updateFov();}
 
 function onBeat(){
   const bf=1+Math.max(0,S.bpm-70)/40;S.kick+=.00045*bf;
@@ -779,6 +821,7 @@ function update(dt){
   for(const m of S.shotMarks)m.life=Math.max(0,m.life-dt);
   S.shotMarks=S.shotMarks.filter(m=>m.e.alive);
   if(S.pov&&(S.pov.t+=dt)>S.pov.dur)S.pov=null;
+  if(S.dodge&&(S.dodge.t+=dt)>=S.dodge.dur)S.dodge=null;
   if(avatar)avatar.hitT=Math.max(0,avatar.hitT-dt);
   S.bpm+=(66-S.bpm)*(1-Math.exp(-dt*(S.cover?.35:.16)));
   S.beat+=dt*S.bpm/60;if(S.beat>=1){S.beat-=1;onBeat();}
@@ -867,7 +910,7 @@ function drawOverlay(){
     for(let i=-10;i<=10;i++){if(!i||Math.abs(i)*ppm>pIn-3)continue;c.beginPath();c.arc(cx+i*ppm,cy,i%5?1.6:2.5,0,TAU);c.fill();}
     const lines=['x'+Math.round(S.mags.scope),'영점 '+S.zero+'m','바람 '+env.windS.toFixed(1)+'m/s',S.reload>0?'장전 중':'발사 가능'];
     c.fillStyle='#ece6d8';c.font='600 16px '+FONT;
-    if(W>H&&cx-r>90){const tx=cx-r-22,ty=cy-34;c.textAlign='right';lines.forEach((l,i)=>c.fillText(l,tx,ty+i*22));windArrow(c,tx+12,ty+2*22-5);}
+    if(W>H&&cx-r>90){const z=$('#zoom'),tx=z.hidden?cx-r-22:Math.min(cx-r-22,z.getBoundingClientRect().left-14),ty=cy-34;   /* keep clear of the zoom slider */c.textAlign='right';lines.forEach((l,i)=>c.fillText(l,tx,ty+i*22));windArrow(c,tx+12,ty+2*22-5);}
     else{c.textAlign='center';const ty=Math.min(H-12,cy+r+24);c.fillText(lines.join('  ·  '),cx,ty);windArrow(c,cx,Math.max(14,cy-r-16));}
   }
   if(S.expo>3){const a=clamp((S.expo-3)/7,0,1)*.55,g=c.createRadialGradient(cx,cy,m*.35,cx,cy,Math.hypot(cx,cy));g.addColorStop(0,'rgba(0,0,0,0)');g.addColorStop(1,`rgba(0,0,0,${a})`);c.fillStyle=g;c.fillRect(0,0,W,H);}
@@ -889,6 +932,17 @@ function drawOverlay(){
     c.fillText('노출 '+S.expo.toFixed(1)+'초 · '+(S.expo>=FIRE_T?'사격당함':S.expo>=SAFE_T?'조준당함':'안전'),W/2,y+21);
   }
   drawPovFrame(c);
+  if(S.dodge&&!S.over){   /* slow motion: bullet incoming, time left in game seconds */
+    const D=S.dodge,left=Math.max(0,D.dur-D.t),k=.5+.5*Math.sin(performance.now()/90);
+    c.fillStyle='rgba(120,10,5,.18)';c.fillRect(0,0,W,H);
+    c.strokeStyle=`rgba(255,74,61,${.5+.4*k})`;c.lineWidth=10;c.strokeRect(5,5,W-10,H-10);
+    c.textAlign='center';c.font='700 26px '+FONT;c.fillStyle='#ff6a5c';
+    c.fillText('적 '+D.e.num+' 발사! 엄폐!',cx,cy-m*.2);
+    c.font='600 17px '+FONT;c.fillStyle='#f3efe6';
+    c.fillText(Math.round(D.e.dist)+'m · 탄 도착까지 '+left.toFixed(2)+'초',cx,cy-m*.2+26);
+    const bw=160;c.fillStyle='rgba(8,10,14,.6)';c.fillRect(cx-bw/2,cy-m*.2+36,bw,6);
+    c.fillStyle='#ff4a3d';c.fillRect(cx-bw/2,cy-m*.2+36,bw*left/D.dur,6);
+  }
 }
 /* every enemy that has fired keeps a numbered pin over its building: bright for 6 s after each shot, dimmer after */
 function numPin(c,x,y,n,a,fresh,rgb){
@@ -1065,7 +1119,7 @@ function frame(now){
   const dt=Math.min(.05,Math.max(0,(now-last)/1000));last=now;
   /* portrait during a mission: pause and ask to rotate */
   const portrait=H>W;$('#rotate').hidden=!(S.running&&portrait);
-  if(S.running){if(S.cine)updCine(dt);else if(!portrait)update(dt);}else S.yaw+=dt*.035;
+  if(S.running){if(S.cine)updCine(dt);else if(!portrait)update(S.dodge?dt*S.dodge.ts:dt);}else S.yaw+=dt*.035;
   render(dt);
 }
 function boot(data){
