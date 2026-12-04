@@ -174,7 +174,7 @@ h1,h2{font:700 clamp(34px,6vw,48px)/1.05 "Noto Sans KR",system-ui;letter-spacing
       <button class="gun" data-g="heavy"><canvas width="300" height="110"></canvas><b>타이탄 50</b><small>대구경 대물<br>탄속 960 · 바람에 강함 · 장전 2.4초</small></button>
     </div>
     <div class="og"><span>시간</span><div class="seg" data-k="time"><button data-v="day">낮</button><button data-v="dusk">석양</button><button data-v="night">밤</button></div></div>
-    <div class="og"><span>날씨</span><div class="seg" data-k="weather"><button data-v="clear">맑음</button><button data-v="fog">안개</button><button data-v="wind">강풍</button></div></div>
+    <div class="og"><span>날씨</span><div class="seg" data-k="weather"><button data-v="clear">맑음</button><button data-v="rain">비</button><button data-v="snow">눈</button><button data-v="fog">안개</button></div></div>
     <label class="chk"><input type="checkbox" id="gauge"> 노출 게이지 표시 (개발용)</label>
     <ol class="how">
       <li><b>찾기</b>적은 맨눈으로 안 보여요. 렌즈 반짝임, 갑자기 날아오르는 새떼, 총구 화염이 단서예요.</li>
@@ -220,7 +220,7 @@ if(!window.THREE){document.body.insertAdjacentHTML('beforeend','<p class="err">3
 const opts={time:'dusk',weather:'clear',gauge:false,hero:'m',gun:'bolt'};
 try{const h=localStorage.getItem('sniperDuel.hero');if(h==='m'||h==='f')opts.hero=h;const gn=localStorage.getItem('sniperDuel.gun');if(gn==='bolt'||gn==='supp'||gn==='heavy')opts.gun=gn;}catch(e){}
 /* auto-update: on the hosted copy, compare this build stamp with the file on the server and reload to the newest one */
-const BUILD='20261205-025132';
+const BUILD='20261205-030354';
 const checkUpdate=()=>{if(!/\.github\.io$/.test(location.hostname)||BUILD.indexOf('__')===0)return;
  fetch(location.pathname+'?_='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(t=>{const m=t.match(/const BUILD='([^']+)'/);if(!m||m[1]===BUILD||m[1].indexOf('__')===0)return;
   try{if(sessionStorage.getItem('sd_upd')===m[1])return;sessionStorage.setItem('sd_upd',m[1]);}catch(e){}location.replace(location.pathname+'?v='+m[1]);}).catch(()=>{});};
@@ -232,7 +232,13 @@ const TIMES={
   dusk:{hz:0xffa266,zen:0x2a3a6c,fog:0xcf8f72,fogG:0xa88f86,hemiS:0xffc59c,hemiG:0x3a2c38,hemiI:.65,sun:0xff8a45,sunI:1.05,az:268,el:4,emis:.55,sunS:900},
   night:{hz:0x1e2944,zen:0x04060d,fog:0x182033,fogG:0x272c36,hemiS:0x6576a6,hemiG:0x141419,hemiI:.62,sun:0xb4c4ff,sunI:.32,az:120,el:35,emis:1.2,sunS:200}
 };
-const WEATHER={clear:{fog:1,wind:[1,3],range:[230,640]},fog:{fog:4.2,wind:[.3,1.5],range:[180,420]},wind:{fog:1.15,wind:[6,10],range:[230,640]}};
+/* rain, snow and fog come in waves: every so often a downpour, a flurry or a fog bank rolls through and thickens the haze
+   (spell: seconds of calm between waves and seconds of each wave; thick: how much the haze grows at the peak) */
+const WEATHER={
+  clear:{name:'맑음',fog:1,wind:[1,4],range:[230,640]},
+  rain:{name:'비',fog:1.9,wind:[2,6],range:[200,560],tint:0x5f666e,tintK:.6,dim:.55,thick:2.4,calm:[9,16],spell:[5,9],msg:'폭우가 쏟아져요 · 시야가 흐려져요'},
+  snow:{name:'눈',fog:2.1,wind:[1,4],range:[200,520],tint:0xd5dae0,tintK:.6,dim:.7,thick:2.8,calm:[9,16],spell:[5,9],msg:'눈보라가 몰아쳐요 · 시야가 하얘져요'},
+  fog:{name:'안개',fog:3.6,wind:[.3,1.5],range:[180,420],thick:1.9,calm:[7,13],spell:[6,10],msg:'짙은 안개가 밀려와요'}};
 const TYPES=[{n:'정찰병',k:.35,acc:.4},{n:'정찰병',k:.45,acc:.45},{n:'베테랑',k:.9,acc:.7}];
 const LIM={eye:[1,1],bino:[2,30],scope:[4,90]};   /* the scope reaches three times as far as the binoculars */
 const ENEMY_N=2;   /* enemies per game */
@@ -321,10 +327,12 @@ function buildWorld(seed){
   scene.traverse(o=>{if(o.geometry&&o.geometry!==cylG&&o.geometry!==coneG)o.geometry.dispose();if(o.material&&(o.material.isSpriteMaterial||o.userData.own))o.material.dispose();});
   scene.clear();
   enemies.length=bullets.length=ebullets.length=fx.length=birds.length=timers.length=0;
-  const T=TIMES[opts.time],Wt=WEATHER[opts.weather],foggy=opts.weather==='fog';
+  const Wt=WEATHER[opts.weather]||WEATHER.clear,T=TIMES[opts.time],foggy=opts.weather!=='clear';
   env={T,Wt};
-  const fogCol=new THREE.Color(T.fog);if(foggy)fogCol.lerp(new THREE.Color(T.fogG),.65);
-  scene.fog=new THREE.FogExp2(fogCol,.00045*Wt.fog*(opts.time==='night'?1.2:1));
+  /* overcast skies: grey for rain, pale for snow, milky for fog */
+  const fogCol=new THREE.Color(T.fog);if(foggy)fogCol.lerp(new THREE.Color(Wt.tint!=null?Wt.tint:T.fogG),Wt.tintK||.65);
+  env.fogD=.00045*Wt.fog*(opts.time==='night'?1.2:1);
+  scene.fog=new THREE.FogExp2(fogCol,env.fogD);
   scene.background=fogCol.clone();
   const sg=new THREE.SphereGeometry(4800,32,16),sp=sg.attributes.position,cols=[],hz=new THREE.Color(T.hz),zn=new THREE.Color(T.zen),c=new THREE.Color();
   if(foggy){hz.lerp(fogCol,.85);zn.lerp(fogCol,.6);}
@@ -332,8 +340,8 @@ function buildWorld(seed){
   sg.setAttribute('color',new THREE.Float32BufferAttribute(cols,3));
   const skyM=new THREE.MeshBasicMaterial({vertexColors:true,side:THREE.BackSide,fog:false,depthWrite:false});skyM.userData.own=true;
   const sky=new THREE.Mesh(sg,skyM);sky.userData.own=true;sky.renderOrder=-1;scene.add(sky);
-  scene.add(new THREE.HemisphereLight(T.hemiS,T.hemiG,T.hemiI));
-  const sun=new THREE.DirectionalLight(T.sun,T.sunI);sun.position.copy(dirFrom(T.az,T.el)).multiplyScalar(1000);scene.add(sun);
+  scene.add(new THREE.HemisphereLight(T.hemiS,T.hemiG,T.hemiI*(Wt.dim?.88:1)));
+  const sun=new THREE.DirectionalLight(T.sun,T.sunI*(Wt.dim||1));sun.position.copy(dirFrom(T.az,T.el)).multiplyScalar(1000);scene.add(sun);
   if(!foggy){const s=makeSprite(T.sun,true);s.material.sizeAttenuation=true;s.position.copy(dirFrom(T.az,Math.max(T.el,1.5))).multiplyScalar(4300);s.scale.setScalar(T.sunS);}
   const gm=new THREE.MeshLambertMaterial({color:0x2a2b2f});gm.userData.own=true;
   const ground=new THREE.Mesh(new THREE.PlaneGeometry(12000,12000),gm);ground.rotation.x=-Math.PI/2;scene.add(ground);
@@ -1172,7 +1180,7 @@ function sndBeat(v){tone(58,.13,v,0,40);tone(52,.12,v*.7,.17,38);}
 function sndBirds(){for(let i=0;i<12;i++)noise(.05,'bandpass',R(1200,2300),.14,i*.055,2);}
 
 /* state */
-function fresh(){return{running:false,over:false,mode:'eye',mags:{eye:1,bino:8,scope:16},yaw:0,pitch:-.01,cover:false,expo:0,grace:0,vid:0,introT:INTRO_T,pov:null,dodge:null,spot:1,px:0,move:null,moveCD:0,shotMarks:[],impacts:[],bpm:66,beat:0,breathPh:0,breathAmp:1,holding:false,holdT:0,boost:1,breathLeft:BREATH_MAX,gasp:0,kick:0,recoil:0,shake:0,flash:0,reload:0,hp:100,zero:300,range:null,rangeEn:null,rangeT:0,time:0,shots:0,hits:0,heads:0,longest:0,threats:[],birdCD:0,eyeY:EYE_AIM};}
+function fresh(){return{running:false,over:false,mode:'eye',mags:{eye:1,bino:8,scope:16},yaw:0,pitch:-.01,cover:false,expo:0,grace:0,vid:0,introT:INTRO_T,pov:null,dodge:null,spot:1,px:0,move:null,moveCD:0,shotMarks:[],impacts:[],bpm:66,beat:0,breathPh:0,breathAmp:1,holding:false,holdT:0,boost:1,breathLeft:BREATH_MAX,gasp:0,kick:0,recoil:0,shake:0,flash:0,reload:0,hp:100,zero:300,range:null,rangeEn:null,rangeT:0,time:0,shots:0,hits:0,heads:0,longest:0,threats:[],birdCD:0,eyeY:EYE_AIM,wx:{obs:0,on:false,t:6+Math.random()*6}};}
 let S=fresh();
 const heading=()=>((-S.yaw/D2R)%360+360)%360;
 const fogF=d=>Math.exp(-Math.pow(scene.fog.density*d,2));
@@ -1256,6 +1264,7 @@ function update(dt){
   updBullets(dt);updFx(dt);
   for(let i=timers.length-1;i>=0;i--){timers[i].t-=dt;if(timers[i].t<=0){const f=timers[i].fn;timers.splice(i,1);f();}}
   S.threats=S.threats.filter(t=>(t.life-=dt)>0);
+  updWeather(dt);
   {const g=1+.3*Math.sin(S.time*.29+1.3)+.15*Math.sin(S.time*1.07);env.windNow=env.windS*g;   /* the wind gusts and slackens */
    env.wind.set(Math.sin(env.windB*D2R)*env.windNow,0,-Math.cos(env.windB*D2R)*env.windNow);}
   if(S.mode!=='eye'&&(S.rangeT-=dt)<=0){S.rangeT=.15;const r=rangeNow();S.range=r.t;S.rangeEn=r.en;}
@@ -1315,10 +1324,85 @@ function windDrift(){
   const d=.5*.7*gun().wind*env.wind.dot(right)*t*t,cm=Math.round(Math.abs(d)*100);
   return cm<1?'바람 휨 없음':'바람에 '+(d>0?'오른쪽':'왼쪽')+' '+cm+'cm 휨 ('+Math.round(rg)+'m)';
 }
+/* ---- weather on screen: falling rain or snow, a haze veil while a wave passes, drops or flakes sticking to the lens ---- */
+const WXP=[],LWET=[];let wxLast=0;
+function wxDt(){const n=performance.now(),d=wxLast?Math.min(.05,(n-wxLast)/1000):0;wxLast=n;return d;}
+function lensCircles(){
+  const cx=W/2,cy=H/2,m=Math.min(W,H);
+  if(S.mode==='scope')return[[cx,cy,m*.46]];
+  if(S.mode==='bino'){const r=m*.4,off=Math.min(r*.55,(W/2-r)*.9+r*.2);return[[cx-off,cy,r],[cx+off,cy,r]];}
+  return[];
+}
+function drawPrecip(c){
+  const w=opts.weather,X=S.wx,dt=wxDt();if(w==='clear'||!X)return;
+  const obs=X.obs,lens=S.mode!=='eye',right=new THREE.Vector3(1,0,0).applyQuaternion(camera.quaternion).setY(0).normalize();
+  const wx=clamp(env.wind.dot(right)/6,-1.2,1.2),scale=W*H/(844*390);
+  if(w==='rain'||w==='snow'){
+    const rain=w==='rain',n=Math.round((rain?110+300*obs:70+230*obs)*scale);
+    if(WXP.kind!==w){WXP.length=0;WXP.kind=w;}   /* rain streaks and snowflakes are sized differently */
+    while(WXP.length<n)WXP.push({x:Math.random()*W,y:Math.random()*H,v:rain?R(850,1250):R(45,110),s:rain?R(14,26):R(1,3.2),ph:R(0,TAU)});
+    WXP.length=n;
+    const slant=rain?.08+.22*wx:0;
+    c.save();
+    if(rain){c.strokeStyle=`rgba(205,215,230,${lens?.2:.33})`;c.lineWidth=lens?2.4:1.1;c.beginPath();}
+    else c.fillStyle=`rgba(246,248,252,${lens?.45:.85})`;
+    for(const p of WXP){
+      p.y+=p.v*dt;p.x+=rain?p.v*slant*dt:(Math.sin(S.time*1.3+p.ph)*22+wx*45)*dt;
+      if(p.y>H+30){p.y=-30;p.x=Math.random()*(W+200)-100;}if(p.x<-60)p.x+=W+120;if(p.x>W+60)p.x-=W+120;
+      if(rain){const L=p.s*(lens?1.8:1);c.moveTo(p.x,p.y);c.lineTo(p.x-slant*L,p.y-L);}
+      else{c.beginPath();c.arc(p.x,p.y,p.s*(lens?2.3:1),0,TAU);c.fill();}
+    }
+    if(rain)c.stroke();
+    c.restore();
+  }
+  const veil=w==='rain'?'70,78,90':w==='snow'?'228,232,238':'212,216,220',va=(w==='fog'?.08:.05)+(w==='rain'?.26:.32)*obs;
+  c.fillStyle=`rgba(${veil},${va})`;c.fillRect(0,0,W,H);
+}
+function drawLensWet(c){
+  const w=opts.weather,X=S.wx;if((w!=='rain'&&w!=='snow')||!X)return;
+  const circ=lensCircles(),dt=1/60;
+  if(!circ.length){LWET.length=0;return;}
+  /* new drops land on the glass, more during a downpour or flurry; rain drops slide down and dry, flakes melt away */
+  const rate=(w==='rain'?1.5+9*X.obs:1+6*X.obs)*dt;
+  if(Math.random()<rate&&LWET.length<60){const [x,y,r]=circ[(Math.random()*circ.length)|0],a=Math.random()*TAU,d=Math.sqrt(Math.random())*r*.95;
+    LWET.push({cx:x,cy:y,R:r,x:Math.cos(a)*d,y:Math.sin(a)*d,r:w==='rain'?R(5,18):R(4,13),life:0,max:R(3,6),v:R(2,14)});}
+  c.save();c.beginPath();for(const [x,y,r] of circ){c.moveTo(x+r,y);c.arc(x,y,r,0,TAU);}c.clip();
+  for(let i=LWET.length-1;i>=0;i--){
+    const d=LWET[i];d.life+=dt;if(d.life>d.max){LWET.splice(i,1);continue;}
+    if(w==='rain')d.y+=d.v*dt;
+    const a=Math.min(1,(d.max-d.life)/1.2),x=d.cx+d.x,y=d.cy+d.y;
+    if(w==='rain'){
+      const g=c.createRadialGradient(x-d.r*.3,y-d.r*.3,d.r*.1,x,y,d.r);g.addColorStop(0,`rgba(255,255,255,${.06*a})`);g.addColorStop(.8,`rgba(150,170,195,${.22*a})`);g.addColorStop(1,`rgba(40,50,60,${.35*a})`);
+      c.fillStyle=g;c.beginPath();c.arc(x,y,d.r,0,TAU);c.fill();
+      c.strokeStyle=`rgba(255,255,255,${.5*a})`;c.lineWidth=1.4;c.beginPath();c.arc(x,y,d.r*.65,3.6,4.6);c.stroke();
+    }else{
+      const g=c.createRadialGradient(x,y,0,x,y,d.r);g.addColorStop(0,`rgba(250,252,255,${.85*a})`);g.addColorStop(1,'rgba(250,252,255,0)');
+      c.fillStyle=g;c.beginPath();c.arc(x,y,d.r,0,TAU);c.fill();
+    }
+  }
+  c.restore();
+}
+/* waves of thick weather: the fog density swells while one passes */
+function updWeather(dt){
+  const Wt=env.Wt,X=S.wx;if(!X)return;
+  if(Wt.thick){X.t-=dt;if(X.t<=0){X.on=!X.on;X.t=X.on?R(Wt.spell[0],Wt.spell[1]):R(Wt.calm[0],Wt.calm[1]);if(X.on&&!S.over)toast(Wt.msg);}}
+  X.obs+=((X.on?1:0)-X.obs)*Math.min(1,dt*.8);
+  scene.fog.density=env.fogD*(1+(Wt.thick||0)*X.obs);
+  setAmb(opts.weather==='rain'?.05+.12*X.obs:opts.weather==='snow'?.02+.07*X.obs:0,opts.weather==='rain'?2600:450);
+}
+let amb=null;
+function setAmb(v,freq){
+  if(!ac)return;
+  try{
+    if(!amb){const s=ac.createBufferSource(),f=ac.createBiquadFilter(),g=ac.createGain();s.buffer=noiseBuf;s.loop=true;f.type='lowpass';g.gain.value=0;s.connect(f);f.connect(g);g.connect(ac.destination);s.start();amb={f,g};}
+    amb.g.gain.setTargetAtTime(v,ac.currentTime,.3);if(freq)amb.f.frequency.setTargetAtTime(freq,ac.currentTime,.3);
+  }catch(e){}
+}
 function drawOverlay(){
   const c=g2;c.setTransform(DPR,0,0,DPR,0,0);c.clearRect(0,0,W,H);
   if(!S.running)return;
   const cx=W/2,cy=H/2,m=Math.min(W,H),night=opts.time==='night',ink=night?'rgba(255,80,60,.9)':'rgba(10,10,10,.85)';
+  drawPrecip(c);
   if(S.mode==='bino'){
     const r=m*.4,off=Math.min(r*.55,(W/2-r)*.9+r*.2);
     cutCircles(c,[[cx-off,cy,r],[cx+off,cy,r]]);
@@ -1344,6 +1428,7 @@ function drawOverlay(){
     if(W>H&&W-(cx+r)>150){const tx=W-254-SAR+12,ty=SAT+76;c.textAlign='left';   /* top right, under the menu button */c.font='600 15px '+FONT;lines.forEach((l,i)=>c.fillText(l,tx,ty+i*21));windArrow(c,tx+c.measureText(lines[2]).width+12,ty+2*21-5);}
     else{c.textAlign='center';const ty=Math.min(H-12,cy+r+24);c.fillText(lines.join('  ·  '),cx,ty);windArrow(c,cx,Math.max(14,cy-r-16));}
   }
+  drawLensWet(c);
   if(S.expo>3){const a=clamp((S.expo-3)/7,0,1)*.55,g=c.createRadialGradient(cx,cy,m*.35,cx,cy,Math.hypot(cx,cy));g.addColorStop(0,'rgba(0,0,0,0)');g.addColorStop(1,`rgba(0,0,0,${a})`);c.fillStyle=g;c.fillRect(0,0,W,H);}
   /* rangefinder marks: the building only, in amber (skipped when a red shot mark already covers it) */
   for(const e of enemies){
@@ -1497,10 +1582,10 @@ function endGame(win){
   if(!S.running)return;
   if(S.cine){S.cine=null;if(bulletMesh)scene.remove(bulletMesh);}
   const secs=Math.round(S.time),acc=S.shots?Math.round(S.hits/S.shots*100):0;
-  S.running=false;S.holding=false;S.mode='eye';updateFov();
+  S.running=false;S.holding=false;S.mode='eye';updateFov();setAmb(0);
   $('#hud').hidden=true;$('#end').hidden=false;
   $('#endT').textContent=win?'임무 완료':'전사';
-  $('#endS').textContent=(win?'적 스나이퍼 '+enemies.length+'명을 모두 제거했어요.':'적 스나이퍼에게 위치를 들켰어요.')+' 뉴욕 · '+{day:'낮',dusk:'석양',night:'밤'}[opts.time]+' · '+{clear:'맑음',fog:'안개',wind:'강풍'}[opts.weather];
+  $('#endS').textContent=(win?'적 스나이퍼 '+enemies.length+'명을 모두 제거했어요.':'적 스나이퍼에게 위치를 들켰어요.')+' 뉴욕 · '+{day:'낮',dusk:'석양',night:'밤'}[opts.time]+' · '+(WEATHER[opts.weather]||WEATHER.clear).name;
   const st=[[Math.floor(secs/60)+':'+String(secs%60).padStart(2,'0'),'작전 시간'],[S.hits+' / '+S.shots,'명중 / 발사'],[acc+'%','명중률'],[S.heads,'헤드샷'],[S.longest?Math.round(S.longest)+'m':'-','최장 거리'],[enemies.filter(e=>!e.alive).length+' / '+enemies.length,'제거']];
   $('#stats').innerHTML=st.map(([v,l])=>`<div><b>${v}</b><span>${l}</span></div>`).join('');
   /* best records, kept in this browser */
@@ -1520,7 +1605,7 @@ function showBest(){
   $('#best').innerHTML='<b>최고 기록</b>';$('#best').append(txt);
   $('#endBest').innerHTML='<b>최고 기록</b>';$('#endBest').append(txt);
 }
-function showMenu(){S.running=false;S.holding=false;S.mode='eye';updateFov();$('#hud').hidden=true;$('#end').hidden=true;$('#start').hidden=false;buildWorld(4242);}
+function showMenu(){setAmb(0);S.running=false;S.holding=false;S.mode='eye';updateFov();$('#hud').hidden=true;$('#end').hidden=true;$('#start').hidden=false;buildWorld(4242);}
 
 function syncOpts(){document.querySelectorAll('.seg').forEach(seg=>seg.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(opts[seg.dataset.k]===b.dataset.v))));$('#gauge').checked=opts.gauge;
   document.querySelectorAll('.hero').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.h===opts.hero)));
@@ -1612,6 +1697,7 @@ function frame(now){
 }
 function boot(data){
   if(data&&data.opts)Object.assign(opts,data.opts);
+  if(!WEATHER[opts.weather])opts.weather='clear';
   syncOpts();showBest();resize();loadModel();buildWorld(4242);S.yaw=1.2;requestAnimationFrame(frame);checkUpdate();
   try{drawGunCards();}catch(e){}
 }
