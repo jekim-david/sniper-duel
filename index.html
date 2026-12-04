@@ -178,6 +178,7 @@ h1,h2{font:700 clamp(34px,6vw,48px)/1.05 "Noto Sans KR",system-ui;letter-spacing
       <button class="gun" data-g="supp"><canvas width="300" height="110"></canvas><b>섀도우 S9</b><small>일체형 소음기<br>조용함 · 장전 1.2초 · 바람에 약함</small></button>
       <button class="gun" data-g="heavy"><canvas width="300" height="110"></canvas><b>타이탄 50</b><small>대구경 대물<br>탄속 960 · 바람에 강함 · 장전 2.4초</small></button>
     </div>
+    <div class="og"><span>도시</span><div class="seg" data-k="city"><button data-v="nyc">뉴욕</button><button data-v="seoul">서울</button><button data-v="dubai">두바이</button><button data-v="london">런던</button></div></div>
     <div class="og"><span>시간</span><div class="seg" data-k="time"><button data-v="day">낮</button><button data-v="dusk">석양</button><button data-v="night">밤</button></div></div>
     <div class="og"><span>날씨</span><div class="seg" data-k="weather"><button data-v="clear">맑음</button><button data-v="rain">비</button><button data-v="snow">눈</button><button data-v="fog">안개</button></div></div>
     <p class="note" id="wxNote" hidden>레벨 2부터 날씨는 판마다 무작위로 정해져요.</p>
@@ -224,10 +225,11 @@ const R=(a,b)=>a+rng()*(b-a);
 
 if(!window.THREE){document.body.insertAdjacentHTML('beforeend','<p class="err">3D 엔진을 불러오지 못했어요. 새로고침해 주세요.</p>');throw new Error('three missing');}
 
-const opts={time:'dusk',weather:'clear',gauge:false,hero:'m',gun:'bolt'};
+const opts={time:'dusk',weather:'clear',gauge:false,hero:'m',gun:'bolt',city:'nyc'};
+try{const c=localStorage.getItem('sniperDuel.city');if(c==='nyc'||c==='seoul'||c==='dubai'||c==='london')opts.city=c;}catch(e){}
 try{const h=localStorage.getItem('sniperDuel.hero');if(h==='m'||h==='f')opts.hero=h;const gn=localStorage.getItem('sniperDuel.gun');if(gn==='bolt'||gn==='supp'||gn==='heavy')opts.gun=gn;}catch(e){}
 /* auto-update: on the hosted copy, compare this build stamp with the file on the server and reload to the newest one */
-const BUILD='20261205-031448';
+const BUILD='20261205-034522';
 const checkUpdate=()=>{if(!/\.github\.io$/.test(location.hostname)||BUILD.indexOf('__')===0)return;
  fetch(location.pathname+'?_='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(t=>{const m=t.match(/const BUILD='([^']+)'/);if(!m||m[1]===BUILD||m[1].indexOf('__')===0)return;
   try{if(sessionStorage.getItem('sd_upd')===m[1])return;sessionStorage.setItem('sd_upd',m[1]);}catch(e){}location.replace(location.pathname+'?v='+m[1]);}).catch(()=>{});};
@@ -316,7 +318,136 @@ function waterTower(x,z,top){
   const m=new THREE.Matrix4();m.makeTranslation(x,top+5,z);addGeo(cylG,m,[.5,.34,.22]);m.makeTranslation(x,top+7.8,z);addGeo(coneG,m,[.26,.2,.18]);
   boxesArr.push(x-2.3,top,z-2.3,x+2.3,top+8.6,z+2.3);
 }
-const PAL=[[.82,.77,.68],[.74,.69,.6],[.64,.42,.33],[.56,.36,.3],[.6,.63,.69],[.48,.54,.63],[.71,.71,.71],[.88,.84,.76]];
+const PAL_NYC=[[.82,.77,.68],[.74,.69,.6],[.64,.42,.33],[.56,.36,.3],[.6,.63,.69],[.48,.54,.63],[.71,.71,.71],[.88,.84,.76]];
+let PAL=PAL_NYC;
+/* ---- landmark helpers: any geometry merged into the city mesh, with window UVs where wanted ---- */
+function pushGeo(geo,m,col,uvs){
+  const g=geo.index?geo.toNonIndexed():geo.clone(),p=g.attributes.position.array,n=g.attributes.normal.array,uv=g.attributes.uv?g.attributes.uv.array:null,o=uvs&&uvs.o||0;
+  for(let i=0,k=0;i<p.length;i+=3,k+=2){
+    let u=.01,v=.01;
+    if(uvs&&uv){
+      if(uvs.box){const [w,h,d]=uvs.box;if(Math.abs(n[i+1])<.5){u=uv[k]*(Math.abs(n[i])>.5?d:w)/32+o;v=uv[k+1]*h/28.8+o;}}
+      else{u=uv[k]*uvs.u+o;v=uv[k+1]*uvs.v+o;}
+    }
+    G.u.push(u,v);
+  }
+  g.applyMatrix4(m);const p2=g.attributes.position.array,n2=g.attributes.normal.array;
+  for(let i=0;i<p2.length;i+=3){G.p.push(p2[i],p2[i+1],p2[i+2]);G.n.push(n2[i],n2[i+1],n2[i+2]);G.c.push(col[0],col[1],col[2]);}
+  g.dispose();
+}
+const M4=(x,y,z,ry,sx,sy,sz)=>new THREE.Matrix4().compose(new THREE.Vector3(x,y,z),new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,1,0),ry||0),new THREE.Vector3(sx||1,sy||1,sz||1));
+/* box standing on y0 (rotated about y), optional windows; cylinder (r top, r bottom) standing on y0 */
+function gbox(x,y0,z,w,h,d,col,ry,win){const g=new THREE.BoxGeometry(w,h,d);pushGeo(g,M4(x,y0+h/2,z,ry),col,win?{box:[w,h,d],o:Math.floor(rng()*8)/8}:null);g.dispose();}
+function gcyl(x,y0,z,rt,rb,h,col,seg,win,ry){const g=new THREE.CylinderGeometry(rt,rb,h,seg||24);pushGeo(g,M4(x,y0+h/2,z,ry),col,win?{u:TAU*Math.max(rt,rb)/32,v:h/28.8}:null);g.dispose();}
+function solid(x0,y0,z0,x1,y1,z1){boxesArr.push(Math.min(x0,x1),y0,Math.min(z0,z1),Math.max(x0,x1),y1,Math.max(z0,z1));}
+const own=m=>{m.userData.own=true;return m;};
+
+/* Seoul: Namsan rises to the north-west, the N Seoul Tower on its summit */
+const NAM={x:-355,z:-1094,r:400};
+function buildNamsan(){
+  const hs=new THREE.SphereGeometry(1,48,18,0,TAU,0,Math.PI/2);
+  pushGeo(hs,M4(NAM.x,0,NAM.z,.3,400,235,330),[.16,.24,.14]);pushGeo(hs,M4(NAM.x+260,0,NAM.z+60,-.2,330,120,240),[.18,.26,.16]);
+  solid(NAM.x-260,0,NAM.z-210,NAM.x+260,170,NAM.z+210);
+  /* the ring of mountains round the city, blue in the haze */
+  for(const [b,dd,sx,sy,sz] of [[-75,3000,800,420,600],[-45,3300,900,520,700],[-20,3400,700,560,600],[5,3100,650,380,500],[30,3300,900,470,650],[60,2900,700,360,560],[100,3200,800,300,600],[160,3000,900,350,700],[210,3300,800,420,600],[260,3000,700,380,600]]){
+    const a=b*D2R;pushGeo(hs,M4(Math.sin(a)*dd,0,-Math.cos(a)*dd,a,sx,sy,sz),[.2,.28,.25]);
+  }
+  hs.dispose();
+  const y0=232,x=NAM.x,z=NAM.z;
+  gcyl(x,y0-2,z,16,18,14,[.84,.84,.8],24,true);                 /* base building */
+  gcyl(x,y0+12,z,5,6.8,136,[.93,.93,.9],20);                      /* concrete shaft */
+  gcyl(x,y0+144,z,15,12,7,[.86,.86,.84],32);                      /* observation decks */
+  gcyl(x,y0+151,z,16.5,16.5,9,[.2,.26,.33],32,true);
+  gcyl(x,y0+160,z,12,15,7,[.86,.86,.84],32);
+  for(let k=0;k<7;k++)gcyl(x,y0+167+k*10,z,2.6-k*.2,2.8-k*.2,10,k%2?[.94,.94,.92]:[.8,.14,.12],12);   /* red-and-white antenna */
+  solid(x-8,y0,z-8,x+8,y0+240,z+8);
+}
+/* Dubai: the Burj Khalifa to the north-north-east: a Y-shaped plan whose three wings step back in a spiral round a core,
+   then a tapering top and a long spire */
+const BURJ={x:280,z:-1330};
+function buildBurj(){
+  const {x,z}=BURJ,glass=[.68,.74,.82],tops=[[170,290,410,520],[200,320,440,555],[230,350,470,590]],lens=[88,70,52,34];
+  gbox(x,0,z,210,10,210,[.82,.79,.72]);
+  for(let j=0;j<3;j++){const a=j*TAU/3+Math.PI/2;for(let s=0;s<4;s++){const L=lens[s],w=34-s*4;gbox(x+Math.cos(a)*L/2,0,z-Math.sin(a)*L/2,L,tops[j][s],w,glass,a,true);}}
+  gcyl(x,0,z,26,30,640,glass,6,true);gcyl(x,640,z,18,23,60,glass,6,true);gcyl(x,700,z,11,15,45,[.76,.8,.86],6,true);
+  gcyl(x,745,z,.7,7,83,[.84,.86,.9],12);
+  solid(x-40,0,z-40,x+40,745,z+40);
+}
+/* London: the Thames in front, the Palace of Westminster on the far bank with the Elizabeth Tower (Big Ben) at its end,
+   the London Eye on the near bank, the Shard further east */
+const LON={river:-760,palZ:-935,bbX:-140,eye:{x:110,z:-640},shard:{x:640,z:-1000}};
+let clockTex=null;
+function makeClockTex(){
+  return canvasTex(256,256,x=>{
+    x.fillStyle='#c8a64a';x.beginPath();x.arc(128,128,126,0,TAU);x.fill();
+    x.fillStyle='#f4efdc';x.beginPath();x.arc(128,128,108,0,TAU);x.fill();
+    x.strokeStyle='#1d1b18';x.lineWidth=3;x.beginPath();x.arc(128,128,100,0,TAU);x.stroke();
+    x.fillStyle='#1d1b18';x.font='bold 22px serif';x.textAlign='center';x.textBaseline='middle';
+    const R=['XII','I','II','III','IV','V','VI','VII','VIII','IX','X','XI'];
+    for(let i=0;i<12;i++){const a=i/12*TAU;x.fillText(R[i],128+Math.sin(a)*82,128-Math.cos(a)*82);}
+    x.lineCap='round';x.lineWidth=7;x.beginPath();x.moveTo(128,128);x.lineTo(128+Math.sin(5.3)*48,128-Math.cos(5.3)*48);x.stroke();
+    x.lineWidth=4;x.beginPath();x.moveTo(128,128);x.lineTo(128+Math.sin(.6)*78,128-Math.cos(.6)*78);x.stroke();
+  });
+}
+function buildLondon(night){
+  const stone=[.82,.73,.54],stone2=[.72,.63,.45],slate=[.27,.31,.3],gold=[.8,.66,.32],z0=LON.palZ;
+  /* Palace of Westminster: long river front, steep slate roof, a row of pinnacles, the central lantern */
+  gbox(-315,0,z0,300,26,55,stone,0,true);gbox(-315,26,z0,296,7,38,slate);
+  for(let x=-462;x<=-170;x+=9){gbox(x,26,z0+27,1.2,10,1.2,stone2);gbox(x,26,z0-27,1.2,8,1.2,stone2);}
+  gcyl(-315,26,z0,7,7,52,stone2,8,true);gcyl(-315,78,z0,0,7.5,20,slate,8);
+  /* Victoria Tower at the far end */
+  gbox(-478,0,z0,24,98,24,stone,0,true);for(const [dx,dz] of [[-11,-11],[11,-11],[-11,11],[11,11]])gbox(-478+dx,98,z0+dz,2,12,2,stone2);
+  /* Elizabeth Tower: shaft, clock stage, belfry, pinnacles, the slate spire and its gilt finial */
+  const bx=LON.bbX,bz=z0+8;
+  gbox(bx,0,bz,12,55,12,stone,0,true);gbox(bx,55,bz,13.6,15,13.6,stone2);gbox(bx,70,bz,11.6,9,11.6,[.58,.52,.38]);
+  for(const [dx,dz] of [[-5.5,-5.5],[5.5,-5.5],[-5.5,5.5],[5.5,5.5]])gbox(bx+dx,79,bz+dz,1.2,6,1.2,stone2);
+  {const g=new THREE.ConeGeometry(8.6,15,4);pushGeo(g,M4(bx,79+7.5,bz,Math.PI/4),slate);g.dispose();}
+  gcyl(bx,94,bz,.3,1.1,9,gold,8);
+  solid(bx-7,0,bz-7,bx+7,96,bz+7);solid(-466,0,z0-28,-164,30,z0+28);solid(-490,0,z0-12,-466,98,z0+12);
+  if(!clockTex)clockTex=makeClockTex();
+  const cm=own(new THREE.MeshLambertMaterial({map:clockTex,emissive:0xfff2c8,emissiveMap:clockTex,emissiveIntensity:night?.9:.05}));
+  for(let k=0;k<4;k++){const a=k*Math.PI/2,f=new THREE.Mesh(new THREE.CircleGeometry(3.7,40),cm);f.position.set(bx+Math.sin(a)*6.86,62.5,bz+Math.cos(a)*6.86);f.rotation.y=a;scene.add(f);}
+  /* the London Eye on the near bank: rim, spokes, 32 capsules, hub and the A-frame legs */
+  const E=LON.eye,hy=72,R0=62,wm=own(new THREE.MeshLambertMaterial({color:0xe9ecef,emissive:0xbfd8ff,emissiveIntensity:night?.35:0})),eg=new THREE.Group();
+  const add=(geo,px,py,pz,rx,rz)=>{const o=new THREE.Mesh(geo,wm);o.position.set(px,py,pz);if(rx)o.rotation.x=rx;if(rz)o.rotation.z=rz;eg.add(o);return o;};
+  add(new THREE.TorusGeometry(R0,1.1,8,120),0,0,0);add(new THREE.TorusGeometry(R0-4,.5,6,120),0,0,0);
+  for(let k=0;k<32;k++){const a=k/32*TAU;add(new THREE.CylinderGeometry(.12,.12,R0,4),Math.cos(a)*R0/2,Math.sin(a)*R0/2,0,0,a-Math.PI/2);
+    const cp=add(new THREE.SphereGeometry(1.7,10,8),Math.cos(a)*(R0+1.6),Math.sin(a)*(R0+1.6),0);cp.scale.set(1.5,1,1);}
+  add(new THREE.CylinderGeometry(3,3,8,16),0,0,-2,Math.PI/2);
+  for(const s of [-1,1]){const leg=new THREE.Mesh(new THREE.CylinderGeometry(1.2,1.6,Math.hypot(30,hy),10),wm);leg.position.set(s*15,-hy/2,-14);leg.rotation.z=-s*Math.atan2(30,hy);leg.rotation.x=-.35;eg.add(leg);}
+  eg.position.set(E.x,hy,E.z);scene.add(eg);
+  /* the Shard: a slender glass pyramid */
+  {const g=new THREE.ConeGeometry(30,306,4,6);pushGeo(g,M4(LON.shard.x,153,LON.shard.z,Math.PI/4),[.62,.7,.79],{u:6,v:10});g.dispose();solid(LON.shard.x-22,0,LON.shard.z-22,LON.shard.x+22,250,LON.shard.z+22);}
+}
+const near=(cx,cz,x,z,r)=>Math.hypot(cx-x,cz-z)<r;
+/* keep a clear line of sight from my roof to a landmark: buildings within a few degrees of its bearing stay low */
+const sightCap=(cx,cz,lx,lz,deg,h,cap)=>Math.abs(relAng(Math.atan2(cx,-cz)/D2R,Math.atan2(lx,-lz)/D2R))<deg&&Math.hypot(cx,cz)<Math.hypot(lx,lz)-60?Math.min(h,cap):h;
+const CITIES={
+  nyc:{name:'뉴욕',sub:'뉴욕 빌딩숲',ground:0x2a2b2f,pal:PAL_NYC,water:[[-1025,0,270,12000]],
+    skip:cx=>cx+23>-1160&&cx-23<-890,
+    height:cx=>{if(cx<-1000)return R(8,38);return null;}},
+  seoul:{name:'서울',sub:'서울 도심 · 남산타워',ground:0x2c2e2b,water:[[0,1000,12000,560]],
+    pal:[[.84,.83,.8],[.72,.72,.7],[.6,.62,.64],[.52,.6,.68],[.78,.74,.66],[.66,.58,.5],[.44,.52,.6],[.9,.88,.84]],
+    skip:(cx,cz)=>near(cx,cz,NAM.x,NAM.z,NAM.r+40)||Math.abs(cz-1000)<300,
+    height:(cx,cz)=>{const core=Math.max(0,1-Math.hypot(cx+250,cz+300)/600);let h=rng()<.32?R(40,95):R(12,42);h+=core*rng()*rng()*150;if(rng()<.015+core*.04)h=R(150,250);return sightCap(cx,cz,NAM.x,NAM.z,7,h,R(20,45));},
+    landmark:buildNamsan},
+  dubai:{name:'두바이',sub:'두바이 도심 · 부르즈 할리파',ground:0xa8916c,water:[[-4150,0,6000,12000]],
+    pal:[[.62,.72,.8],[.55,.66,.76],[.8,.82,.85],[.86,.8,.68],[.72,.68,.6],[.45,.58,.7],[.9,.88,.84]],
+    skip:(cx,cz)=>cx<-1150||near(cx,cz,BURJ.x,BURJ.z,110)||(Math.hypot(cx,cz)>320&&rng()<.22),
+    height:(cx,cz)=>{const core=Math.max(0,1-Math.hypot(cx-BURJ.x,cz-BURJ.z)/750);let h=rng()<.35?R(70,190):R(18,55);h+=core*rng()*160;if(rng()<.03+core*.06)h=R(200,330);
+      if(Math.hypot(cx,cz)<750)h=Math.min(h,R(90,170));   /* nearer towers stay well under the Burj */
+      return sightCap(cx,cz,BURJ.x,BURJ.z,6,h,R(30,70));},
+    landmark:buildBurj},
+  london:{name:'런던',sub:'런던 도심 · 빅벤',ground:0x2b2c2e,water:[[0,LON.river,12000,220]],
+    pal:[[.86,.82,.72],[.78,.74,.64],[.6,.36,.28],[.52,.3,.24],[.62,.63,.64],[.5,.52,.55],[.5,.6,.68],[.82,.78,.7]],
+    skip:(cx,cz)=>Math.abs(cz-LON.river)<140||(cx>-520&&cx<-120&&cz>-1000&&cz<-870)||near(cx,cz,LON.eye.x,LON.eye.z,80)||near(cx,cz,LON.shard.x,LON.shard.z,60),
+    height:(cx,cz)=>{let h=rng()<.3?R(36,72):R(10,30);if(rng()<.03)h=R(90,170);
+      const toB=Math.abs(relAng((Math.atan2(cx,-cz)/D2R+360)%360,(Math.atan2(LON.bbX,-LON.palZ)/D2R+360)%360));
+      if(toB<5)h=Math.min(h,R(14,40));   /* keep the line of sight to Big Ben open */
+      return h;},
+    landmark:buildLondon}
+};
+const city=()=>CITIES[opts.city]||CITIES.nyc;
 function addBuilding(x,z,w,d,h){
   const col=PAL[(rng()*PAL.length)|0].map(v=>v*R(.9,1.08));
   if(h>130&&rng()<.75){
@@ -356,24 +487,24 @@ function buildWorld(seed){
   scene.add(new THREE.HemisphereLight(T.hemiS,T.hemiG,T.hemiI*(Wt.dim?.88:1)));
   const sun=new THREE.DirectionalLight(T.sun,T.sunI*(Wt.dim||1));sun.position.copy(dirFrom(T.az,T.el)).multiplyScalar(1000);scene.add(sun);
   if(!foggy){const s=makeSprite(T.sun,true);s.material.sizeAttenuation=true;s.position.copy(dirFrom(T.az,Math.max(T.el,1.5))).multiplyScalar(4300);s.scale.setScalar(T.sunS);}
-  const gm=new THREE.MeshLambertMaterial({color:0x2a2b2f});gm.userData.own=true;
+  const CY=city();PAL=CY.pal;
+  const gm=new THREE.MeshLambertMaterial({color:CY.ground});gm.userData.own=true;
   const ground=new THREE.Mesh(new THREE.PlaneGeometry(12000,12000),gm);ground.rotation.x=-Math.PI/2;scene.add(ground);
-  const rm=new THREE.MeshPhongMaterial({color:0x34505f,shininess:70,specular:0x777777});rm.userData.own=true;
-  const river=new THREE.Mesh(new THREE.PlaneGeometry(270,12000),rm);river.rotation.x=-Math.PI/2;river.position.set(-1025,.4,0);scene.add(river);
+  const rm=new THREE.MeshPhongMaterial({color:opts.city==='dubai'?0x2a6a7a:0x34505f,shininess:70,specular:0x777777});rm.userData.own=true;
+  for(const [wx,wz,ww,wd] of CY.water){const river=new THREE.Mesh(new THREE.PlaneGeometry(ww,wd),rm);river.rotation.x=-Math.PI/2;river.position.set(wx,.4,wz);scene.add(river);}
 
   G={p:[],n:[],u:[],c:[]};boxesArr=[];blds=[];
   const Sg=64,Bk=46;
   for(let gx=-25;gx<=25;gx++)for(let gz=-25;gz<=25;gz++){
     const cx=gx*Sg,cz=gz*Sg,r=Math.hypot(cx,cz);
     if(r>1650||(gx===0&&gz===0))continue;
-    if(cx+Bk/2>-1160&&cx-Bk/2<-890)continue;
-    const west=cx<-1000,split=rng()<.55,alongX=rng()<.5;
+    if(CY.skip(cx,cz))continue;
+    const split=rng()<.55,alongX=rng()<.5;
     for(let k=0;k<(split?2:1);k++){
       let x=cx,z=cz,w=Bk,d=Bk;
       if(split){if(alongX){w=Bk/2-1.5;x=cx+(k?1:-1)*(Bk/4+.75);}else{d=Bk/2-1.5;z=cz+(k?1:-1)*(Bk/4+.75);}}
-      let h;
-      if(west)h=R(8,38);
-      else{const core=Math.max(0,1-Math.hypot(cx-420,cz+380)/760);h=R(14,52)+core*rng()*rng()*230;if(rng()<.025+core*.06)h=R(170,330);}
+      let h=CY.height(cx,cz);
+      if(h==null){const core=Math.max(0,1-Math.hypot(cx-420,cz+380)/760);h=R(14,52)+core*rng()*rng()*230;if(rng()<.025+core*.06)h=R(170,330);}
       if(r<110)h=Math.min(h,R(30,70));
       else if(r<320)h=Math.min(h,R(25,88));
       addBuilding(x,z,w*R(.82,1),d*R(.82,1),h);
@@ -391,6 +522,7 @@ function buildWorld(seed){
      const k=R(.9,1.05),col=[.7*k,.67*k,.6*k];
      box(x+w/2,-1.2,w,.4,100,h,col,false,false);box(x+w/2,-1.2,w+.03,.48,100+h,.06,col.map(v=>v*.8),false,false);   /* wall and coping stone, 1 m in front of me */
      x+=w;}}
+  if(CY.landmark)CY.landmark(opts.time==='night');   /* the city's landmark, built into the same mesh */
   const mesh=()=>{const geo=new THREE.BufferGeometry();
     geo.setAttribute('position',new THREE.Float32BufferAttribute(G.p,3));geo.setAttribute('normal',new THREE.Float32BufferAttribute(G.n,3));
     geo.setAttribute('uv',new THREE.Float32BufferAttribute(G.u,2));geo.setAttribute('color',new THREE.Float32BufferAttribute(G.c,3));
@@ -1591,7 +1723,7 @@ function startGame(){
   if(LEVEL>1){const ks=Object.keys(WEATHER);opts.weather=ks[(Math.random()*ks.length)|0];syncOpts();}   /* from level 2 the weather is a surprise */
   audioInit();keepAwake();buildWorld((Math.random()*1e9)|0);S=fresh();S.running=true;S.yaw=(Math.random()-.5)*1.2;updateFov();   /* start facing out over the parapet */
   $('#start').hidden=true;$('#end').hidden=true;$('#hud').hidden=false;syncHud();
-  toast('레벨 '+LEVEL+' · '+(WEATHER[opts.weather]||WEATHER.clear).name+' · 적 '+enemies.length+'명의 건물을 '+INTRO_T+'초만 보여줘요');
+  toast('레벨 '+LEVEL+' · '+city().name+' · '+(WEATHER[opts.weather]||WEATHER.clear).name+' · 적 '+enemies.length+'명의 건물을 '+INTRO_T+'초만 보여줘요');
 }
 /* the level line on the start screen, and the weather picker only while still on level 1 */
 function showLevel(){
@@ -1610,7 +1742,7 @@ function endGame(win){
   const lvNow=LEVEL;if(win){LEVEL++;saveLevel();}showLevel();
   $('#endT').textContent=win?'레벨 '+lvNow+' 완료':'전사 · 레벨 '+lvNow;
   $('#again').textContent=win?'레벨 '+LEVEL+' 시작':'레벨 '+LEVEL+' 다시 도전';
-  $('#endS').textContent=(win?'적 스나이퍼 '+enemies.length+'명을 모두 제거했어요. 다음은 적 '+levelRules(LEVEL).n+'명, 노출 '+levelRules(LEVEL).aim+'초면 조준당해요.':'적 스나이퍼에게 위치를 들켰어요.')+' 뉴욕 · '+{day:'낮',dusk:'석양',night:'밤'}[opts.time]+' · '+(WEATHER[opts.weather]||WEATHER.clear).name;
+  $('#endS').textContent=(win?'적 스나이퍼 '+enemies.length+'명을 모두 제거했어요. 다음은 적 '+levelRules(LEVEL).n+'명, 노출 '+levelRules(LEVEL).aim+'초면 조준당해요.':'적 스나이퍼에게 위치를 들켰어요.')+' '+city().name+' · '+{day:'낮',dusk:'석양',night:'밤'}[opts.time]+' · '+(WEATHER[opts.weather]||WEATHER.clear).name;
   const st=[[Math.floor(secs/60)+':'+String(secs%60).padStart(2,'0'),'작전 시간'],[S.hits+' / '+S.shots,'명중 / 발사'],[acc+'%','명중률'],[S.heads,'헤드샷'],[S.longest?Math.round(S.longest)+'m':'-','최장 거리'],[enemies.filter(e=>!e.alive).length+' / '+enemies.length,'제거']];
   $('#stats').innerHTML=st.map(([v,l])=>`<div><b>${v}</b><span>${l}</span></div>`).join('');
   /* best records, kept in this browser */
@@ -1634,7 +1766,8 @@ function showMenu(){setAmb(0);S.running=false;S.holding=false;S.mode='eye';updat
 
 function syncOpts(){document.querySelectorAll('.seg').forEach(seg=>seg.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(opts[seg.dataset.k]===b.dataset.v))));$('#gauge').checked=opts.gauge;
   document.querySelectorAll('.hero').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.h===opts.hero)));
-  document.querySelectorAll('.gun').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.g===opts.gun)));}
+  document.querySelectorAll('.gun').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.g===opts.gun)));
+  $('#start .sub').textContent=city().sub+' · 프로토타입 0.1';}
 document.querySelectorAll('.gun').forEach(b=>b.addEventListener('click',()=>{
   opts.gun=b.dataset.g;try{localStorage.setItem('sniperDuel.gun',opts.gun);}catch(e){}
   syncOpts();attachAvatar();vm=null;
@@ -1656,7 +1789,7 @@ document.querySelectorAll('.hero').forEach(b=>b.addEventListener('click',()=>{
   opts.hero=b.dataset.h;try{localStorage.setItem('sniperDuel.hero',opts.hero);}catch(e){}
   syncOpts();loadHero(opts.hero);attachAvatar();
 }));
-document.querySelectorAll('.seg').forEach(seg=>seg.addEventListener('click',ev=>{const b=ev.target.closest('button');if(!b)return;opts[seg.dataset.k]=b.dataset.v;syncOpts();buildWorld(4242);}));
+document.querySelectorAll('.seg').forEach(seg=>seg.addEventListener('click',ev=>{const b=ev.target.closest('button');if(!b)return;opts[seg.dataset.k]=b.dataset.v;if(seg.dataset.k==='city'){try{localStorage.setItem('sniperDuel.city',opts.city);}catch(e){}S.yaw=0;}syncOpts();buildWorld(4242);}));
 $('#gauge').addEventListener('change',e=>{opts.gauge=e.target.checked;});
 $('#go').addEventListener('click',startGame);
 $('#lvlReset').addEventListener('click',()=>{LEVEL=1;saveLevel();showLevel();toast('레벨 1부터 다시 시작해요');});
