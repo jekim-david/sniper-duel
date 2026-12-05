@@ -170,6 +170,17 @@ h1,h2{font:700 clamp(34px,6vw,48px)/1.05 "Noto Sans KR",system-ui;letter-spacing
 .vsel select{flex:1;height:36px;border-radius:9px;border:1px solid var(--line);background:#1a1e24;color:var(--ink);font:500 13px "Noto Sans KR",system-ui;padding:0 8px}
 #radio{position:fixed;left:50%;top:calc(60px + env(safe-area-inset-top,0px));transform:translateX(-50%);width:max-content;max-width:min(560px,64vw);background:rgba(8,26,16,.84);border:1px solid rgba(110,220,150,.55);color:#d8ffe4;padding:6px 14px;border-radius:12px;font:600 14px/1.45 "Noto Sans KR",system-ui;opacity:0;pointer-events:none;text-align:center}
 #radio b{color:#7dffa8;margin-right:8px}
+#mon{position:fixed;left:50%;top:calc(58px + env(safe-area-inset-top,0px));transform:translateX(-50%);width:min(320px,52vw);background:rgba(4,14,8,.82);border:1.5px solid rgba(90,220,130,.6);border-radius:8px;box-shadow:inset 0 0 18px rgba(60,255,120,.12);padding:4px 8px 6px;font:500 12px/1.45 ui-monospace,"Noto Sans KR",monospace;color:#8dffb0;pointer-events:none;background-image:repeating-linear-gradient(0deg,rgba(0,0,0,.18) 0 1px,transparent 1px 3px)}
+#mon .monH{display:flex;justify-content:space-between;font-size:10px;color:#4fbf78;border-bottom:1px solid rgba(90,220,130,.3);margin-bottom:2px}
+#mon .monH em{width:7px;height:11px;background:#8dffb0;animation:blink 1s steps(1) infinite}
+@keyframes blink{50%{opacity:0}}
+#monLines div{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;opacity:.55}
+#monLines div:last-child{opacity:1}
+#monLines i{font-style:normal;color:#4fbf78;margin-right:6px}
+#monLines b{color:#c8ffd8}
+#monLines span{color:#6fd896}
+#mon.ping{animation:ping .4s ease}
+@keyframes ping{0%{border-color:#d8ffe4;box-shadow:0 0 14px rgba(120,255,160,.6)}}
 #radio small{display:block;font:500 12px "Noto Sans KR",system-ui;color:#a9dcb9}
 #radio.show{animation:rdo 5.5s ease forwards}
 @keyframes rdo{0%{opacity:0}5%,84%{opacity:1}100%{opacity:0}}
@@ -206,6 +217,7 @@ h1,h2{font:700 clamp(34px,6vw,48px)/1.05 "Noto Sans KR",system-ui;letter-spacing
   </div>
   <div id="toast"></div>
   <div id="radio"></div>
+  <div id="mon" hidden><div class="monH">레이븐 · 교신 모니터<em></em></div><div id="monLines"></div></div>
   <button id="hpPill" class="pill" hidden></button>
 </div>
 
@@ -216,7 +228,7 @@ h1,h2{font:700 clamp(34px,6vw,48px)/1.05 "Noto Sans KR",system-ui;letter-spacing
     <div class="shHead"><h3>메뉴</h3><span id="pauseTag">일시정지 중</span><button id="shClose" aria-label="닫기">✕</button></div>
     <div id="gameRow"><button id="resume" class="go">계속하기</button><button id="quit" class="go2">시작 화면으로</button></div>
     <div class="hpBox">
-      <label class="sw"><span><b><svg class="hpIco" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 15v-3a8 8 0 0 1 16 0v3"/><rect x="3" y="14" width="4" height="7" rx="1.5"/><rect x="17" y="14" width="4" height="7" rx="1.5"/></svg>헤드폰 모드</b><small>헤드폰을 끼고 켜세요. 적의 총소리가 날아온 쪽 귀에서 들리고, 음악과 정찰병 교신을 쓸 수 있어요.</small></span><input type="checkbox" id="hpOn"></label>
+      <label class="sw"><span><b><svg class="hpIco" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 15v-3a8 8 0 0 1 16 0v3"/><rect x="3" y="14" width="4" height="7" rx="1.5"/><rect x="17" y="14" width="4" height="7" rx="1.5"/></svg>교신 · 음악</b><small>켜면 음악과 정찰병 교신을 쓸 수 있어요. 헤드폰을 끼면 적 총소리가 날아온 쪽 귀에서 들려요.</small></span><input type="checkbox" id="hpOn"></label>
       <div id="hpBody">
         <div class="sub2">
           <label class="sw"><span><b>음악 모드</b><small id="nowPlay">꺼짐</small></span><input type="checkbox" id="muOn"></label>
@@ -226,9 +238,10 @@ h1,h2{font:700 clamp(34px,6vw,48px)/1.05 "Noto Sans KR",system-ui;letter-spacing
         </div>
         <div class="sub2">
           <label class="sw"><span><b>정찰병 교신</b><small>동료 정찰병 '레이븐'이 다른 옥상에서 지켜보다가, 누가 나를 조준하는지 시계 방향·위치·거리로 알려줘요.</small></span><input type="checkbox" id="coOn"></label>
-          <label class="chk"><input type="checkbox" id="coVoice"> 목소리로 듣기 (끄면 자막만)</label>
-          <label class="vsel">목소리<select id="coVoiceSel"></select></label>
-          <div class="vsel"><span>톤</span><div class="gseg" id="coTone" style="flex:1"><button data-t="auto">자동</button><button data-t="normal">보통</button><button data-t="low">낮게</button><button data-t="lower">아주 낮게</button></div></div>
+          <div class="gseg" id="coOut" style="margin:12px 0 4px"><button data-o="voice">통신 · 헤드폰/스피커</button><button data-o="text">문자 · 작은 모니터</button></div>
+          <p class="note" id="coOutNote" style="margin:4px 0 8px"></p>
+          <div id="voiceOpts"><label class="vsel">목소리<select id="coVoiceSel"></select></label>
+          <div class="vsel"><span>톤</span><div class="gseg" id="coTone" style="flex:1"><button data-t="auto">자동</button><button data-t="normal">보통</button><button data-t="low">낮게</button><button data-t="lower">아주 낮게</button></div></div></div>
           <button id="coTest" class="go2">교신 테스트</button>
         </div>
       </div>
@@ -266,7 +279,7 @@ h1,h2{font:700 clamp(34px,6vw,48px)/1.05 "Noto Sans KR",system-ui;letter-spacing
     </ol>
     <button id="go" class="go">작전 시작</button>
     <button id="lvlReset" class="go2" hidden>처음부터 다시 · 레벨 1</button>
-    <button id="hpOpen" class="go2"><svg class="hpIco" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 15v-3a8 8 0 0 1 16 0v3"/><rect x="3" y="14" width="4" height="7" rx="1.5"/><rect x="17" y="14" width="4" height="7" rx="1.5"/></svg>헤드폰 모드 · 음악 · 정찰병 교신</button>
+    <button id="hpOpen" class="go2"><svg class="hpIco" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 15v-3a8 8 0 0 1 16 0v3"/><rect x="3" y="14" width="4" height="7" rx="1.5"/><rect x="17" y="14" width="4" height="7" rx="1.5"/></svg>교신 · 음악</button>
     <p class="best" id="best"></p>
     <p class="note">가로 화면 권장 · 드래그로 둘러보기, 두 손가락이나 휠로 배율 조절<br>PC: Space 발사 · Shift 숨 참기(3초) · 1 2 3 장비 · C 엄폐 · Q/E 왼쪽·오른쪽 이동 · R 영점</p>
     <p class="note">© 2026 jekim-david. All rights reserved.</p>
@@ -313,7 +326,7 @@ const eSafe=e=>NEAR()?SAFE_B*e.kT:SAFE_B,eFire=e=>NEAR()?FIRE_B*e.kT:FIRE_B;
 try{const c=localStorage.getItem('sniperDuel.city');if(c==='nyc'||c==='seoul'||c==='dubai'||c==='london')opts.city=c;}catch(e){}
 try{const h=localStorage.getItem('sniperDuel.hero');if(h==='m'||h==='f')opts.hero=h;const gn=localStorage.getItem('sniperDuel.gun');if(gn==='bolt'||gn==='supp'||gn==='heavy')opts.gun=gn;}catch(e){}
 /* auto-update: on the hosted copy, compare this build stamp with the file on the server and reload to the newest one */
-const BUILD='20261205-154043';
+const BUILD='20261205-155718';
 const checkUpdate=()=>{if(!/\.github\.io$/.test(location.hostname)||BUILD.indexOf('__')===0)return;
  fetch(location.pathname+'?_='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(t=>{const m=t.match(/const BUILD='([^']+)'/);if(!m||m[1]===BUILD||m[1].indexOf('__')===0)return;
   try{if(sessionStorage.getItem('sd_upd')===m[1])return;sessionStorage.setItem('sd_upd',m[1]);}catch(e){}location.replace(location.pathname+'?v='+m[1]);}).catch(()=>{});};
@@ -925,7 +938,14 @@ const wp=o=>o.getWorldPosition(new THREE.Vector3());
 function prepModel(gl,norm){
   const sc=gl.scene;sc.updateMatrixWorld(true);
   const box=new THREE.Box3().setFromObject(sc),h=box.max.y-box.min.y;
-  sc.traverse(o=>{if(o.isMesh){(Array.isArray(o.material)?o.material:[o.material]).forEach(m=>{['map','emissiveMap'].forEach(k=>{if(m[k])m[k].encoding=THREE.LinearEncoding;});m.needsUpdate=true;});}});
+  /* the exported characters mark every material as alpha-blended, which sorts badly and shows the body through the clothes:
+     make them opaque, and give hair, brows and lashes a hard alpha cut-out so they still read as strands */
+  sc.traverse(o=>{if(o.isMesh){(Array.isArray(o.material)?o.material:[o.material]).forEach(m=>{['map','emissiveMap'].forEach(k=>{if(m[k])m[k].encoding=THREE.LinearEncoding;});
+    const thin=/eyebrow|eyelash|ponytail|short0|hair/i.test(m.name||'');
+    m.transparent=false;m.depthWrite=true;m.depthTest=true;m.opacity=1;m.alphaTest=m.map?(thin?.35:.5):0;
+    if(m.map)m.map.anisotropy=4;
+    if(thin)o.renderOrder=1;
+    m.needsUpdate=true;});}});
   return{scene:sc,scale:norm?(h>.1?1.78/h:1):(h>1.4&&h<2.1?1:1.75/h)};
 }
 function loadModel(){
@@ -1962,6 +1982,7 @@ function toast(msg){const t=$('#toast');t.textContent=msg;t.classList.remove('sh
 const HP_KEY='sniperDuel.hp';
 const HP=Object.assign({on:false,music:false,comms:true,voice:true,genre:'classic',track:0,vol:.55},(()=>{try{return JSON.parse(localStorage.getItem(HP_KEY)||'{}')||{};}catch(e){return{};}})());
 if(!HP.v2){HP.v2=1;HP.tone='auto';delete HP.voiceName;}
+if(!HP.out)HP.out=HP.voice===false?'text':'voice';
 function saveHP(){try{localStorage.setItem(HP_KEY,JSON.stringify(HP));}catch(e){}}
 
 /* scores: events {t in beats, m midi, d beats, v velocity, i instrument}; len in beats */
@@ -2144,9 +2165,18 @@ try{pickVoice();speechSynthesis.onvoiceschanged=pickVoice;}catch(e){}
 function radio(msg,key,urgent,detail){
   if(!HP.on||!HP.comms)return false;
   const now=performance.now();if(key&&SP.last[key]&&now-SP.last[key]<(urgent?1200:2500))return false;if(key)SP.last[key]=now;
+  if(HP.out==='text'){   /* text: a small green monitor keeps the last few lines, with a soft click instead of a voice */
+    const L=$('#monLines'),row=document.createElement('div'),t=S.running?Math.floor(S.time):0;
+    row.innerHTML='<i>'+String(Math.floor(t/60)).padStart(2,'0')+':'+String(t%60).padStart(2,'0')+'</i>';const b=document.createElement('b');b.textContent=msg;row.append(b);
+    if(detail){const d=document.createElement('span');d.textContent=' '+detail;row.append(d);}
+    L.append(row);while(L.children.length>4)L.firstChild.remove();
+    $('#mon').hidden=false;$('#mon').classList.remove('ping');void $('#mon').offsetWidth;$('#mon').classList.add('ping');
+    if(ac)tone(2200,.03,.05,0);
+    return true;
+  }
   const r=$('#radio');r.innerHTML='<b>레이븐</b>';r.append(msg);if(detail){const d=document.createElement('small');d.textContent=detail;r.append(d);}r.classList.remove('show');void r.offsetWidth;r.classList.add('show');
   if(ac){tone(1450,.07,.12,0);noise(.12,'bandpass',1600,.08,0,2);tone(1150,.06,.08,.09);}
-  if(HP.voice&&window.speechSynthesis){try{
+  if(window.speechSynthesis){try{
     if(urgent)speechSynthesis.cancel();
     const u=new SpeechSynthesisUtterance(msg.replace(/·/g,','));u.lang='ko-KR';if(koVoice)u.voice=koVoice;const pt={normal:1,low:.75,lower:.55}[HP.tone]||.72;u.rate=1.05;u.pitch=pt;u.volume=1;speechSynthesis.speak(u);
   }catch(e){}}
@@ -2202,7 +2232,9 @@ function spotterReset(){SP.aim=0;SP.fire=false;SP.warn=false;SP.last={};SP.marks
 let paused=false;
 function syncHP(){
   $('#hpOn').checked=HP.on;$('#hpBody').classList.toggle('off',!HP.on);
-  $('#muOn').checked=HP.music;$('#coOn').checked=HP.comms;$('#coVoice').checked=HP.voice;$('#muVol').value=Math.round(HP.vol*100);
+  $('#muOn').checked=HP.music;$('#coOn').checked=HP.comms;document.querySelectorAll('#coOut button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.o===HP.out)));$('#voiceOpts').hidden=HP.out!=='voice';
+  $('#coOutNote').textContent=HP.out==='voice'?'레이븐이 목소리로 짧게 말해 주고 위에 자막이 잠깐 떠요.':'소리 없이 화면 위 작은 모니터에 문자로 쌓여요.';
+  $('#mon').hidden=!(HP.on&&HP.comms&&HP.out==='text'&&S.running);$('#muVol').value=Math.round(HP.vol*100);
   document.querySelectorAll('#genre button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.g===HP.genre)));
   const g=MUSIC[HP.genre]||MUSIC.classic,playing=HP.on&&HP.music;
   $('#tracks').innerHTML='';
@@ -2223,7 +2255,7 @@ function closeSheet(){$('#sheet').hidden=true;paused=false;last=performance.now(
 function startGame(){
   const L=levelRules(LEVEL);ENEMY_N=L.n;SAFE_T=SAFE_B=L.aim;FIRE_T=FIRE_B=L.fire;
   if(LEVEL>1){const ks=Object.keys(WEATHER);opts.weather=ks[(Math.random()*ks.length)|0];syncOpts();}   /* from level 2 the weather is a surprise */
-  audioInit();keepAwake();spotterReset();$('#bodyHits').innerHTML='';$('#bodyRow').hidden=true;musicApply();buildWorld((Math.random()*1e9)|0);S=fresh();S.running=true;
+  audioInit();keepAwake();spotterReset();$('#monLines').innerHTML='';$('#mon').hidden=!(HP.on&&HP.comms&&HP.out==='text');$('#bodyHits').innerHTML='';$('#bodyRow').hidden=true;musicApply();buildWorld((Math.random()*1e9)|0);S=fresh();S.running=true;
   if(NEAR()){LIM.bino=[2,20];LIM.scope=[4,60];S.mags.bino=6;S.mags.scope=30;S.zero=100;
     const live=enemies.filter(e=>e.alive);if(live.length){SAFE_T=Math.min(...live.map(eSafe));FIRE_T=Math.min(...live.map(eFire));}}   /* the first one to react sets the warning */
   else{LIM.bino=[2,30];LIM.scope=[4,90];}S.yaw=(Math.random()-.5)*1.2;updateFov();   /* start facing out over the parapet */
@@ -2324,7 +2356,7 @@ $('#muNext').addEventListener('click',()=>stepTrack(1));
 $('#muVol').addEventListener('input',e=>{HP.vol=e.target.value/100;saveHP();if(MB&&ac&&MS)MB.g.gain.setTargetAtTime(HP.vol*.75,ac.currentTime,.05);});
 document.querySelectorAll('#genre button').forEach(b=>b.addEventListener('click',()=>{if(HP.genre===b.dataset.g)return;HP.genre=b.dataset.g;HP.track=0;saveHP();if(HP.music)musicStart();syncHP();}));
 $('#coOn').addEventListener('change',e=>{HP.comms=e.target.checked;saveHP();if(HP.comms)radio('교신 연결','hello',true);else spotterReset();syncHP();});
-$('#coVoice').addEventListener('change',e=>{HP.voice=e.target.checked;saveHP();if(!HP.voice)try{speechSynthesis.cancel();}catch(x){}});
+document.querySelectorAll('#coOut button').forEach(b=>b.addEventListener('click',()=>{HP.out=b.dataset.o;saveHP();if(HP.out==='text')try{speechSynthesis.cancel();}catch(x){}syncHP();radio('2시 조준','test',true,HP.out==='text'?'문자 모니터 확인':'통신 확인');}));
 document.querySelectorAll('#coTone button').forEach(b=>b.addEventListener('click',()=>{HP.tone=b.dataset.t;saveHP();syncHP();radio('2시 조준','test',true,'톤 확인');}));
 $('#coVoiceSel').addEventListener('change',e=>{HP.voiceName=e.target.value;saveHP();pickVoice();radio('2시 조준','test',true,'목소리 확인');});
 $('#coTest').addEventListener('click',()=>radio('2시 조준','test',true,'교신 테스트 · 적1 2시 옥상 420m'));
