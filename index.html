@@ -73,8 +73,9 @@ html,body{height:100%;margin:0;background:#0b0d10;color:var(--ink);overflow:hidd
 #breath.on{border:2px solid var(--acc)}
 #breath.gasp{background:rgba(255,74,61,.5)}
 #coverBtn[aria-pressed=true]{background:#2f62c9;border-color:#5b8cf0}
-#moveCtl{display:flex;flex-direction:column;gap:6px;width:72px}
-.mv{pointer-events:auto;height:29px;border-radius:15px;border:1px solid rgba(255,255,255,.26);background:linear-gradient(90deg,rgba(255,255,255,.3) calc(var(--c,0)*100%),rgba(10,12,16,.6) 0);color:var(--ink);font:700 13px "Noto Sans KR",system-ui;touch-action:none;padding:0}
+#moveCtl{display:grid;grid-template-columns:28px 30px 28px;grid-template-rows:26px 30px 26px;grid-template-areas:'. f .' 'l m r' '. b .';gap:2px;width:90px}
+#roofMap{width:30px;height:30px;align-self:center;justify-self:center;border-radius:4px}
+.mv{pointer-events:auto;height:100%;width:100%;border-radius:8px;border:1px solid rgba(255,255,255,.26);background:linear-gradient(90deg,rgba(255,255,255,.3) calc(var(--c,0)*100%),rgba(10,12,16,.6) 0);color:var(--ink);font:700 13px "Noto Sans KR",system-ui;touch-action:none;padding:0}
 .mv.on{border:2px solid #5b8cf0}
 .mv:disabled{opacity:.4}
 /* right thumb: cover above fire, breath beside it, zero on the outside (move sits with the lens buttons on the left) */
@@ -206,7 +207,7 @@ h1,h2{font:700 clamp(34px,6vw,48px)/1.05 "Noto Sans KR",system-ui;letter-spacing
     <div id="modes">
       <button class="b" data-m="bino">망원경</button>
       <button class="b" data-m="scope">스코프</button>
-      <div id="moveCtl"><button id="moveL" class="mv" data-d="-1">◀ 이동</button><button id="moveR" class="mv" data-d="1">이동 ▶</button></div>
+      <div id="moveCtl" aria-label="이동"><button class="mv" data-d="f" style="grid-area:f" aria-label="앞으로">▲</button><button class="mv" data-d="l" style="grid-area:l" aria-label="왼쪽">◀</button><canvas id="roofMap" width="52" height="52" style="grid-area:m"></canvas><button class="mv" data-d="r" style="grid-area:r" aria-label="오른쪽">▶</button><button class="mv" data-d="b" style="grid-area:b" aria-label="뒤로">▼</button></div>
     </div>
   </div>
   <div id="rightCtl">
@@ -329,7 +330,7 @@ function syncT(){const live=enemies.filter(e=>e.alive);if(live.length){SAFE_T=Ma
 try{const c=localStorage.getItem('sniperDuel.city');if(c==='nyc'||c==='seoul'||c==='dubai'||c==='london')opts.city=c;}catch(e){}
 try{const h=localStorage.getItem('sniperDuel.hero');if(h==='m'||h==='f')opts.hero=h;const gn=localStorage.getItem('sniperDuel.gun');if(gn==='bolt'||gn==='supp'||gn==='heavy')opts.gun=gn;}catch(e){}
 /* auto-update: on the hosted copy, compare this build stamp with the file on the server and reload to the newest one */
-const BUILD='20261205-232502';
+const BUILD='20261206-002702';
 const checkUpdate=()=>{if(!/\.github\.io$/.test(location.hostname)||BUILD.indexOf('__')===0)return;
  fetch(location.pathname+'?_='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(t=>{const m=t.match(/const BUILD='([^']+)'/);if(!m||m[1]===BUILD||m[1].indexOf('__')===0)return;
   try{if(sessionStorage.getItem('sd_upd')===m[1])return;sessionStorage.setItem('sd_upd',m[1]);}catch(e){}location.replace(location.pathname+'?v='+m[1]);}).catch(()=>{});};
@@ -364,7 +365,10 @@ let ENEMY_N=2;   /* enemies per game (set from the level) */
 const ARC=58;   /* enemies stay within this many degrees of straight out over my parapet */
 const INTRO_T=8;   /* the enemies' buildings are shown for the first seconds only */
 const DODGE_REAL=.5;   /* seconds of real time to take cover from a shot the player saw coming */
-const SPOTS=[-4.6,0,4.6],MOVE_T=1.6,MOVE_CD=6;   /* three sandbag nests on the bulkhead; crawl time and cooldown */
+/* my roof is a grid of spots I crawl between (forward / back / left / right as I am facing). The row nearest each parapet lets me
+   rise and aim over it; in the middle of the roof I kneel in the open (aim) or lie flat (cover). */
+const GX=[-7.6,-5.2,-2.6,0,2.6,5.2,7.6],GZ=[0,3.2,6.4,9.6,12.8,16],FRONT_H=[.72,.62,.84,.92,.78,.66,.86],MOVE_CD=.35,LOSE_D=4;
+const SPOTS=GX;   /* front nests along the coping */
 let SAFE_T=5,FIRE_T=10;   /* seconds out of cover: safe until SAFE_T, aimed at until FIRE_T, then the enemies fire (set from the level) */
 
 /* renderer */
@@ -379,8 +383,19 @@ const ov=$('#ov'),g2=ov.getContext('2d');
 let W=1,H=1,DPR=1,SAT=0,SAL=0,SAR=0,fovV=1;
 
 function canvasTex(w,h,draw){const c=document.createElement('canvas');c.width=w;c.height=h;draw(c.getContext('2d'));return new THREE.CanvasTexture(c);}
-const facadeTex=canvasTex(256,256,x=>{x.fillStyle='#fff';x.fillRect(0,0,256,256);for(let i=0;i<8;i++)for(let j=0;j<8;j++){const v=.28+Math.random()*.14;x.fillStyle=`rgb(${v*170|0},${v*188|0},${v*212|0})`;x.fillRect(i*32+7,j*32+6,18,20);}});
-const litTex=canvasTex(256,256,x=>{x.fillStyle='#000';x.fillRect(0,0,256,256);for(let i=0;i<8;i++)for(let j=0;j<8;j++)if(Math.random()<.38){const b=.55+Math.random()*.45;x.fillStyle=`rgb(${255*b|0},${205*b|0},${135*b|0})`;x.fillRect(i*32+7,j*32+6,18,20);}});
+/* windows: a 512 px tile of 16 x 16 windows (4 m wide, 3.6 m floors). By day glass in slightly different shades; at night every window
+   has its own state: dark, curtained, warm lamp, cool office light, a blue TV glow, whole office floors lit */
+const facadeTex=canvasTex(512,512,x=>{x.fillStyle='#fff';x.fillRect(0,0,512,512);for(let i=0;i<16;i++)for(let j=0;j<16;j++){const v=.26+Math.random()*.18,b=Math.random()<.15?1.15:1;x.fillStyle=`rgb(${v*165*b|0},${v*186*b|0},${v*214*b|0})`;x.fillRect(i*32+7,j*32+6,18,20);x.fillStyle='rgba(255,255,255,.12)';x.fillRect(i*32+7,j*32+6,18,3);}});
+const litTex=canvasTex(512,512,x=>{x.fillStyle='#000';x.fillRect(0,0,512,512);
+  for(let j=0;j<16;j++){const office=Math.random()<.16,pRow=office?.9:Math.random()*.45+.12,rowB=office?R(.75,1):1;
+    for(let i=0;i<16;i++){if(Math.random()>pRow)continue;
+      const q=Math.random(),b=(office?rowB:.18+.82*Math.pow(Math.random(),.7));let c;
+      if(office)c=Math.random()<.6?[235,240,255]:[255,238,210];
+      else c=q<.5?[255,190,115]:q<.75?[255,228,185]:q<.9?[210,228,255]:[120,160,255];
+      const tv=!office&&q>=.9,k=tv?b*.55:b;
+      x.fillStyle=`rgb(${c[0]*k|0},${c[1]*k|0},${c[2]*k|0})`;
+      if(!office&&Math.random()<.22)x.fillRect(i*32+7,j*32+14,18,12);   /* curtain half drawn */
+      else x.fillRect(i*32+7,j*32+6,18,20);}}});
 for(const t of [facadeTex,litTex]){t.wrapS=t.wrapT=THREE.RepeatWrapping;t.anisotropy=renderer.capabilities.getMaxAnisotropy();}
 const glowTex=canvasTex(64,64,x=>{const g=x.createRadialGradient(32,32,0,32,32,32);g.addColorStop(0,'rgba(255,255,255,1)');g.addColorStop(.22,'rgba(255,255,255,.65)');g.addColorStop(1,'rgba(255,255,255,0)');x.fillStyle=g;x.fillRect(0,0,64,64);x.strokeStyle='rgba(255,255,255,.7)';x.lineWidth=1.5;x.beginPath();x.moveTo(32,2);x.lineTo(32,62);x.moveTo(2,32);x.lineTo(62,32);x.stroke();});
 const puffTex=canvasTex(64,64,x=>{const g=x.createRadialGradient(32,32,0,32,32,32);g.addColorStop(0,'rgba(255,255,255,.9)');g.addColorStop(1,'rgba(255,255,255,0)');x.fillStyle=g;x.fillRect(0,0,64,64);});
@@ -395,12 +410,23 @@ function syncBX(){const b=new Float32Array(BX_STATIC.length+COVBX.length);b.set(
 const enemies=[],bullets=[],ebullets=[],fx=[],birds=[],timers=[];
 let G=null,boxesArr=[],blds=[];
 /* parapet height at each nest: I rise 25 cm over it to aim and drop 32 cm under it in cover, so each spot sits at its own height */
-const SPOT_H=[.75,.92,.62];
-const spotH=()=>{const x=S.px;if(x<=SPOTS[0])return SPOT_H[0];for(let i=1;i<SPOTS.length;i++)if(x<=SPOTS[i]){const f=(x-SPOTS[i-1])/(SPOTS[i]-SPOTS[i-1]);return SPOT_H[i-1]+(SPOT_H[i]-SPOT_H[i-1])*f;}return SPOT_H[SPOT_H.length-1];};
-const eyeAim=()=>100+spotH()+.3,eyeCover=()=>100+spotH()-.2;   /* in cover the skyline still shows over the coping */
+const SPOT_H=FRONT_H;
+const frontH=x=>{if(x<=GX[0])return FRONT_H[0];for(let i=1;i<GX.length;i++)if(x<=GX[i]){const f=(x-GX[i-1])/(GX[i]-GX[i-1]);return FRONT_H[i-1]+(FRONT_H[i]-FRONT_H[i-1])*f;}return FRONT_H[FRONT_H.length-1];};
+/* parapets within reach of a point on my roof: front (uneven coping), the two sides and the back (0.9 m) */
+function edgesAt(x,z){const c=[];
+  if(z<=1.4)c.push({nx:0,nz:-1,d:z+1.2,h:frontH(x)});if(z>=14.6)c.push({nx:0,nz:1,d:17.2-z,h:.9});
+  if(x<=-6.4)c.push({nx:-1,nz:0,d:x+8.8,h:.9});if(x>=6.4)c.push({nx:1,nz:0,d:8.8-x,h:.9});return c;}
+/* at a corner, the parapet I am facing */
+function par(){const c=edgesAt(S.px,S.pz||0);if(!c.length)return null;if(c.length===1)return c[0];const fx=-Math.sin(S.yaw),fz=-Math.cos(S.yaw);return c.reduce((a,b)=>(b.nx*fx+b.nz*fz)>(a.nx*fx+a.nz*fz)?b:a);}
+const spotH=()=>{const p=par();return p?p.h:.9;};
+const eyeAim=()=>{const p=par();return p?100+p.h+.3:101.15;},eyeCover=()=>{const p=par();return p?100+p.h-.2:100.42;};   /* in cover the skyline still shows over the coping; out in the open I lie flat */
 /* rising to aim I also lean up to the parapet (z -0.75, a hand's width behind it), so it only hides what is nearly straight down;
    ducking I sit back 1 m behind it */
-const LEAN=-.75,camZ=()=>LEAN*clamp((S.eyeY-eyeCover())/(eyeAim()-eyeCover()),0,1);
+const LEAN=-.75,camX=()=>S.px+(S.lx||0),camZ=()=>(S.pz||0)+(S.lz==null?LEAN:S.lz);
+/* rising to aim I lean up to the parapet (a hand's width behind it); the lean follows smoothly when I turn at a corner */
+function updLean(dt){const p=par(),k=clamp((S.eyeY-eyeCover())/(eyeAim()-eyeCover()),0,1),a=p?(p.d-.45)*k:0,tx=p?p.nx*a:0,tz=p?p.nz*a:0,f=Math.min(1,dt*8);
+  S.lx=(S.lx||0)+(tx-(S.lx||0))*f;S.lz=(S.lz==null?0:S.lz)+(tz-(S.lz==null?0:S.lz))*f;}
+const leanPt=()=>{const p=par();return p?new THREE.Vector3(S.px+p.nx*(p.d-.45),0,S.pz+p.nz*(p.d-.45)):new THREE.Vector3(S.px,0,S.pz);};
 
 function quad(a,b,c,d,n,uw,vh,u0,v0,col){
   const P=[a,b,c,a,c,d],U=[[u0,v0],[u0+uw,v0],[u0+uw,v0+vh],[u0,v0],[u0+uw,v0+vh],[u0,v0+vh]];
@@ -408,7 +434,7 @@ function quad(a,b,c,d,n,uw,vh,u0,v0,col){
 }
 function box(x,z,w,d,y0,h,col,win,collide){
   const x0=x-w/2,x1=x+w/2,z0=z-d/2,z1=z+d/2,y1=y0+h;
-  const fu=win?1/32:0,fv=win?1/28.8:0,uo=win?Math.floor(rng()*8)/8:.01,vo=win?Math.floor(rng()*8)/8:.01;
+  const fu=win?1/64:0,fv=win?1/57.6:0,uo=win?Math.floor(rng()*16)/16:.01,vo=win?Math.floor(rng()*16)/16:.01;
   const roof=col.map(v=>v*.62);
   quad([x1,y0,z1],[x1,y0,z0],[x1,y1,z0],[x1,y1,z1],[1,0,0],d*fu,h*fv,uo,vo,col);
   quad([x0,y0,z0],[x0,y0,z1],[x0,y1,z1],[x0,y1,z0],[-1,0,0],d*fu,h*fv,uo,vo,col);
@@ -431,7 +457,7 @@ function pushGeo(geo,m,col,uvs){
   for(let i=0,k=0;i<p.length;i+=3,k+=2){
     let u=.01,v=.01;
     if(uvs&&uv){
-      if(uvs.box){const [w,h,d]=uvs.box;if(Math.abs(n[i+1])<.5){u=uv[k]*(Math.abs(n[i])>.5?d:w)/32+o;v=uv[k+1]*h/28.8+o;}}
+      if(uvs.box){const [w,h,d]=uvs.box;if(Math.abs(n[i+1])<.5){u=uv[k]*(Math.abs(n[i])>.5?d:w)/64+o;v=uv[k+1]*h/57.6+o;}}
       else{u=uv[k]*uvs.u+o;v=uv[k+1]*uvs.v+o;}
     }
     G.u.push(u,v);
@@ -442,10 +468,28 @@ function pushGeo(geo,m,col,uvs){
 }
 const M4=(x,y,z,ry,sx,sy,sz)=>new THREE.Matrix4().compose(new THREE.Vector3(x,y,z),new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,1,0),ry||0),new THREE.Vector3(sx||1,sy||1,sz||1));
 /* box standing on y0 (rotated about y), optional windows; cylinder (r top, r bottom) standing on y0 */
-function gbox(x,y0,z,w,h,d,col,ry,win){const g=new THREE.BoxGeometry(w,h,d);pushGeo(g,M4(x,y0+h/2,z,ry),col,win?{box:[w,h,d],o:Math.floor(rng()*8)/8}:null);g.dispose();}
-function gcyl(x,y0,z,rt,rb,h,col,seg,win,ry){const g=new THREE.CylinderGeometry(rt,rb,h,seg||24);pushGeo(g,M4(x,y0+h/2,z,ry),col,win?{u:TAU*Math.max(rt,rb)/32,v:h/28.8}:null);g.dispose();}
+function gbox(x,y0,z,w,h,d,col,ry,win){const g=new THREE.BoxGeometry(w,h,d);pushGeo(g,M4(x,y0+h/2,z,ry),col,win?{box:[w,h,d],o:Math.floor(rng()*16)/16}:null);g.dispose();}
+function gcyl(x,y0,z,rt,rb,h,col,seg,win,ry){const g=new THREE.CylinderGeometry(rt,rb,h,seg||24);pushGeo(g,M4(x,y0+h/2,z,ry),col,win?{u:TAU*Math.max(rt,rb)/64,v:h/57.6}:null);g.dispose();}
 function solid(x0,y0,z0,x1,y1,z1){boxesArr.push(Math.min(x0,x1),y0,Math.min(z0,z1),Math.max(x0,x1),y1,Math.max(z0,z1));}
 const own=m=>{m.userData.own=true;return m;};
+/* geometry that lights itself at dusk and night: its vertex colour is its light (floodlit stone, gilded crowns, LED bands, light trails).
+   The window pattern of the facade texture still shows through it. */
+let GF=null;
+function lit(fn){const g=G;G=GF;try{fn();}finally{G=g;}}
+const litMat=new THREE.MeshLambertMaterial({vertexColors:true,map:null,emissive:0xffffff,emissiveIntensity:0});
+litMat.onBeforeCompile=sh=>{sh.fragmentShader=sh.fragmentShader.replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\n totalEmissiveRadiance *= diffuseColor.rgb;');};
+const litK=t=>({day:0,dusk:.62,night:1})[t]||0;
+/* points of light: lamps, bridge lights, aircraft beacons (blinking) */
+const BEACONS=[];
+function lightPts(pts,color,size,blink){if(!pts.length||opts.time==='day')return null;const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pts,3));
+  const m=new THREE.PointsMaterial({map:puffTex,color,size,sizeAttenuation:true,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,opacity:opts.time==='night'?1:.75});m.userData.own=true;
+  const o=new THREE.Points(g,m);o.userData.own=true;scene.add(o);if(blink)BEACONS.push({m,ph:Math.random()*6,per:blink});return o;}
+let BEAC_PTS=[];const beacon=(x,y,z)=>BEAC_PTS.push(x,y,z);
+/* a light reflected on the river: a long shimmering streak running from under the light toward me */
+const streakTex=canvasTex(32,256,x=>{for(let y=0;y<256;y++){const a=(1-y/256)*(.35+.65*Math.random());x.fillStyle=`rgba(255,255,255,${a*a})`;x.fillRect(16-6*(1-y/256)-Math.random()*3,y,12*(1-y/256)+Math.random()*6,1);}});
+function streak(x,z,col,len,w){if(opts.time==='day')return;const m=new THREE.MeshBasicMaterial({map:streakTex,color:col,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,opacity:opts.time==='night'?.85:.55});m.userData.own=true;
+  const o=new THREE.Mesh(new THREE.PlaneGeometry(w,len),m),d=new THREE.Vector2(-x,-z).normalize();o.rotation.order='YXZ';o.rotation.y=Math.atan2(-d.x,-d.y);o.rotation.x=-Math.PI/2;
+  o.position.set(x+d.x*len/2,.55,z+d.y*len/2);scene.add(o);}
 
 /* Landmarks are real places in the game: each one registers sniper perches (LMBS), so enemies can hide on it,
    and moves between its perches after a near miss. Layouts follow the real sites, scaled to their true heights. */
@@ -456,7 +500,7 @@ const GREEN=[.2,.32,.17],ASPH=[.2,.2,.21],TREE=[.18,.3,.15];
 function trees(x0,x1,z,step,skip){const s=new THREE.SphereGeometry(1,8,6);for(let x=x0;x<=x1;x+=step){if(skip&&skip(x))continue;gcyl(x,0,z,.4,.5,4,[.25,.19,.13],5);pushGeo(s,M4(x,8,z,0,4.5,5,4.5),TREE.map(v=>v*R(.85,1.15)));}s.dispose();}
 
 /* ---- Seoul: from the south bank of the Han, over the river and its bridges, to Namsan and the N Seoul Tower ---- */
-const NAM={x:-140,z:-900,rx:380,rz:320,h:243};
+const NAM={x:-140,z:-900,rx:300,rz:260,h:243},LOTTE={x:380,z:-1180};
 const HAN={near:-175,far:-525};
 function buildSeoul(night){
   /* riverside: Olympic-daero expressway, green Hangang park, the river ~350 m wide, the same on the far bank */
@@ -473,6 +517,14 @@ function buildSeoul(night){
   solid(NAM.x-260,0,NAM.z-200,NAM.x+260,150,NAM.z+200);solid(NAM.x-120,150,NAM.z-100,NAM.x+120,228,NAM.z+100);
 
   /* N Seoul Tower (236.7 m on a 243 m summit): plaza building, tapering concrete shaft, three observation rings, red-and-white mast */
+  /* the bridges lit gold at night: deck edges, lamp rows, the arches outlined, their light on the river */
+  const gold=opts.time==='day'?[.6,.6,.62]:[1,.74,.34];
+  lit(()=>{for(const s of [-1,1]){gbox(-330+s*15.2,15.2,-350,.5,.5,440,gold);gbox(300+s*12.2,12.8,-350,.5,.5,440,gold);}});
+  {const pts=[];for(let zz=-565;zz<=-135;zz+=9)for(const s of [-1,1]){pts.push(-330+s*15,17.5,zz,300+s*12,15,zz);}
+   for(const zc of [-467,-350,-233])for(let k=0;k<=24;k++){const a=k/24*Math.PI,dz=Math.cos(a)*56,yy=13+Math.sin(a)*56*.42;for(const s of [-1,1])pts.push(300+s*11,yy,zc+dz);}
+   lightPts(pts,0xffc060,3.4);}
+  if(opts.time!=='day')for(const xx of [-345,-315,288,312])streak(xx,-525,0xffb050,300,5);
+  lotteTower();
   const y0=240,x=NAM.x,z=NAM.z;
   gcyl(x,y0-3,z,20,22,15,[.86,.86,.82],28,true);
   gcyl(x,y0+12,z,5.2,7,132,[.94,.94,.91],20);
@@ -484,10 +536,39 @@ function buildSeoul(night){
   lm('N서울타워',x,z,22,22,y0+175,[V3(x+d.x*10.6,y0+167,z+d.z*10.6),V3(x+d.x*15.8,y0+160,z+d.z*15.8),V3(x+d.x*18,y0+12,z+d.z*18)]);
   lm('남산',x,z,140,120,surf(140)+20,[V3(x+d.x*140,surf(140)-.3,z+d.z*140),V3(x+d.x*235,surf(235)-.3,z+d.z*235),V3(x+d.x*190+40,surf(190)-.3,z+d.z*190)]);
 }
+/* ---- New York: from a midtown roof south over Manhattan: the Empire State Building in front, its crown floodlit gold,
+   lower Manhattan and One World Trade Center far behind in the haze ---- */
+const ESB={x:-40,z:-760},WTC={x:420,z:-2650};
+function buildNYC(night){
+  const {x,z}=ESB,lime=[.78,.74,.64],glow=opts.time==='day'?lime:[1,.8,.42],glow2=opts.time==='day'?lime:[1,.88,.6];
+  gbox(x,0,z,60,25,44,lime,0,true);gbox(x,25,z,48,60,36,lime,0,true);gbox(x,85,z,40,180,28,lime,0,true);
+  for(const o of [-14,-7,0,7,14])gbox(x+o,85,z+14.2,1.2,180,.6,[.86,.83,.74]);   /* the lighter piers */
+  lit(()=>{gbox(x,265,z,34,55,24,glow,0,true);gbox(x,320,z,26,12,20,glow,0,true);gbox(x,332,z,20,10,16,glow2,0,true);gbox(x,342,z,15,10,12,glow2);gbox(x,352,z,11,9,9,glow2);
+    gcyl(x,361,z,4.5,5.5,22,[1,.92,.68],8);gcyl(x,383,z,2.6,3.6,8,[1,.95,.8],8);});
+  gcyl(x,391,z,.35,1.2,52,[.75,.75,.78],6);beacon(x,443,z);beacon(x,383,z+3);
+  solid(x-30,0,z-22,x+30,25,z+22);solid(x-24,25,z-18,x+24,85,z+18);solid(x-20,85,z-14,x+20,320,z+14);solid(x-10,320,z-8,x+10,391,z+8);
+  blds.push({x,z,hw:20,hd:14,top:85,base:0});
+  /* lower Manhattan: a cluster of towers round One WTC (tapering, chamfered, spire) */
+  const tr=mulberry(5);for(let i=0;i<26;i++){const a=tr()*TAU,r=60+tr()*330,bx=WTC.x+Math.cos(a)*r*1.3,bz=WTC.z+Math.sin(a)*r*.7,h=80+tr()*tr()*260,w=24+tr()*26;gbox(bx,0,bz,w,h,w*(.7+tr()*.5),PAL_NYC[(tr()*8)|0],0,true);if(h>200)beacon(bx,h+2,bz);}
+  gbox(WTC.x,0,WTC.z,62,56,62,[.6,.66,.72],0,true);gcyl(WTC.x,56,WTC.z,22,44,360,[.55,.62,.72],4,true,Math.PI/4);
+  lit(()=>{gbox(WTC.x,414,WTC.z,26,4,26,[.9,.95,1]);gcyl(WTC.x,418,WTC.z,.8,2.2,120,[.95,.97,1],8);});beacon(WTC.x,540,WTC.z);
+  /* perches: the 86th floor deck, the setbacks over 5th Avenue */
+  lm('엠파이어 스테이트 빌딩',x,z,30,22,320,[V3(x,320,z+11),V3(x-12,85,z+18),V3(x+12,85,z+18),V3(x+8,265,z+14)]);
+  if(opts.time!=='day'){lightPts([x,395,z,x,410,z,x,425,z],0xfff0c0,5);}
+}
+/* a 123-storey supertall over the river: a slender square tower tapering in a long curve, seams of light up its corners,
+   an open lantern crown at the top, red beacons */
+function lotteTower(){
+  const {x,z}=LOTTE,H=500,n=18,glass=[.3,.36,.46],rr=t=>34*(1-.8*Math.pow(t,1.6))+2.4,sc=opts.time==='day'?[.8,.84,.9]:[.92,.96,1];
+  for(let i=0;i<n;i++){const t0=i/n,t1=(i+1)/n;gcyl(x,H*t0,z,rr(t1),rr(t0),H/n+.2,glass,4,true,Math.PI/4);}
+  lit(()=>{for(let i=0;i<n;i++){const t0=i/n,t1=(i+1)/n,r=(rr(t0)+rr(t1))/2*.707;for(const [cx,cz] of [[1,1],[1,-1],[-1,1],[-1,-1]])gbox(x+cx*r,H*t0,z+cz*r,.9,H/n+.2,.9,sc);}
+    const r0=rr(1)*.707;for(let k=0;k<6;k++){const yy=H+k*9,rk=r0*(1-k*.13);for(const [cx,cz] of [[1,1],[1,-1],[-1,1],[-1,-1]])gbox(x+cx*rk,yy,z+cz*rk,.8,9,.8,sc);gbox(x,yy,z+rk,rk*2,.5,.5,sc);gbox(x,yy,z-rk,rk*2,.5,.5,sc);gbox(x+rk,yy,z,.5,.5,rk*2,sc);gbox(x-rk,yy,z,.5,.5,rk*2,sc);}});
+  beacon(x+3,H+56,z);beacon(x-3,H+56,z);solid(x-25,0,z-25,x+25,H,z+25);
+}
 /* ---- Dubai: Downtown across the Burj Lake and the fountain, the Burj Khalifa (828 m) rising behind ---- */
-const BURJ={x:150,z:-700};
+const BURJ={x:150,z:-700},TWIN={x:470,z:-470},HWY={z:-170};
 function buildDubai(night){
-  const {x,z}=BURJ,glass=[.7,.76,.84],tops=[[170,290,410,520],[200,320,440,555],[230,350,470,590]],lens=[88,70,52,34];
+  const {x,z}=BURJ,fin=opts.time==='day'?[.82,.85,.9]:[.7,.82,1],glass=[.62,.7,.8],tops=[[170,290,410,520],[200,320,440,555],[230,350,470,590]],lens=[88,70,52,34];
   /* Burj Lake with the fountain jets, the Dubai Mall to the west */
   const lake=new THREE.Mesh(new THREE.CircleGeometry(1,48),own(new THREE.MeshPhongMaterial({color:0x2a6f86,shininess:90,specular:0x99bbcc})));
   lake.rotation.x=-Math.PI/2;lake.scale.set(200,80,1);lake.position.set(80,.6,-490);scene.add(lake);
@@ -496,9 +577,10 @@ function buildDubai(night){
   /* the Burj: Y-shaped podium, three wings stepping back in a spiral round the hexagonal core, tapering top, spire */
   gbox(x,0,z,210,12,210,[.84,.81,.74]);
   for(let j=0;j<3;j++){const a=j*TAU/3+Math.PI/2;for(let s=0;s<4;s++){const L=lens[s],w=34-s*4;gbox(x+Math.cos(a)*L/2,0,z-Math.sin(a)*L/2,L,tops[j][s],w,glass,a,true);
-    for(const sd of [-1,1])gbox(x+Math.cos(a)*L/2-Math.sin(a)*sd*(w/2+.4),0,z-Math.sin(a)*L/2-Math.cos(a)*sd*(w/2+.4),L,tops[j][s],.6,[.82,.85,.9],a);}}   /* silver fins */
-  gcyl(x,0,z,26,30,640,glass,6,true);gcyl(x,640,z,18,23,60,glass,6,true);gcyl(x,700,z,11,15,45,[.78,.82,.88],6,true);
-  gcyl(x,745,z,.7,7,83,[.86,.88,.92],12);
+    for(const f of [.15,.45,.75])for(const sd of [-1,1])gbox(x+Math.cos(a)*L*f-Math.sin(a)*sd*(w/2+.5),0,z-Math.sin(a)*L*f-Math.cos(a)*sd*(w/2+.5),1.2,tops[j][s],1,[.82,.85,.9],a);   /* silver fins */
+    lit(()=>{gbox(x+Math.cos(a)*(L+.3),0,z-Math.sin(a)*(L+.3),1,tops[j][s],1,fin,a);for(const f of [.3,.6,.9])for(const sd of [-1,1])gbox(x+Math.cos(a)*L*f-Math.sin(a)*sd*(w/2+.8),0,z-Math.sin(a)*L*f-Math.cos(a)*sd*(w/2+.8),.7,tops[j][s],.4,fin,a);});}}   /* thin lines of light up the wings */
+  gcyl(x,0,z,26,30,640,glass,6,true);gcyl(x,640,z,18,23,60,glass,6,true);gcyl(x,700,z,11,15,45,[.7,.76,.84],6,true);lit(()=>{gcyl(x,745,z,.7,7,83,[.9,.94,1],12);});
+  beacon(x,829,z);beacon(x,700,z);
   solid(x-24,0,z-24,x+24,745,z+24);
   /* the Address Downtown (curved crown) and the Emirates Towers on Sheikh Zayed Road */
   gbox(-40,0,-560,36,250,36,[.66,.72,.78],0,true);gcyl(-40,250,-560,10,20,52,[.7,.76,.82],24,true);
@@ -509,10 +591,21 @@ function buildDubai(night){
     for(let s=0;s<3;s++){const r=(lens[s]+lens[s+1])/2;sp.push(V3(x+c*r,tops[j][s],z+s_*r));}
     sp.push(V3(x+c*(lens[0]-4),tops[j][0],z+s_*(lens[0]-4)));}
   lm('부르즈 할리파',x,z,60,60,480,sp);
+  /* twin towers joined by a sky bridge, their corners outlined in light */
+  const T=TWIN,tc=opts.time==='day'?[.8,.82,.86]:[1,.86,.55];
+  for(const [dx,h] of [[-38,232],[38,256]]){gbox(T.x+dx,0,T.z,34,h,34,[.48,.58,.7],0,true);solid(T.x+dx-17,0,T.z-17,T.x+dx+17,h,T.z+17);blds.push({x:T.x+dx,z:T.z,hw:17,hd:17,top:h,base:0});
+    lit(()=>{for(const [cx,cz] of [[-17,-17],[17,-17],[-17,17],[17,17]])gbox(T.x+dx+cx,0,T.z+cz,.7,h,.7,tc);gbox(T.x+dx,h-2,T.z,35,2,35,tc);});beacon(T.x+dx,h+1,T.z);}
+  gbox(T.x,196,T.z,42,14,22,[.4,.5,.62],0,true);lit(()=>{gbox(T.x,195.5,T.z,42.5,.6,22.5,tc);gbox(T.x,210,T.z,42.5,.6,22.5,tc);});solid(T.x-21,196,T.z-11,T.x+21,210,T.z+11);
+  /* the highway in front: twelve lanes, and at night long-exposure trails of headlights (white), tail lights (red) and the gold street lamps */
+  gbox(0,0,HWY.z,3200,.35,74,[.16,.16,.17]);
+  if(opts.time!=='day')lit(()=>{const lanes=[[-30,[1,.7,.3]],[-25,[1,.95,.85]],[-21,[1,.95,.85]],[-17,[1,.9,.7]],[-12,[1,.95,.85]],[12,[1,.25,.18]],[17,[1,.3,.2]],[21,[1,.25,.18]],[25,[1,.35,.22]],[30,[1,.7,.3]]];
+    for(const [o,c] of lanes)box(0,HWY.z+o,3200,.45,.4,.1,c,false,false);
+    for(const sx of [-380,360]){const g=new THREE.TorusGeometry(70,.35,4,48,Math.PI);pushGeo(g,M4(sx,.6,HWY.z-70,0,1,1,1).multiply(new THREE.Matrix4().makeRotationX(-Math.PI/2)),[1,.72,.32]);pushGeo(g,M4(sx,.6,HWY.z-70,0,.9,1,.9).multiply(new THREE.Matrix4().makeRotationX(-Math.PI/2)),[1,.9,.75]);g.dispose();}});
+  {const pts=[];for(let xx=-1500;xx<=1500;xx+=30)for(const o of [-36,0,36])pts.push(xx,11,HWY.z+o);lightPts(pts,0xffc070,6);}
 }
 /* ---- London: from the South Bank over the Thames to the Palace of Westminster and Big Ben,
    Westminster Bridge beside it, the London Eye on my side of the river ---- */
-const LON={near:-235,far:-470,front:-485,bb:{x:-20,z:-497},bridgeX:23,eye:{x:200,z:-222},shard:{x:900,z:-1300}};
+const LON={near:-235,far:-470,front:-485,bb:{x:-20,z:-497},bridgeX:23,eye:{x:200,z:-222},shard:{x:900,z:-1300},mill:{x:-560,z:-640}};
 let clockTex=null;
 function makeClockTex(){
   return canvasTex(256,256,x=>{
@@ -528,12 +621,13 @@ function makeClockTex(){
   });
 }
 function buildLondon(night){
-  const stone=[.84,.75,.55],stone2=[.74,.65,.46],slate=[.26,.3,.29],gold=[.85,.7,.33],grey=[.62,.6,.56];
+  const fl=opts.time!=='day',stone=fl?[1,.74,.4]:[.84,.75,.55],stone2=fl?[.9,.6,.3]:[.74,.65,.46],slate=[.26,.3,.29],gold=[.85,.7,.33],grey=[.62,.6,.56];
   const F=LON.front,PX0=-380,PX1=-40,PC=(PX0+PX1)/2,PL=PX1-PX0;
   /* Thames embankments with plane trees on my bank */
   gbox(0,0,LON.near+4,3400,3,8,grey);gbox(0,0,LON.far-4,3400,3,8,grey);
   trees(-800,800,LON.near+18,16,x=>Math.abs(x-LON.bridgeX)<20||Math.abs(x-LON.eye.x)<45);
-  /* Palace of Westminster: 340 m river front, buttresses and pinnacles, projecting bays, slate roof, central spire */
+  /* Palace of Westminster: 340 m river front, buttresses and pinnacles, projecting bays, slate roof, central spire (floodlit gold after dark) */
+  const G0=G;G=GF;
   gbox(PC,0,F-30,PL,28,60,stone,0,true);gbox(PC,28,F-34,PL-6,8,44,slate);
   for(let x=PX0+4;x<=PX1-4;x+=8.5){gbox(x,0,F+.6,1.3,31,1.2,stone2);gbox(x,31,F+.6,.9,6,.9,stone2);}
   for(const x of [PX0+34,PX0+102,PX1-102,PX1-34]){gbox(x,0,F+2,14,36,6,stone,0,true);for(const s of [-1,1])gbox(x+s*6.5,36,F+4,1.2,8,1.2,stone2);}
@@ -553,6 +647,7 @@ function buildLondon(night){
   {const g=new THREE.ConeGeometry(8.2,13,4);pushGeo(g,M4(bx,77+6.5,bz,Math.PI/4),[.2,.24,.23]);g.dispose();}
   gcyl(bx,83,bz,3.2,3.6,1,gold,8);gcyl(bx,90,bz,.25,1,6,gold,8);
   solid(bx-6.9,0,bz-6.9,bx+6.9,69,bz+6.9);solid(bx-5.8,69,bz-5.8,bx+5.8,90,bz+5.8);
+  G=G0;
   if(!clockTex)clockTex=makeClockTex();
   const cm=own(new THREE.MeshLambertMaterial({map:clockTex,emissive:0xfff2c8,emissiveMap:clockTex,emissiveIntensity:night?.9:.08})),gm2=own(new THREE.MeshPhongMaterial({color:0xc9a443,shininess:80,specular:0xffe9a8}));
   for(let k=0;k<4;k++){const a=k*Math.PI/2,px=bx+Math.sin(a)*6.86,pz=bz+Math.cos(a)*6.86;
@@ -577,6 +672,12 @@ function buildLondon(night){
   add(new THREE.CylinderGeometry(3.4,3.4,9,16),wm,0,0,2,Math.PI/2);
   for(const s of [-1,1]){const leg=new THREE.Mesh(new THREE.CylinderGeometry(1.3,1.8,Math.hypot(30,hy),10),wm);leg.position.set(s*15,-hy/2,16);leg.rotation.z=-s*Math.atan2(30,hy);leg.rotation.x=.4;eg.add(leg);}
   eg.position.set(E.x,hy,E.z);eg.rotation.y=-.45;scene.add(eg);eg.updateMatrixWorld(true);
+  /* embankment lamps strung between posts on both banks, the bridge lamps, gold light on the river */
+  {const pts=[];for(const zb of [LON.far-3,LON.near+3])for(let xx=-900;xx<=900;xx+=3){const f=((xx%24)+24)%24/24;pts.push(xx,7.2-Math.sin(Math.PI*f)*1.4,zb);}lightPts(pts,0xfff0b8,2.6);
+   const bl=[];for(const sx of [-1,1])for(let zz=LON.far+6;zz<=LON.near-6;zz+=24)bl.push(LON.bridgeX+sx*12.6,15.3,zz);lightPts(bl,0xfff4c8,4);}
+  if(opts.time!=='day'){for(let xx=PX0;xx<=PX1;xx+=26)streak(xx,LON.far,0xffa040,170,9);streak(bx,LON.far,0xffc060,190,7);streak(vx,LON.far,0xffa040,180,9);}
+  /* a modern office tower behind, to the left of the Victoria Tower */
+  {const M=LON.mill;gcyl(M.x,0,M.z,24,26,118,[.42,.48,.56],12,true);gbox(M.x+34,0,M.z+8,46,34,30,[.5,.54,.6],0,true);solid(M.x-24,0,M.z-24,M.x+24,118,M.z+24);}
   /* County Hall beside it, the Shard far to the east */
   gbox(E.x+120,0,E.z+60,110,30,60,[.8,.75,.66],0,true);gbox(E.x+120,30,E.z+60,104,6,50,[.35,.36,.38]);solid(E.x+65,0,E.z+30,E.x+175,30,E.z+90);
   {const g=new THREE.ConeGeometry(30,306,4,6);pushGeo(g,M4(LON.shard.x,153,LON.shard.z,Math.PI/4),[.62,.7,.79],{u:6,v:10});g.dispose();solid(LON.shard.x-22,0,LON.shard.z-22,LON.shard.x+22,250,LON.shard.z+22);}
@@ -590,31 +691,42 @@ const near=(cx,cz,x,z,r)=>Math.hypot(cx-x,cz-z)<r;
 /* keep a clear line of sight from my roof to a landmark: buildings within a few degrees of its bearing stay low */
 const sightCap=(cx,cz,lx,lz,deg,h,cap)=>Math.abs(relAng(Math.atan2(cx,-cz)/D2R,Math.atan2(lx,-lz)/D2R))<deg&&Math.hypot(cx,cz)<Math.hypot(lx,lz)-60?Math.min(h,cap):h;
 const CITIES={
-  nyc:{name:'뉴욕',sub:'뉴욕 빌딩숲',ground:0x2a2b2f,pal:PAL_NYC,water:[[-1025,0,270,12000]],
-    skip:cx=>cx+23>-1160&&cx-23<-890,
-    height:cx=>{if(cx<-1000)return R(8,38);return null;}},
+  nyc:{name:'뉴욕',sub:'뉴욕 · 미드타운과 엠파이어 스테이트',ground:0x2a2b2f,pal:PAL_NYC,water:[[-1025,0,270,12000],[1180,0,200,12000]],
+    skip:(cx,cz)=>(cx+23>-1160&&cx-23<-890)||(cx+23>1080&&cx-23<1280)||near(cx,cz,ESB.x,ESB.z,60),
+    height:cx=>{if(cx<-1000||cx>1080)return R(10,45);return null;},
+    core:{x:-40,z:-760,r:950},cap:(cx,cz,h)=>sightCap(cx,cz,ESB.x,ESB.z,5,h,R(60,150)),landmark:buildNYC,litI:1.1,
+    /* Top of the Rock at dusk: pink horizon, lavender sky, violet clouds lit pink from below */
+    sky:{dusk:{hz:0xffa07c,zen:0xa585c0,fog:0xb48ea6,fogG:0x8a7690,sun:0xff9a70,hemiS:0xd8b0d0,hemiI:.42,sunI:.45,emis:1.05,az:250,el:2},night:{hz:0x3c2c5c,zen:0x080b1e,fog:0x2c2742,emis:1.3}},
+    clouds:{dusk:{base:'#7c6aa0',hi:'#ffc0b0',n:12,a:.7,y0:.34,dy:.3,s:1.15},night:{base:'#1e1c36',hi:'#4c3c6c',n:10,a:.6}}},
   seoul:{name:'서울',sub:'서울 · 한강과 남산타워',rangeMax:780,ground:0x2c2e2b,water:[[0,(HAN.near+HAN.far)/2,12000,HAN.near-HAN.far]],
     pal:[[.88,.87,.84],[.84,.83,.8],[.76,.76,.74],[.62,.64,.66],[.52,.6,.68],[.8,.76,.68],[.9,.88,.84],[.7,.66,.6]],
-    skip:(cx,cz)=>(cz<-100&&cz>-600)||Math.pow((cx-NAM.x)/(NAM.rx+40),2)+Math.pow((cz-NAM.z)/(NAM.rz+40),2)<1||near(cx,cz,NAM.x+300,NAM.z+20,280),
-    height:(cx,cz)=>{let h=rng()<.5?R(40,78):R(12,38);if(rng()<.05)h=R(110,220);   /* apartment slabs and offices */
-      return sightCap(cx,cz,NAM.x,NAM.z,6,h,R(20,40));},
-    landmark:buildSeoul,
+    skip:(cx,cz)=>(cz<-100&&cz>-600)||Math.pow((cx-NAM.x)/(NAM.rx+40),2)+Math.pow((cz-NAM.z)/(NAM.rz+40),2)<1||near(cx,cz,NAM.x+300,NAM.z+20,280)||near(cx,cz,LOTTE.x,LOTTE.z,70),
+    height:(cx,cz)=>{let h=rng()<.55?R(60,115):R(25,60);if(rng()<.08)h=R(140,260);   /* 25-35 storey apartment slabs, offices, a few towers */
+      h=sightCap(cx,cz,LOTTE.x,LOTTE.z,4,h,R(40,80));return sightCap(cx,cz,NAM.x,NAM.z,6,h,R(25,50));},
+    landmark:buildSeoul,litI:1.15,
     /* Bukhansan-style granite peaks to the north, lower wooded ridges round the rest */
-    ranges:[{b0:-85,b1:88,dist:3300,h:560,depth:900,rock:.55,seed:3},{b0:92,b1:278,dist:3050,h:380,depth:800,rock:.2,seed:9}]},
+    ranges:[{b0:-85,b1:88,dist:3300,h:560,depth:900,rock:.55,seed:3},{b0:92,b1:278,dist:3050,h:380,depth:800,rock:.2,seed:9}],
+    sky:{night:{hz:0x5a4890,zen:0x0a1640,fog:0x262c5c,fogG:0x2a2a50,hemiS:0x7080c0,emis:1.35},dusk:{hz:0xff9a8a,zen:0x2a3a80,fog:0x8a7898,emis:1}},
+    clouds:{night:{base:'#1d2048',hi:'#7060b0',n:16,a:.75,y0:.3,dy:.35,s:1.1},dusk:{base:'#4a3c78',hi:'#ffa0b4',n:12,a:.7}}},
   dubai:{name:'두바이',sub:'두바이 다운타운 · 부르즈 할리파',ground:0xa8916c,water:[[-4150,0,6000,12000]],
-    pal:[[.62,.72,.8],[.55,.66,.76],[.8,.82,.85],[.86,.8,.68],[.72,.68,.6],[.45,.58,.7],[.9,.88,.84]],
-    skip:(cx,cz)=>cx<-1150||near(cx,cz,BURJ.x,BURJ.z,130)||(Math.abs((cx-80)/230)**2+Math.abs((cz+490)/110)**2<1)||(cx>-310&&cx<-70&&cz>-720&&cz<-560)||near(cx,cz,-40,-560,40)||near(cx,cz,585,-955,80)||(Math.hypot(cx,cz)>320&&rng()<.22),
-    height:(cx,cz)=>{let h=rng()<.35?R(70,180):R(18,55);if(rng()<.03)h=R(200,300);
-      if(Math.hypot(cx,cz)<760)h=Math.min(h,R(80,160));
-      return sightCap(cx,cz,BURJ.x,BURJ.z,7,h,R(25,60));},
-    landmark:buildDubai},
+    pal:[[.5,.62,.76],[.42,.55,.7],[.7,.76,.84],[.86,.8,.68],[.6,.64,.7],[.36,.5,.66],[.82,.84,.88]],
+    skip:(cx,cz)=>cx<-1150||near(cx,cz,BURJ.x,BURJ.z,130)||(Math.abs((cx-80)/230)**2+Math.abs((cz+490)/110)**2<1)||(cx>-310&&cx<-70&&cz>-720&&cz<-560)||near(cx,cz,-40,-560,40)||near(cx,cz,585,-955,80)||near(cx,cz,TWIN.x,TWIN.z,80)||Math.abs(cz-HWY.z)<46||(Math.hypot(cx,cz)>320&&rng()<.3),
+    height:(cx,cz)=>{let h=rng()<.33?R(110,250):R(25,75);if(rng()<.06)h=R(260,400);
+      if(Math.hypot(cx,cz)<760)h=Math.min(h,R(90,220));
+      return sightCap(cx,cz,BURJ.x,BURJ.z,7,h,R(30,70));},
+    landmark:buildDubai,litI:1.1,
+    sky:{night:{hz:0x2050b0,zen:0x04124a,fog:0x18337a,fogG:0x1a2a60,hemiS:0x6a8ad0,emis:1.35},dusk:{hz:0xff9a60,zen:0x2a4a9a,emis:.9}},
+    clouds:{night:{n:0},day:{base:'#f0ece6',hi:'#ffffff',n:4,a:.35}}},
   london:{name:'런던',sub:'런던 · 템스강과 빅벤',ground:0x2b2c2e,water:[[0,(LON.near+LON.far)/2,12000,LON.near-LON.far]],
     pal:[[.86,.82,.72],[.78,.74,.64],[.6,.36,.28],[.52,.3,.24],[.62,.63,.64],[.5,.52,.55],[.5,.6,.68],[.82,.78,.7]],
-    skip:(cx,cz)=>(cz<LON.near+45&&cz>LON.far-45)||(cx>-430&&cx<70&&cz>-690&&cz<LON.far)||near(cx,cz,LON.eye.x,LON.eye.z,95)||near(cx,cz,LON.eye.x+120,LON.eye.z+60,85)||near(cx,cz,LON.shard.x,LON.shard.z,60),
-    height:(cx,cz)=>{let h=rng()<.22?R(30,58):R(12,28);if(Math.hypot(cx,cz)>950&&rng()<.05)h=R(80,150);
+    skip:(cx,cz)=>(cz<LON.near+45&&cz>LON.far-45)||(cx>-430&&cx<70&&cz>-690&&cz<LON.far)||near(cx,cz,LON.eye.x,LON.eye.z,95)||near(cx,cz,LON.eye.x+120,LON.eye.z+60,85)||near(cx,cz,LON.shard.x,LON.shard.z,60)||near(cx,cz,LON.mill.x,LON.mill.z,40),
+    height:(cx,cz)=>{let h=rng()<.25?R(30,60):R(15,34);if(Math.hypot(cx,cz)>900&&rng()<.06)h=R(90,180);
       if(cz<LON.far&&cz>-1050&&cx>-600&&cx<200)h=Math.min(h,R(14,24));   /* low Westminster streets behind the palace, so it stands out */
       h=sightCap(cx,cz,LON.bb.x,LON.bb.z,8,h,R(14,30));return sightCap(cx,cz,LON.eye.x,LON.eye.z,12,h,R(14,30));},
-    landmark:buildLondon}
+    landmark:buildLondon,litI:.78,
+    /* blue hour over Westminster: deep blue sky, white clouds, the palace floodlit gold */
+    sky:{dusk:{hz:0xa9c3e0,zen:0x2d5c9c,fog:0x8aa2c2,fogG:0x6a7a90,sun:0xffd8a8,hemiS:0xa8c0ff,hemiI:.55,sunI:.5,emis:.75,el:-2},night:{hz:0x27407a,zen:0x07122c,fog:0x1e2c4c}},
+    clouds:{dusk:{base:'#cfd5df',hi:'#ffffff',n:9,a:.75,y0:.3,dy:.3,s:1.3},night:{base:'#26304c',hi:'#56648a',n:10,a:.7}}}
 };
 const city=()=>CITIES[opts.city]||CITIES.nyc;
 function addBuilding(x,z,w,d,h){
@@ -627,9 +739,41 @@ function addBuilding(x,z,w,d,h){
   }else{
     box(x,z,w,d,0,h,col,true);
     blds.push({x,z,hw:w/2,hd:d/2,top:h,base:0});
-    if(h<110&&rng()<.33)waterTower(x+R(-w/5,w/5),z+R(-d/5,d/5),h);
+    if(h<110&&rng()<(opts.city==='nyc'?.45:.2))waterTower(x+R(-w/5,w/5),z+R(-d/5,d/5),h);
     else if(rng()<.3)box(x+R(-w/5,w/5),z+R(-d/5,d/5),R(4,8),R(4,8),h,R(2.5,4),col.map(v=>v*.8),false);
   }
+  crownOn(blds[blds.length-1]);
+}
+/* tops of towers: lit pyramid crowns, stepped lantern crowns, spires and masts with blinking red beacons, LED bands round the top floors */
+const LITC={nyc:[[1,.8,.42],[1,.86,.55],[.92,.94,1],[1,.72,.35]],seoul:[[.35,.75,1],[.7,.45,1],[1,.35,.6],[.45,1,.65],[.9,.95,1]],dubai:[[.75,.86,1],[1,.8,.45],[.55,.5,1],[.4,.9,1]],london:[[1,.7,.36],[1,.82,.55],[.9,.93,1]]};
+function crownOn(b){
+  if(!G||b.lm)return;const h=b.top,w=b.hw*2,d=b.hd*2,m=Math.min(w,d),cs=LITC[opts.city]||LITC.nyc,c=cs[(rng()*cs.length)|0],r=rng(),far=Math.hypot(b.x,b.z);
+  if(h>150&&r<.2){const ph=m*R(.7,1.1);lit(()=>{const g=new THREE.ConeGeometry(m*.71,ph,4);pushGeo(g,M4(b.x,h+ph/2,b.z,Math.PI/4),c);g.dispose();});beacon(b.x,h+ph+.5,b.z);}
+  else if(h>120&&r<.4){lit(()=>{let y=h,s=1;for(let k=0;k<3;k++){const hh=m*.18;gbox(b.x,y,b.z,w*s*.8,hh,d*s*.8,c,0,true);y+=hh;s*=.72;}gcyl(b.x,y,b.z,.4,1.4,m*.6,[.95,.95,1],6);beacon(b.x,y+m*.6,b.z);});}
+  else if(h>100&&r<.62){const L=R(18,60);gcyl(b.x+R(-2,2),h,b.z+R(-2,2),.25,1.1,L,[.75,.76,.8],6);beacon(b.x,h+L,b.z);}
+  else if(h>80&&r<.8){lit(()=>{for(const yy of [h-1.4,h-7]){gbox(b.x,yy,b.z+b.hd,w+.3,.7,.35,c);gbox(b.x,yy,b.z-b.hd,w+.3,.7,.35,c);gbox(b.x+b.hw,yy,b.z,.35,.7,d+.3,c);gbox(b.x-b.hw,yy,b.z,.35,.7,d+.3,c);}});}
+  if(h>160&&rng()<.5)beacon(b.x+b.hw*.8,h+1,b.z+b.hd*.8);
+}
+/* street lights between the blocks seen from above at night: glowing strips along the street grid */
+function streetGlow(CY){
+  lit(()=>{const Sg=64,col=[1,.62,.26],col2=[1,.85,.6];
+    for(const ax of [0,1])for(let k=-25;k<=25;k++){const line=k*Sg+Sg/2;let run=null;
+      const flush=()=>{if(run&&run[1]-run[0]>40){const L=run[1]-run[0],m=(run[0]+run[1])/2;if(ax)box(line,m,2.2,L,.12,.12,k%4?col:col2,false,false);else box(m,line,L,2.2,.12,.12,k%4?col:col2,false,false);}run=null;};
+      for(let q=-26;q<=26;q++){const a=q*Sg,x=ax?line:a,z=ax?a:line,ok=Math.hypot(x,z)<1600&&Math.hypot(x,z)>60&&!CY.skip(ax?line-32:a,ax?a:line-32)&&!CY.skip(ax?line+32:a,ax?a:line+32);
+        if(ok){if(!run)run=[a-Sg/2,a+Sg/2];else run[1]=a+Sg/2;}else flush();}
+      flush();}});
+}
+/* a band of clouds round the horizon, coloured for the city's evening (pink and violet over New York, white over London...) */
+function cloudBand(CY,time){
+  const sp=((CY.clouds||{})[time])||(time==='day'?{base:'#e8ecf2',hi:'#ffffff',n:10,a:.5}:time==='dusk'?{base:'#8a6a7a',hi:'#ffb080',n:10,a:.55}:{base:'#1a2038',hi:'#3a4470',n:8,a:.6});if(!sp.n)return;
+  const tex=canvasTex(2048,512,x=>{x.clearRect(0,0,2048,512);const rr=mulberry(77);
+    for(let i=0;i<sp.n*3;i++){const cx=rr()*2048,cy=512*(sp.y0||.42)+rr()*512*(sp.dy||.3),rx=R(45,130)*(sp.s||1),ry=R(9,24)*(sp.s||1);
+      for(const off of [-2048,0,2048])for(let k=0;k<11;k++){const ex=cx+off+(rr()-.5)*rx*1.6,ey=cy+(rr()-.5)*ry*1.2,er=rx*R(.25,.55),eh=ry*R(.6,1.2);
+        for(const [col,dy,a] of [[sp.hi,-eh*.35,.55],[sp.base,0,1]]){const g=x.createRadialGradient(ex,ey+dy,0,ex,ey+dy,er),cc=new THREE.Color(col),rgb=`${cc.r*255|0},${cc.g*255|0},${cc.b*255|0}`;g.addColorStop(0,`rgba(${rgb},1)`);g.addColorStop(.6,`rgba(${rgb},.55)`);g.addColorStop(1,`rgba(${rgb},0)`);x.globalAlpha=sp.a*a;x.fillStyle=g;x.save();x.translate(ex,ey+dy);x.scale(1,eh/er);x.translate(-ex,-ey-dy);x.beginPath();x.arc(ex,ey+dy,er,0,TAU);x.fill();x.restore();}}}
+    x.globalAlpha=1;});
+  SIGN_TEX.push(tex);
+  const m=new THREE.MeshBasicMaterial({map:tex,transparent:true,depthWrite:false,fog:false,side:THREE.BackSide});m.userData.own=true;
+  const o=new THREE.Mesh(new THREE.CylinderGeometry(4500,4500,2600,48,1,true),m);o.position.y=1000;o.renderOrder=-.5;scene.add(o);
 }
 function dirFrom(az,el){return new THREE.Vector3(Math.sin(az*D2R)*Math.cos(el*D2R),Math.sin(el*D2R),-Math.cos(az*D2R)*Math.cos(el*D2R));}
 function makeSprite(color,add,tex){const m=new THREE.SpriteMaterial({map:tex||(add?glowTex:puffTex),color,transparent:true,depthWrite:false,fog:!add,blending:add?THREE.AdditiveBlending:THREE.NormalBlending,sizeAttenuation:!add});const s=new THREE.Sprite(m);scene.add(s);return s;}
@@ -641,7 +785,8 @@ function buildWorld(seed){
   scene.clear();
   SIGNS.length=0;SIGN_TEX.forEach(t=>t.dispose());SIGN_TEX.length=0;
   smokes.length=0;enemies.length=bullets.length=ebullets.length=fx.length=birds.length=timers.length=0;
-  const Wt=WEATHER[opts.weather]||WEATHER.clear,T=TIMES[opts.time],foggy=opts.weather!=='clear';
+  const Wt=WEATHER[opts.weather]||WEATHER.clear,T=Object.assign({},TIMES[opts.time],((city().sky||{})[opts.time])||{}),foggy=opts.weather!=='clear';
+  BEACONS.length=0;BEAC_PTS=[];
   env={T,Wt};
   /* overcast skies: grey for rain, pale for snow, milky for fog */
   const fogCol=new THREE.Color(T.fog);if(foggy)fogCol.lerp(new THREE.Color(Wt.tint!=null?Wt.tint:T.fogG),Wt.tintK||.65);
@@ -658,12 +803,13 @@ function buildWorld(seed){
   const sun=new THREE.DirectionalLight(T.sun,T.sunI*(Wt.dim||1));sun.position.copy(dirFrom(T.az,T.el)).multiplyScalar(1000);scene.add(sun);
   if(!foggy){const s=makeSprite(T.sun,true);s.material.sizeAttenuation=true;s.position.copy(dirFrom(T.az,Math.max(T.el,1.5))).multiplyScalar(4300);s.scale.setScalar(T.sunS);}
   const CY=city();PAL=CY.pal;
+  if(!foggy)cloudBand(CY,opts.time);
   const gm=new THREE.MeshLambertMaterial({color:CY.ground});gm.userData.own=true;
   const ground=new THREE.Mesh(new THREE.PlaneGeometry(12000,12000),gm);ground.rotation.x=-Math.PI/2;scene.add(ground);
   const rm=new THREE.MeshPhongMaterial({color:opts.city==='dubai'?0x2a6a7a:0x34505f,shininess:70,specular:0x777777});rm.userData.own=true;
   for(const [wx,wz,ww,wd] of CY.water){const river=new THREE.Mesh(new THREE.PlaneGeometry(ww,wd),rm);river.rotation.x=-Math.PI/2;river.position.set(wx,.4,wz);scene.add(river);}
 
-  G={p:[],n:[],u:[],c:[]};boxesArr=[];blds=[];LMBS=[];
+  G={p:[],n:[],u:[],c:[]};GF={p:[],n:[],u:[],c:[]};boxesArr=[];blds=[];LMBS=[];
   const Sg=64,Bk=46;
   for(let gx=-25;gx<=25;gx++)for(let gz=-25;gz<=25;gz++){
     const cx=gx*Sg,cz=gz*Sg,r=Math.hypot(cx,cz);
@@ -674,9 +820,10 @@ function buildWorld(seed){
       let x=cx,z=cz,w=Bk,d=Bk;
       if(split){if(alongX){w=Bk/2-1.5;x=cx+(k?1:-1)*(Bk/4+.75);}else{d=Bk/2-1.5;z=cz+(k?1:-1)*(Bk/4+.75);}}
       let h=CY.height(cx,cz);
-      if(h==null){const core=Math.max(0,1-Math.hypot(cx-420,cz+380)/760);h=R(14,52)+core*rng()*rng()*230;if(rng()<.025+core*.06)h=R(170,330);}
-      if(r<110)h=Math.min(h,R(30,70));
-      else if(r<320)h=Math.min(h,R(25,88));
+      if(h==null){const co=CY.core||{x:420,z:-380,r:760},core=Math.max(0,1-Math.hypot(cx-co.x,cz-co.z)/co.r);const fa=clamp((r-260)/500,0,1);h=R(30,85)+core*fa*rng()*rng()*380;if(rng()<(.05+core*.12)*fa)h=R(190,380);}
+      if(CY.cap)h=CY.cap(cx,cz,h);
+      if(r<110)h=Math.min(h,R(40,80));
+      else if(r<360)h=Math.min(h,R(40,112));   /* taller towers stand all round me, the near ones still leave the view open */
       if(NEAR()&&r>=100&&r<290&&rng()<.5)h=R(78,128);   /* close range: a ring of towers near my own height, close enough to see a whole body in the scope */
       addBuilding(x,z,w*R(.82,1),d*R(.82,1),h);
     }
@@ -685,7 +832,7 @@ function buildWorld(seed){
      the front parapet is the cover: uneven, with a fixed height at each of the three nests */
   box(0,8,18,18.8,0,100,[.84,.8,.72],true,false);
   for(const [x,z,w,d] of [[0,17.2,18,.4],[8.8,8,.4,18.8],[-8.8,8,.4,18.8]])box(x,z,w,d,100,.9,[.7,.67,.6],false,false);
-  {const zones=SPOTS.map((s,i)=>[s-1.3,s+1.3,SPOT_H[i]]);let x=-9;
+  {const zones=GX.map((s,i)=>[s-1,s+1,FRONT_H[i]]);let x=-9;
    while(x<9-1e-3){
      const zn=zones.find(q=>x>=q[0]-1e-3&&x<q[1]-1e-3);let w,h;
      if(zn){w=zn[1]-x;h=zn[2];}
@@ -700,7 +847,12 @@ function buildWorld(seed){
     geo.setAttribute('uv',new THREE.Float32BufferAttribute(G.u,2));geo.setAttribute('color',new THREE.Float32BufferAttribute(G.c,3));
     const m=new THREE.Mesh(geo,cityMat);scene.add(m);return m;};
   dressCity(opts.time);
+  if(opts.time!=='day')streetGlow(CY);
   mesh();
+  {const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(GF.p,3));geo.setAttribute('normal',new THREE.Float32BufferAttribute(GF.n,3));
+   geo.setAttribute('uv',new THREE.Float32BufferAttribute(GF.u,2));geo.setAttribute('color',new THREE.Float32BufferAttribute(GF.c,3));
+   litMat.map=facadeTex;litMat.needsUpdate=true;litMat.emissiveIntensity=litK(opts.time)*(CY.litI||1);scene.add(new THREE.Mesh(geo,litMat));}
+  lightPts(BEAC_PTS,0xff2a20,9,1.6);GF=null;
   cityMat.emissiveIntensity=T.emis;
   BX_STATIC=new Float32Array(boxesArr);COVBX=[];COVERS=[];syncBX();
   G=null;
@@ -799,7 +951,7 @@ function ledTex(ad,c1,c2){const S_=signSet();return signTex(512,256,x=>{const g=
   x.direction='ltr';fitFont(x,S_.font.replace(/"Noto Naskh Arabic","Geeza Pro",/,''),ad[1],420,48);x.fillText(ad[1],256,190);x.shadowBlur=0;
   x.fillStyle='rgba(0,0,0,.35)';for(let y=0;y<256;y+=4)x.fillRect(0,y,512,1);});}   /* LED rows */
 const pick=a=>a[(rng()*a.length)|0];
-const signBase=t=>({day:.18,dusk:.9,night:1.25})[t]||.9;
+const signBase=t=>({day:.2,dusk:1.15,night:1.55})[t]||1;
 /* the material lights itself (emissive = its own picture) and is animated in updSigns */
 function signMat(tex,mode,extra){const m=new THREE.MeshLambertMaterial({map:tex,emissive:0xffffff,emissiveMap:tex,emissiveIntensity:signBase(opts.time)});m.userData.own=true;
   SIGNS.push(Object.assign({m,mode,base:signBase(opts.time),ph:rng()*10,per:R(.8,1.6),k:1},extra||{}));return m;}
@@ -819,6 +971,7 @@ function updSigns(dt){
     else if(s.mode==='rotate'){const P=5.5,i=Math.floor((t+s.ph)/P),f=((t+s.ph)%P)/P;if(i!==s.i){s.i=i;const tx=s.set[i%s.set.length];s.m.map=tx;s.m.emissiveMap=tx;s.m.needsUpdate=true;}k=f<.04||f>.97?.1:1;}
     else if(s.mode==='hue'){s.m.emissive.setHSL(((t*.06+s.ph)%1),.9,.6);k=.9;}
     s.m.emissiveIntensity=s.base*k;if(s.glow)s.glow.opacity=s.g0*k;}
+  for(const b of BEACONS)b.m.opacity=((t+b.ph)%b.per)<.35?1:.12;   /* aircraft warning lights */
 }
 /* rooftop units, billboards, neon signs, vertical signs, Seoul's red neon crosses, Dubai's lit tower crowns, Times Square style screens */
 function dressCity(time){
@@ -837,9 +990,9 @@ function dressCity(time){
     if(rng()<.55){const k=1+((rng()*2)|0);for(let i=0;i<k;i++){const w=R(2,4.5),dd=R(1.6,3),hh=R(1.2,2.4);box(b.x-F.n.x*b.hw*R(.1,.5)+F.lat.x*R(-.4,.4)*F.half,b.z-F.n.z*b.hd*R(.1,.5)+F.lat.z*R(-.4,.4)*F.half,w,dd,b.top,hh,[.58,.6,.62].map(v=>v*R(.85,1.1)),false);}}
     if(!front)continue;
     /* billboard on steel legs at the back of the roof, facing me */
-    const pBill={nyc:.3,seoul:.24,dubai:.18,london:.14}[cityK]||.18;
-    if(nS<46&&b.top>18&&rng()<pBill){nS++;
-      const w=Math.min(Math.max(b.hw,b.hd)*1.5,R(11,22)),h=w*R(.3,.42),leg=R(1.5,3.5),led=rng()<(cityK==='nyc'?.45:.25);
+    const pBill={nyc:.34,seoul:.3,dubai:.2,london:.14}[cityK]||.2;
+    if(nS<56&&b.top>18&&rng()<pBill){nS++;
+      const w=Math.min(Math.max(b.hw,b.hd)*1.9,R(18,36)),h=w*R(.3,.42),leg=R(1.5,3.5),led=rng()<(cityK==='nyc'?.45:.25);
       const cx=b.x-F.n.x*F.off*.5,cz=b.z-F.n.z*F.off*.5;
       let m,col='#ffffff';if(led){m=signMat(ledSet[0],'rotate',{set:ledSet.slice().sort(()=>rng()-.5),i:-1,ph:rng()*20});}
       else{const it=pick(S_.h);col=pick(S_.cols);m=signMat(hSignTex(it,col),pick(['steady','blink','flicker','chase','steady']));}
@@ -856,6 +1009,9 @@ function dressCity(time){
     if(((cityK==='nyc'&&d<900&&b.top>45)||(cityK==='london'&&d<700&&b.top>24)||(cityK==='seoul'&&d<800&&b.top>50))&&nL<(cityK==='nyc'?10:3)&&rng()<(cityK==='nyc'?.3:.08)){nL++;
       const w=Math.min(F.half*1.6,R(14,26)),h=Math.min(w*R(.5,.7),b.top*.4),y0=R(8,Math.max(8.5,b.top-h-6)),ryF=Math.atan2(F.n.x,F.n.z);
       add(signMesh(w,h,.3,signMat(ledSet[0],'rotate',{set:ledSet.slice().sort(()=>rng()-.5),i:-1,ph:rng()*20}),'#bcd0ff'),b.x+F.n.x*(F.off+.2),y0+h/2,b.z+F.n.z*(F.off+.2),ryF);}
+    /* LED bands wrapped round the top floors of towers: four big screens */
+    if(b.top>110&&nL<14&&rng()<({nyc:.3,seoul:.28,dubai:.22,london:.1}[cityK]||.2)){nL++;const set=ledSet.slice().sort(()=>rng()-.5),hh=R(10,18),yc=b.top-hh/2-R(2,10),ph=rng()*20;
+      for(const [nx,nz] of [[0,1],[0,-1],[1,0],[-1,0]]){const ww=(nz?b.hw:b.hd)*2-1;add(signMesh(ww,hh,.3,signMat(set[0],'rotate',{set,i:-1,ph}),'#c8d8ff'),b.x+nx*(b.hw+.2),yc,b.z+nz*(b.hd+.2),Math.atan2(nx,nz));}}
     /* Seoul: red neon church crosses over the roofs */
     if(cityK==='seoul'&&rng()<.09){gbox(b.x,b.top,b.z,.3,3,.3,steelC);const cr=add(new THREE.Mesh(new THREE.PlaneGeometry(3,4.5),crossMat),b.x,b.top+4.5,b.z,ry);cr.material.side=THREE.DoubleSide;
       if(night){const gm=new THREE.SpriteMaterial({map:puffTex,color:'#ff2a3a',transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,opacity:.4});gm.userData.own=true;const sp=new THREE.Sprite(gm);sp.scale.set(9,11,1);sp.position.z=.3;cr.add(sp);}}
@@ -982,7 +1138,7 @@ function enemyEvade(e,quiet){
 function placeEnemyAt(e,sp){
   const p=sp.p;e.level=sp.level;e.g.position.copy(p);e.g.lookAt(0,p.y,0);e.g.updateMatrixWorld(true);e.g.visible=true;
   e.pitch=Math.atan2(EYE_AIM-(p.y+1.1),Math.hypot(p.x,p.z));
-  const t=p.clone().setY(p.y+.74);e.dist=t.distanceTo(new THREE.Vector3(S.px,EYE_AIM,0));e.kT=reactK(e.dist);e.brg=((Math.atan2(p.x,-p.z)/D2R)+360)%360;
+  const t=p.clone().setY(p.y+.74);e.dist=t.distanceTo(new THREE.Vector3(S.px,EYE_AIM,S.pz||0));e.kT=reactK(e.dist);e.brg=((Math.atan2(p.x,-p.z)/D2R)+360)%360;
   if(e.H){poseHuman(e.H,1,e.pitch,0,e.seed,0);e.torso=wp(e.H.B.spine_02);e.head=wp(e.H.B.head).add(new THREE.Vector3(0,.1,0));}
   else{e.torso=t;e.head=e.g.localToWorld(new THREE.Vector3(0,1.13,.06));}
   if(e.esc){scene.remove(e.esc);e.esc=null;}
@@ -1028,7 +1184,7 @@ function updEnemy(e,dt){
   else{
     e.state='idle';
     /* the lens catches the light more often the closer my view swings onto it (narrower and stronger through optics) */
-    const off=Math.hypot(relAng(e.brg,heading()),(Math.atan2(e.torso.y-S.eyeY,Math.hypot(e.torso.x-S.px,e.torso.z))-S.pitch)/D2R),wd=S.mode==='eye'?18:S.mode==='bino'?6:3,al=Math.exp(-(off/wd)*(off/wd));
+    const off=Math.hypot(relAng(e.brg,heading()),(Math.atan2(e.torso.y-S.eyeY,Math.hypot(e.torso.x-S.px,e.torso.z-S.pz))-S.pitch)/D2R),wd=S.mode==='eye'?18:S.mode==='bino'?6:3,al=Math.exp(-(off/wd)*(off/wd));
     e.glintT-=dt*(1+(S.mode==='eye'?3:6)*al);
     if(e.glintT<=0){e.glintOn=R(.8,1.6)*(1+al);e.glintT=R(5,10);}
   }
@@ -1036,12 +1192,12 @@ function updEnemy(e,dt){
   e.glintLevel=gl;
 }
 function later(t,fn){timers.push({t,fn});}
-const chest=()=>new THREE.Vector3(S.px,eyeAim()-.33,LEAN);
+const chest=()=>leanPt().setY(eyeAim()-.33);
 function missPoint(e,cover){   /* in cover the shot smacks into the parapet in front of me */
   const dx=Math.sin(e.brg*D2R),dz=-Math.cos(e.brg*D2R);
-  if(cover)return new THREE.Vector3(S.px+R(-.6,.6),100+spotH()*R(.45,.9),-1.42);
+  if(cover){const p=par();if(!p)return new THREE.Vector3(S.px+R(-1.2,1.2),100.03,S.pz+R(-1.2,1.2));const l=R(-.6,.6);return new THREE.Vector3(S.px+p.nx*(p.d-.22)+p.nz*l,100+p.h*R(.45,.9),S.pz+p.nz*(p.d-.22)+p.nx*l);}   /* the parapet in front of me, or the roof beside me */
   const r=R(.9,3.2),lat=R(-1.6,1.6);
-  return new THREE.Vector3(S.px+dx*r-dz*lat,100+R(0,1.6),dz*r+dx*lat);
+  return new THREE.Vector3(S.px+dx*r-dz*lat,100+R(0,1.6),S.pz+dz*r+dx*lat);
 }
 function enemyFire(e){
   e.flashT=.07;radio(clockOf(e)+' 발사','fire',true,'적'+e.num+' '+Math.round(e.dist/10)*10+'m');
@@ -1406,7 +1562,7 @@ function poseAll(dt){
   }
   if(avatar){
     const crouch=clamp((eyeAim()-S.eyeY)/(eyeAim()-eyeCover()),0,1),fx=avatar.hitT>0?Math.sin(avatar.hitT*22)*.15:0;
-    avatar.g.rotation.y=S.yaw;avatar.g.position.x=S.px;avatar.g.position.z=camZ();avatar.inner.rotation.x=fx+(avatar.H?0:ease(avatar.fall)*1.3);
+    avatar.g.rotation.y=S.yaw;avatar.g.position.x=camX();avatar.g.position.z=camZ();avatar.inner.rotation.x=fx+(avatar.H?0:ease(avatar.fall)*1.3);
     if(avatar.H){avatar.inner.position.y=0;poseHuman(avatar.H,1,S.pitch,t,.7,crouch*(1-avatar.fall),avatar.fall);}
     else avatar.inner.position.y=S.eyeY-EYE_AIM;
   }
@@ -1825,7 +1981,7 @@ function sndBeat(v){tone(58,.13,v,0,40);tone(52,.12,v*.7,.17,38);}
 function sndBirds(){for(let i=0;i<12;i++)noise(.05,'bandpass',R(1200,2300),.14,i*.055,2);}
 
 /* state */
-function fresh(){return{running:false,over:false,mode:'eye',mags:{eye:1,bino:8,scope:16},yaw:0,pitch:-.01,cover:false,expo:0,grace:0,vid:0,introT:INTRO_T,pov:null,dodge:null,spot:1,px:0,move:null,moveCD:0,shotMarks:[],impacts:[],bpm:66,beat:0,breathPh:0,breathAmp:1,holding:false,holdT:0,boost:1,breathLeft:BREATH_MAX,gasp:0,kick:0,recoil:0,shake:0,flash:0,reload:0,hp:100,zero:300,range:null,rangeEn:null,rangeT:0,time:0,shots:0,hits:0,heads:0,longest:0,threats:[],birdCD:0,eyeY:EYE_AIM,wx:{obs:0,on:false,t:6+Math.random()*6}};}
+function fresh(){return{running:false,over:false,mode:'eye',mags:{eye:1,bino:8,scope:16},yaw:0,pitch:-.01,cover:false,expo:0,grace:0,vid:0,introT:INTRO_T,pov:null,dodge:null,spot:3,px:0,pz:0,gi:3,gj:0,lx:0,lz:LEAN,seenX:0,seenZ:0,move:null,moveCD:0,shotMarks:[],impacts:[],bpm:66,beat:0,breathPh:0,breathAmp:1,holding:false,holdT:0,boost:1,breathLeft:BREATH_MAX,gasp:0,kick:0,recoil:0,shake:0,flash:0,reload:0,hp:100,zero:300,range:null,rangeEn:null,rangeT:0,time:0,shots:0,hits:0,heads:0,longest:0,threats:[],birdCD:0,eyeY:EYE_AIM,wx:{obs:0,on:false,t:6+Math.random()*6}};}
 let S=fresh();
 const heading=()=>((-S.yaw/D2R)%360+360)%360;
 const fogF=d=>Math.exp(-Math.pow(scene.fog.density*d,2));
@@ -1846,25 +2002,35 @@ function updateFov(){
 function setMag(m){const l=LIM[S.mode];S.mags[S.mode]=clamp(m,l[0],l[1]);updateFov();}
 /* crawl to a neighbouring sandbag nest: hidden while moving, the enemies lose their lock, and the player has to find and range the targets again */
 /* dir -1 / +1 = to the left / right as the player is looking (the nests sit along the world x axis) */
-const moveTarget=dir=>{const sx=Math.cos(S.yaw)>=0?1:-1,to=S.spot+dir*sx;return to>=0&&to<SPOTS.length?to:-1;};
-function relocate(dir){
+/* one step on the roof grid, in the direction I name relative to where I am looking (snapped to the roof's axes) */
+function stepOf(d){const fx=-Math.sin(S.yaw),fz=-Math.cos(S.yaw),rx=-fz,rz=fx;let vx=0,vz=0;
+  if(d==='f'){vx=fx;vz=fz;}else if(d==='b'){vx=-fx;vz=-fz;}else if(d==='l'){vx=-rx;vz=-rz;}else if(d==='r'){vx=rx;vz=rz;}
+  const di=Math.abs(vx)>=Math.abs(vz)?Math.sign(vx):0,dj=di?0:Math.sign(vz);return{gi:S.gi+di,gj:S.gj+dj};}
+const moveTarget=d=>{const t=stepOf(d);return t.gi>=0&&t.gi<GX.length&&t.gj>=0&&t.gj<GZ.length?t:null;};
+function relocate(d){
   if(!S.running||S.over||S.cine||S.move||S.moveCD>0)return;
-  const to=dir?moveTarget(dir):(S.spot===1?(Math.random()<.5?0:2):1);
-  if(to<0){toast('그쪽으로는 더 갈 수 없어요');return;}
-  S.move={from:S.px,to:SPOTS[to],spot:to,t:0,wasCover:S.cover,dir:dir||0};
+  if(d===-1)d='l';else if(d===1)d='r';else if(d==null)d='l';
+  const t=moveTarget(d);if(!t){toast('그쪽으로는 더 갈 수 없어요');return;}
+  const tx=GX[t.gi],tz=GZ[t.gj],L=Math.hypot(tx-S.px,tz-S.pz);
+  S.move={fx:S.px,fz:S.pz,tx,tz,gi:t.gi,gj:t.gj,t:0,dur:.55+L*.22,wasCover:S.cover,dir:d};
   S.cover=true;S.mode='eye';S.holding=false;S.dodge=null;updateFov();
-  toast(dir<0?'왼쪽 자리로 이동 중...':dir>0?'오른쪽 자리로 이동 중...':'옆 자리로 이동 중...');
 }
+const MOVE_T=1.2;
 function updMove(dt){
   S.moveCD=Math.max(0,S.moveCD-dt);
+  if(!S.cover&&!S.move){S.expT=(S.expT||0)+dt;if(S.expT>.6){S.seenX=S.px;S.seenZ=S.pz;}}else S.expT=0;   /* where the enemies last saw me (they need a moment to notice) */
   const M=S.move;if(!M)return;
-  M.t+=dt;const k=Math.min(1,M.t/MOVE_T);S.px=M.from+(M.to-M.from)*k*k*(3-2*k);
+  M.t+=dt;const k=Math.min(1,M.t/M.dur),e=k*k*(3-2*k);S.px=M.fx+(M.tx-M.fx)*e;S.pz=M.fz+(M.tz-M.fz)*e;
   if(k<1)return;
-  S.move=null;S.spot=M.spot;S.px=M.to;S.cover=M.wasCover;S.moveCD=MOVE_CD;
-  S.expo=Math.min(S.expo,1.5);
-  for(const e of enemies){e.marked=false;e.locked=false;if(e.state!=='idle')e.state='idle';}
-  S.range=null;S.rangeEn=null;
-  updateFov();toast('자리를 옮겼어요 · 적을 다시 찾아 조준하세요');
+  S.move=null;S.px=M.tx;S.pz=M.tz;S.gi=M.gi;S.gj=M.gj;S.spot=M.gi;S.cover=M.wasCover;S.moveCD=MOVE_CD;
+  /* far enough from where they last saw me: they lose me and have to find me again */
+  if(Math.hypot(S.px-S.seenX,S.pz-S.seenZ)>=LOSE_D){
+    S.expo=Math.min(S.expo,1.5);
+    for(const e of enemies){e.marked=false;e.locked=false;if(e.state!=='idle')e.state='idle';}
+    S.range=null;S.rangeEn=null;S.seenX=S.px;S.seenZ=S.pz;
+    toast('적의 시야에서 벗어났어요 · 적을 다시 찾아 조준하세요');
+  }
+  updateFov();
 }
 function setMode(m){if(!S.running||S.over||S.move||(S.cover&&m!=='eye'))return;S.mode=m;updateFov();}
 function setCover(v){if(!S.running||S.over||S.move)return;S.cover=v;if(v){S.mode='eye';S.holding=false;S.dodge=null;}updateFov();}
@@ -1921,7 +2087,7 @@ function applyCamera(dt){
   const t=S.time,bf=(1+Math.max(0,S.bpm-70)/40)*(S.holding?.08:1),sc=S.mode==='scope'?1:S.mode==='bino'?.7:.15;
   const sp=S.breathAmp*1.3e-3*Math.sin(TAU*S.breathPh)+S.kick+bf*1.8e-4*(Math.sin(t*1.7)+Math.sin(t*2.9+1.3));
   const sy=S.breathAmp*.5e-3*Math.sin(TAU*S.breathPh+.9)+bf*1.8e-4*(Math.sin(t*1.3+2)+Math.sin(t*3.7));
-  camera.position.set(S.px,S.eyeY,camZ());
+  updLean(dt);camera.position.set(camX(),S.eyeY,camZ());
   camera.rotation.set(S.pitch+sp*sc+S.recoil+(Math.random()-.5)*S.shake,S.yaw+sy*sc+(Math.random()-.5)*S.shake,0);
 }
 function render(dt){
@@ -1951,7 +2117,7 @@ function renderPov(){
   const P=S.pov;if(!S.running||!P)return;
   const r=povRect();
   povCam.position.copy(P.e.glint.position);
-  povCam.lookAt(P.hit?chest():new THREE.Vector3(S.px,100.5,0));
+  povCam.lookAt(P.hit?chest():new THREE.Vector3(S.px,100.5,S.pz));
   povCam.fov=2*Math.atan((P.hit?1.8:7)/P.e.dist)/D2R;   /* frame about 3.6 m (scope) or 14 m (binoculars) tall at any range */povCam.aspect=r.w/r.h;povCam.updateProjectionMatrix();
   const vis=enemies.map(o=>[o.glint.visible,o.flash.visible]);
   for(const o of enemies){o.glint.visible=false;o.flash.visible=false;}
@@ -2208,6 +2374,16 @@ function drawCompass(c){
 }
 
 /* HUD */
+/* a little plan of my roof: the spots, the parapets I can aim over (amber), where I am and which way I face */
+let roofMapKey='';
+function drawRoofMap(){
+  const cv=$('#roofMap');if(!cv)return;const key=S.px.toFixed(2)+S.pz.toFixed(2)+S.yaw.toFixed(2);if(key===roofMapKey)return;roofMapKey=key;
+  const c=cv.getContext('2d'),X=x=>4+(x+9)/18*44,Z=z=>4+(z+1.4)/18.8*44;c.clearRect(0,0,52,52);
+  c.fillStyle='rgba(10,12,16,.65)';c.fillRect(0,0,52,52);c.strokeStyle='rgba(255,176,32,.9)';c.lineWidth=2;c.strokeRect(X(-8.8),Z(-1.2),X(8.8)-X(-8.8),Z(17.2)-Z(-1.2));
+  c.fillStyle='rgba(255,255,255,.35)';for(const x of GX)for(const z of GZ){c.fillRect(X(x)-1,Z(z)-1,2,2);}
+  const px=X(S.px),pz=Z(S.pz);c.fillStyle='#5b8cf0';c.beginPath();c.arc(px,pz,3.6,0,TAU);c.fill();
+  c.strokeStyle='#f3efe6';c.lineWidth=1.6;c.beginPath();c.moveTo(px,pz);c.lineTo(px-Math.sin(S.yaw)*8,pz-Math.cos(S.yaw)*8);c.stroke();
+}
 function syncHud(){
   $('#hp').style.width=S.hp+'%';$('#hp').style.background=S.hp>50?'#7fd17f':'#ff4a3d';
   $('#left').textContent='남은 적 '+enemies.filter(e=>e.alive).length;
@@ -2218,7 +2394,8 @@ function syncHud(){
   const zo=$('#zoom');zo.hidden=S.mode==='eye';
   if(!zo.hidden){const l=LIM[S.mode],f=(Math.log(S.mags[S.mode])-Math.log(l[0]))/(Math.log(l[1])-Math.log(l[0])),th=zo.clientHeight-28;
     $('#zknob').style.top=(14+(1-f)*th)+'px';$('#zfill').style.height=(f*100)+'%';$('#zval').textContent='x'+Math.round(S.mags[S.mode]);}
-  $('#coverBtn').setAttribute('aria-pressed',String(S.cover));  for(const mb of document.querySelectorAll('.mv')){const d=+mb.dataset.d;mb.classList.toggle('on',!!S.move&&S.move.dir===d);mb.style.setProperty('--c',(S.moveCD/MOVE_CD).toFixed(3));mb.disabled=!!S.move||S.moveCD>0||moveTarget(d)<0;}
+  $('#coverBtn').setAttribute('aria-pressed',String(S.cover));  for(const mb of document.querySelectorAll('.mv')){const d=mb.dataset.d;mb.classList.toggle('on',!!S.move&&S.move.dir===d);mb.style.setProperty('--c',(S.moveCD/MOVE_CD).toFixed(3));mb.disabled=!!S.move||!moveTarget(d);}
+  drawRoofMap();
   document.querySelectorAll('#modes button[data-m]').forEach(x=>{x.setAttribute('aria-pressed',String(x.dataset.m===S.mode));x.disabled=S.cover&&x.dataset.m!=='eye';});
 }
 function toast(msg){const t=$('#toast');t.textContent=msg;t.classList.remove('show');void t.offsetWidth;t.classList.add('show');}
@@ -2610,7 +2787,7 @@ addEventListener('pointerdown',()=>{if(HP.on&&HP.music&&!MS)musicApply();},true)
 document.addEventListener('visibilitychange',()=>{if(!ac)return;try{if(document.hidden){ac.suspend();speechSynthesis.cancel();}else ac.resume();}catch(e){}});
 document.querySelectorAll('#modes button[data-m]').forEach(b=>b.addEventListener('pointerdown',e=>{e.preventDefault();setMode(S.mode===b.dataset.m?'eye':b.dataset.m);}));
 $('#coverBtn').addEventListener('pointerdown',e=>{e.preventDefault();setCover(!S.cover);});
-document.querySelectorAll('.mv').forEach(b=>b.addEventListener('pointerdown',e=>{e.preventDefault();relocate(+b.dataset.d);}));
+document.querySelectorAll('.mv').forEach(b=>b.addEventListener('pointerdown',e=>{e.preventDefault();relocate(b.dataset.d);}));
 $('#measure').addEventListener('pointerdown',e=>{e.preventDefault();measure();});
 $('#fire').addEventListener('pointerdown',e=>{e.preventDefault();fire();});
 const br=$('#breath');
@@ -2650,7 +2827,7 @@ addEventListener('keydown',e=>{
   if(e.code==='Space'){e.preventDefault();fire();}
   else if(e.key==='Shift'){if(!e.repeat)toggleBreath();}
   else if(e.key==='1')setMode('eye');else if(e.key==='2')setMode('bino');else if(e.key==='3')setMode('scope');
-  else if(e.key==='c'||e.key==='C')setCover(!S.cover);else if(e.key==='q'||e.key==='Q')relocate(-1);else if(e.key==='e'||e.key==='E')relocate(1);else if(e.key==='m'||e.key==='M')relocate();else if(e.key==='r'||e.key==='R')measure();
+  else if(e.key==='c'||e.key==='C')setCover(!S.cover);else if(e.key==='q'||e.key==='Q'||e.key==='ArrowLeft')relocate('l');else if(e.key==='e'||e.key==='E'||e.key==='ArrowRight')relocate('r');else if(e.key==='ArrowUp'||e.key==='w'||e.key==='W')relocate('f');else if(e.key==='ArrowDown'||e.key==='s'||e.key==='S')relocate('b');else if(e.key==='m'||e.key==='M')relocate('l');else if(e.key==='r'||e.key==='R')measure();
 });
 
 function resize(){
@@ -2676,7 +2853,7 @@ function boot(data){
   try{drawGunCards();}catch(e){}
 }
 document.addEventListener('visibilitychange',()=>{if(document.hidden)return;if(S.running)keepAwake();else checkUpdate();});
-window.__sd={setLevel:n=>{LEVEL=n;saveLevel();showLevel();},getLevel:()=>LEVEL,rules:()=>({SAFE_T,FIRE_T,ENEMY_N}),covers:()=>COVERS,signs:()=>SIGNS,signPos,concL,missPlan,markBodyMiss,sndGrunt,syncT,endGame,enemyEvade,fire,traceShot,enemyParts,shotCam,enemySpots,relocate,castRay,rangeNow,getBX:()=>BX,camera,enemies,getS:()=>S,LIM,eSafe,eFire,setMag,setMode,kill,playerHit,model:()=>!!MODEL,HIT_PARTS,HP,radio,musicApply,curMusic:()=>MS&&MS.tr.n,openSheet,closeSheet,isPaused:()=>paused,spotter,VM_POS,VM_ROT,heroModel:k=>!!(HEROES[k]&&HEROES[k].model),avatar:()=>avatar,opts};
+window.__sd={setLevel:n=>{LEVEL=n;saveLevel();showLevel();},getLevel:()=>LEVEL,rules:()=>({SAFE_T,FIRE_T,ENEMY_N}),covers:()=>COVERS,rinfo:()=>({calls:renderer.info.render.calls,tris:renderer.info.render.triangles}),signs:()=>SIGNS,signPos,concL,missPlan,markBodyMiss,sndGrunt,syncT,endGame,enemyEvade,fire,traceShot,enemyParts,shotCam,enemySpots,relocate,castRay,par,GX,GZ,rangeNow,getBX:()=>BX,camera,enemies,getS:()=>S,LIM,eSafe,eFire,setMag,setMode,kill,playerHit,model:()=>!!MODEL,HIT_PARTS,HP,radio,musicApply,curMusic:()=>MS&&MS.tr.n,openSheet,closeSheet,isPaused:()=>paused,spotter,VM_POS,VM_ROT,heroModel:k=>!!(HEROES[k]&&HEROES[k].model),avatar:()=>avatar,opts};
 const hot=window.claude&&window.claude.hot;
 if(hot&&hot.snapshot)hot.snapshot(()=>({opts}));
 if(hot&&hot.ready)hot.ready(boot);else boot(hot&&hot.data||{});
