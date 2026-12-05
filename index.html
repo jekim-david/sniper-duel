@@ -329,7 +329,7 @@ function syncT(){const live=enemies.filter(e=>e.alive);if(live.length){SAFE_T=Ma
 try{const c=localStorage.getItem('sniperDuel.city');if(c==='nyc'||c==='seoul'||c==='dubai'||c==='london')opts.city=c;}catch(e){}
 try{const h=localStorage.getItem('sniperDuel.hero');if(h==='m'||h==='f')opts.hero=h;const gn=localStorage.getItem('sniperDuel.gun');if(gn==='bolt'||gn==='supp'||gn==='heavy')opts.gun=gn;}catch(e){}
 /* auto-update: on the hosted copy, compare this build stamp with the file on the server and reload to the newest one */
-const BUILD='20261205-191846';
+const BUILD='20261205-232502';
 const checkUpdate=()=>{if(!/\.github\.io$/.test(location.hostname)||BUILD.indexOf('__')===0)return;
  fetch(location.pathname+'?_='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(t=>{const m=t.match(/const BUILD='([^']+)'/);if(!m||m[1]===BUILD||m[1].indexOf('__')===0)return;
   try{if(sessionStorage.getItem('sd_upd')===m[1])return;sessionStorage.setItem('sd_upd',m[1]);}catch(e){}location.replace(location.pathname+'?v='+m[1]);}).catch(()=>{});};
@@ -350,11 +350,15 @@ const WEATHER={
   fog:{name:'안개',fog:3.6,wind:[.3,1.5],range:[180,420],thick:1.9,calm:[7,13],spell:[6,10],msg:'짙은 안개가 밀려와요'}};
 const TYPES=[{n:'정찰병',k:.35,acc:.4},{n:'정찰병',k:.45,acc:.45},{n:'베테랑',k:.9,acc:.7}];
 const LIM={eye:[1,1],bino:[2,30],scope:[4,90]};   /* close range swaps these in startGame */   /* the scope reaches three times as far as the binoculars */
-/* levels: every cleared mission goes up one level. Each level shortens both the time until I'm aimed at and the time from
-   then until they fire by 1 s (5+5 s at level 1, 1+1 s at level 5), adds an enemy (2 at level 1, 6 at level 5) and
-   strengthens the wind. Past level 5 the rules stay at level 5. From level 2 the weather is drawn at random. */
+/* levels: every cleared mission goes up one level. Up to level 4 each level shortens the time until I'm aimed at by 1 s
+   (5 s then 10 s to fire at level 1, 2 s then 4 s from level 4 on); up to level 5 each adds an enemy (2 to 6) and
+   strengthens the wind. From level 2 the weather is drawn at random and the enemies take cover (CONC). */
 let LEVEL=1;try{LEVEL=Math.max(1,parseInt(localStorage.getItem('sniperDuel.level'),10)||1);}catch(e){}
-const levelRules=L=>{const k=Math.min(L,5)-1;return{aim:5-k,fire:(5-k)*2,n:2+k,wind:1+.35*k};};
+const levelRules=L=>{const k=Math.min(L,5)-1,kt=Math.min(L,4)-1;return{aim:5-kt,fire:(5-kt)*2,n:2+k,wind:1+.35*k};};   /* the timings stop shortening at level 4 */
+/* from level 2 the enemies hide behind cover (a roof wall, a rooftop unit, a sign, a balcony panel), more of the body each level:
+   height of the cover's edge as seen at the sniper's head, in metres above where he kneels (head about 1.1-1.33, scope 1.07) */
+const CONC=[0,0,.55,.8,.95,1.03,1.18],CONC_N=['','','하체','가슴까지','어깨까지','머리만','이마만'];
+const concL=()=>CONC[Math.min(LEVEL,6)];
 const saveLevel=()=>{try{localStorage.setItem('sniperDuel.level',String(LEVEL));}catch(e){}};
 let ENEMY_N=2;   /* enemies per game (set from the level) */
 const ARC=58;   /* enemies stay within this many degrees of straight out over my parapet */
@@ -386,7 +390,8 @@ const enemyMat=new THREE.MeshLambertMaterial({color:0x3a3d33}),headMat=new THREE
 const cylG=new THREE.CylinderGeometry(2.3,2.3,4,10),coneG=new THREE.ConeGeometry(2.5,1.6,10);
 
 /* world */
-let BX=new Float32Array(0),env=null;
+let BX=new Float32Array(0),BX_STATIC=BX,COVBX=[],COVERS=[],env=null;
+function syncBX(){const b=new Float32Array(BX_STATIC.length+COVBX.length);b.set(BX_STATIC);b.set(COVBX,BX_STATIC.length);BX=b;}
 const enemies=[],bullets=[],ebullets=[],fx=[],birds=[],timers=[];
 let G=null,boxesArr=[],blds=[];
 /* parapet height at each nest: I rise 25 cm over it to aim and drop 32 cm under it in cover, so each spot sits at its own height */
@@ -464,12 +469,9 @@ function buildSeoul(night){
    for(const zc of [-467,-350,-233])for(let k=-4;k<=4;k++){const dz=k*11,hh=Math.sqrt(Math.max(0,56*56-dz*dz))*.42;for(const s of [-1,1])gbox(300+s*11,13,zc+dz,.3,hh,.3,[.8,.82,.84]);}}
   solid(-345,0,-570,-315,15,-130);solid(288,0,-570,312,13,-130);
   /* Namsan: forested hill with a lower ridge to the east */
-  const hs=new THREE.SphereGeometry(1,48,18,0,TAU,0,Math.PI/2);
-  pushGeo(hs,M4(NAM.x,0,NAM.z,0,NAM.rx,NAM.h,NAM.rz),[.15,.25,.13]);pushGeo(hs,M4(NAM.x+300,0,NAM.z+20,0,300,150,230),[.17,.27,.15]);
+  roughHill(NAM.x,NAM.z,NAM.rx,NAM.rz,NAM.h,[.15,.25,.13],11);roughHill(NAM.x+300,NAM.z+20,300,230,150,[.17,.27,.15],23);
   solid(NAM.x-260,0,NAM.z-200,NAM.x+260,150,NAM.z+200);solid(NAM.x-120,150,NAM.z-100,NAM.x+120,228,NAM.z+100);
-  for(const [b,dd,sx,sy,sz] of [[-75,3000,800,420,600],[-45,3300,900,520,700],[-20,3500,700,560,600],[25,3300,900,470,650],[60,2900,700,360,560],[110,3200,800,300,600],[170,3000,900,350,700],[230,3300,800,420,600],[290,3000,700,380,600]]){
-    const a=b*D2R;pushGeo(hs,M4(Math.sin(a)*dd,0,-Math.cos(a)*dd,a,sx,sy,sz),[.2,.28,.25]);}
-  hs.dispose();
+
   /* N Seoul Tower (236.7 m on a 243 m summit): plaza building, tapering concrete shaft, three observation rings, red-and-white mast */
   const y0=240,x=NAM.x,z=NAM.z;
   gcyl(x,y0-3,z,20,22,15,[.86,.86,.82],28,true);
@@ -478,7 +480,7 @@ function buildSeoul(night){
   for(let k=0;k<7;k++)gcyl(x,y0+170+k*9.5,z,2.5-k*.25,2.7-k*.25,9.5,k%2?[.95,.95,.93]:[.82,.14,.12],12);
   solid(x-7,y0,z-7,x+7,y0+236,z+7);
   /* perches: mast-ring roof, the ledge above the glass deck, the plaza roof, two spots on the wooded slope facing me */
-  const d=V3(-x,0,-z).normalize(),surf=t=>NAM.h*Math.sqrt(Math.max(0,1-Math.pow(d.x*t/NAM.rx,2)-Math.pow(d.z*t/NAM.rz,2)));
+  const d=V3(-x,0,-z).normalize(),surf=t=>hillY(x,z,NAM.rx,NAM.rz,NAM.h,11,x+d.x*t,z+d.z*t);
   lm('N서울타워',x,z,22,22,y0+175,[V3(x+d.x*10.6,y0+167,z+d.z*10.6),V3(x+d.x*15.8,y0+160,z+d.z*15.8),V3(x+d.x*18,y0+12,z+d.z*18)]);
   lm('남산',x,z,140,120,surf(140)+20,[V3(x+d.x*140,surf(140)-.3,z+d.z*140),V3(x+d.x*235,surf(235)-.3,z+d.z*235),V3(x+d.x*190+40,surf(190)-.3,z+d.z*190)]);
 }
@@ -596,7 +598,9 @@ const CITIES={
     skip:(cx,cz)=>(cz<-100&&cz>-600)||Math.pow((cx-NAM.x)/(NAM.rx+40),2)+Math.pow((cz-NAM.z)/(NAM.rz+40),2)<1||near(cx,cz,NAM.x+300,NAM.z+20,280),
     height:(cx,cz)=>{let h=rng()<.5?R(40,78):R(12,38);if(rng()<.05)h=R(110,220);   /* apartment slabs and offices */
       return sightCap(cx,cz,NAM.x,NAM.z,6,h,R(20,40));},
-    landmark:buildSeoul},
+    landmark:buildSeoul,
+    /* Bukhansan-style granite peaks to the north, lower wooded ridges round the rest */
+    ranges:[{b0:-85,b1:88,dist:3300,h:560,depth:900,rock:.55,seed:3},{b0:92,b1:278,dist:3050,h:380,depth:800,rock:.2,seed:9}]},
   dubai:{name:'두바이',sub:'두바이 다운타운 · 부르즈 할리파',ground:0xa8916c,water:[[-4150,0,6000,12000]],
     pal:[[.62,.72,.8],[.55,.66,.76],[.8,.82,.85],[.86,.8,.68],[.72,.68,.6],[.45,.58,.7],[.9,.88,.84]],
     skip:(cx,cz)=>cx<-1150||near(cx,cz,BURJ.x,BURJ.z,130)||(Math.abs((cx-80)/230)**2+Math.abs((cz+490)/110)**2<1)||(cx>-310&&cx<-70&&cz>-720&&cz<-560)||near(cx,cz,-40,-560,40)||near(cx,cz,585,-955,80)||(Math.hypot(cx,cz)>320&&rng()<.22),
@@ -635,6 +639,7 @@ function buildWorld(seed){
   rng=mulberry(seed);
   scene.traverse(o=>{if(o.geometry&&o.geometry!==cylG&&o.geometry!==coneG)o.geometry.dispose();if(o.material&&(o.material.isSpriteMaterial||o.userData.own))o.material.dispose();});
   scene.clear();
+  SIGNS.length=0;SIGN_TEX.forEach(t=>t.dispose());SIGN_TEX.length=0;
   smokes.length=0;enemies.length=bullets.length=ebullets.length=fx.length=birds.length=timers.length=0;
   const Wt=WEATHER[opts.weather]||WEATHER.clear,T=TIMES[opts.time],foggy=opts.weather!=='clear';
   env={T,Wt};
@@ -688,14 +693,16 @@ function buildWorld(seed){
      const k=R(.9,1.05),col=[.7*k,.67*k,.6*k];
      box(x+w/2,-1.2,w,.4,100,h,col,false,false);box(x+w/2,-1.2,w+.03,.48,100+h,.06,col.map(v=>v*.8),false,false);   /* wall and coping stone, 1 m in front of me */
      x+=w;}}
-  if(CY.landmark)CY.landmark(opts.time==='night');   /* the city's landmark, built into the same mesh */
+  if(CY.landmark)CY.landmark(opts.time==='night');
+  if(CY.ranges)CY.ranges.forEach(q=>mountainRange(q));   /* the city's landmark, built into the same mesh */
   const mesh=()=>{const geo=new THREE.BufferGeometry();
     geo.setAttribute('position',new THREE.Float32BufferAttribute(G.p,3));geo.setAttribute('normal',new THREE.Float32BufferAttribute(G.n,3));
     geo.setAttribute('uv',new THREE.Float32BufferAttribute(G.u,2));geo.setAttribute('color',new THREE.Float32BufferAttribute(G.c,3));
     const m=new THREE.Mesh(geo,cityMat);scene.add(m);return m;};
+  dressCity(opts.time);
   mesh();
   cityMat.emissiveIntensity=T.emis;
-  BX=new Float32Array(boxesArr);
+  BX_STATIC=new Float32Array(boxesArr);COVBX=[];COVERS=[];syncBX();
   G=null;
 
   const wb=R(0,360),ws=R(Wt.wind[0],Wt.wind[1])*levelRules(LEVEL).wind;   /* the wind picks up level by level */
@@ -721,6 +728,176 @@ function castRay(ox,oy,oz,dx,dy,dz,tmax){
 function raySphere(o,d,c,r,tmax){const lx=c.x-o.x,ly=c.y-o.y,lz=c.z-o.z,tc=lx*d.x+ly*d.y+lz*d.z;if(tc<0)return -1;const d2=lx*lx+ly*ly+lz*lz-tc*tc;if(d2>r*r)return -1;const t=tc-Math.sqrt(r*r-d2);return t>=0&&t<=tmax?t:-1;}
 function closest(o,d,L,c){const t=clamp((c.x-o.x)*d.x+(c.y-o.y)*d.y+(c.z-o.z)*d.z,0,L);return Math.hypot(o.x+d.x*t-c.x,o.y+d.y*t-c.y,o.z+d.z*t-c.z);}
 function los(a,b){const d=b.clone().sub(a),L=d.length();d.divideScalar(L);return castRay(a.x,a.y,a.z,d.x,d.y,d.z,L)>=L-1;}
+
+/* ---- terrain noise: value noise, ridged so peaks come out sharp and irregular ---- */
+function vnoise(seed){const N=512,v=new Float32Array(N),r=mulberry(seed);for(let i=0;i<N;i++)v[i]=r();
+  const h=(i,j)=>v[(((i*73856093)^(j*19349663))>>>0)%N];
+  const n2=(x,y)=>{const i=Math.floor(x),j=Math.floor(y),fx=x-i,fy=y-j,sx=fx*fx*(3-2*fx),sy=fy*fy*(3-2*fy),a=h(i,j),b=h(i+1,j),c=h(i,j+1),d=h(i+1,j+1);return a+(b-a)*sx+(c-a)*sy+(a-b-c+d)*sx*sy;};
+  return(x,y,oct)=>{let s=0,amp=1,fr=1,nm=0;for(let o=0;o<(oct||5);o++){const q=1-Math.abs(n2(x*fr+o*7.1,(y||0)*fr+o*3.3)*2-1);s+=amp*q*q;nm+=amp;amp*=.5;fr*=2.03;}return s/nm;};}
+const NOISES={};const noiseOf=seed=>NOISES[seed]||(NOISES[seed]=vnoise(seed));
+/* a hill whose surface is roughened with ridges and gullies (the outline against the sky is no longer a dome) */
+function hillY(cx,cz,rx,rz,h,seed,x,z){const e=1-Math.pow((x-cx)/rx,2)-Math.pow((z-cz)/rz,2);if(e<=0)return 0;const b=Math.sqrt(e),n=noiseOf(seed);
+  return h*Math.pow(b,.85)*(.8+.2*b)+h*.48*(n((x-cx)/80,(z-cz)/80,5)-.33)*Math.sin(Math.PI*Math.pow(b,.8))+h*.06*Math.sqrt(b)*(1-b)*(n((x-cx)/30+9,(z-cz)/30,3)-.4);}   /* exactly h at the summit, where the tower stands */
+function roughHill(cx,cz,rx,rz,h,col,seed){
+  const N=72,M=30,pts=[];   /* polar grid: rings out from the summit */
+  for(let j=0;j<=M;j++){const row=[];const rr=j/M;for(let i=0;i<N;i++){const a=i/N*TAU,x=cx+Math.cos(a)*rx*rr*.999,z=cz+Math.sin(a)*rz*rr*.999;row.push([x,hillY(cx,cz,rx,rz,h,seed,x,z),z]);}pts.push(row);}
+  const tri=(a,b,c)=>{const n=new THREE.Vector3(b[0]-a[0],b[1]-a[1],b[2]-a[2]).cross(new THREE.Vector3(c[0]-a[0],c[1]-a[1],c[2]-a[2])).normalize(),fl=n.y<0;if(fl)n.negate();
+    const k=.85+.3*clamp(1-n.y,0,1);for(const p of fl?[a,c,b]:[a,b,c]){G.p.push(p[0],p[1],p[2]);G.n.push(n.x,n.y,n.z);G.u.push(.01,.01);const t=p[1]/h;G.c.push(col[0]*k*(1+t*.25),col[1]*k*(1+t*.12),col[2]*k*(1+t*.2));}};
+  for(let j=0;j<M;j++)for(let i=0;i<N;i++){const i2=(i+1)%N,a=pts[j][i],b=pts[j][i2],c=pts[j+1][i2],d=pts[j+1][i];tri(a,b,c);tri(a,c,d);}
+}
+/* a far mountain range along an arc of bearings: a ridged crest line with spurs and saddles, faceted rock high up, forest low down */
+function mountainRange(q){
+  const n=noiseOf(q.seed),st=.35,I=Math.ceil((q.b1-q.b0)/st),J=8,P=[];
+  for(let i=0;i<=I;i++){const b=q.b0+i*st,a=b*D2R,edge=Math.min(1,(b-q.b0)/10,(q.b1-b)/10);
+    const crest=q.h*(.18+.82*Math.pow(n(b/9,.5,6),1.6))*(.45+.55*edge),row=[];
+    for(let j=0;j<=J;j++){const u=j/J,r=q.dist+(u-.45)*q.depth,prof=Math.pow(Math.sin(Math.PI*Math.min(1,u*1.05)),.8)*(.75+.5*n(b/4+j*.7,j*1.3,3));
+      row.push([Math.sin(a)*r,Math.max(0,crest*prof),-Math.cos(a)*r]);}
+    P.push(row);}
+  const rockC=[.42,.42,.43],forC=[.14,.22,.16];
+  const tri=(A,B,C)=>{const nv=new THREE.Vector3(B[0]-A[0],B[1]-A[1],B[2]-A[2]).cross(new THREE.Vector3(C[0]-A[0],C[1]-A[1],C[2]-A[2])).normalize(),fl=nv.y<0;if(fl)nv.negate();
+    for(const p of fl?[A,C,B]:[A,B,C]){G.p.push(p[0],p[1],p[2]);G.n.push(nv.x,nv.y,nv.z);G.u.push(.01,.01);const t=clamp((p[1]/q.h-(.62-q.rock*.5))*3+(1-nv.y)*q.rock*2,0,1),c=forC.map((v,k)=>v+(rockC[k]-v)*t);G.c.push(c[0],c[1],c[2]);}};
+  for(let i=0;i<I;i++)for(let j=0;j<J;j++){const a=P[i][j],b=P[i+1][j],c=P[i+1][j+1],d=P[i][j+1];tri(a,b,c);tri(a,c,d);}
+}
+
+/* ---- signs and neon: each city's own language, lit and flashing at dusk and night like the real skylines ---- */
+const SIGNS=[],SIGN_TEX=[];
+const SIGN_SET={
+  nyc:{font:'800 {s}px "Arial Narrow",Arial,system-ui',cols:['#ff2d6f','#29e3ff','#ffd23a','#ff7a1a','#7cff4f','#ffffff','#c45bff'],
+    h:['PIZZA','HOTEL','DELI','BAR & GRILL','OPEN 24 HRS','LIVE JAZZ','DINER','THEATER','BROADWAY','PHARMACY','COFFEE','STEAKHOUSE','NEWS'],v:['HOTEL','BAR','JAZZ','DINER'],
+    led:[['NEW SHOW','TONIGHT 8PM'],['SUMMER SALE','50% OFF'],['CITY BANK','SINCE 1912'],['FRESH','BURGERS'],['LIVE','ON STAGE'],['NEWS','24/7']]},
+  seoul:{font:'900 {s}px "Noto Sans KR",system-ui',cols:['#ff3355','#38d9ff','#ffe14a','#7dff6a','#ff7ae0','#ffffff','#ff9a2e'],
+    h:['치킨','호프','노래연습장','PC방','약국','편의점 24시','부동산','삼겹살','커피','한의원','치과','모텔','당구장','순대국'],v:['노래방','PC방','호프','치킨','약국','당구장','모텔','사우나'],
+    led:[['신상 출시','오늘부터'],['한강 축제','이번 주말'],['치킨 반값','오늘만'],['새 드라마','밤 10시'],['서울 은행','함께 성장'],['콘서트','잠실']]},
+  dubai:{font:'700 {s}px "Noto Naskh Arabic","Geeza Pro","Segoe UI",Tahoma,system-ui',cols:['#ffcf5c','#5ce1ff','#ffffff','#c99bff','#ff7ab8','#7dffcf'],ar:true,
+    h:[['مطعم','RESTAURANT'],['فندق','HOTEL'],['مقهى','CAFE'],['ذهب','GOLD'],['صرافة','EXCHANGE'],['مجوهرات','JEWELLERY'],['عطور','PERFUMES'],['سوق','SOUQ']],v:['فندق','مقهى','ذهب','عطور'],
+    led:[['عروض','SALE'],['مرحبا','WELCOME'],['ذهب','GOLD'],['دبي','DUBAI'],['فندق','HOTEL']]},
+  london:{font:'700 {s}px Georgia,"Times New Roman",serif',cols:['#ffb347','#ff4d4d','#ffffff','#7fd8ff','#c6ff8a','#ffd86b'],
+    h:['PUB','THE RED LION','FISH & CHIPS','THEATRE','HOTEL','CAFE','BOOKS','WINE BAR','THE CROWN','TEA ROOM','CASINO'],v:['HOTEL','PUB','THEATRE','CAFE'],
+    led:[['WEST END','NOW SHOWING'],['TEA TIME','4PM'],['CITY NEWS','LIVE'],['SALE','THIS WEEK'],['MUSICAL','TONIGHT']]}
+};
+const signSet=()=>SIGN_SET[opts.city]||SIGN_SET.nyc;
+function fitFont(x,tpl,txt,maxW,size){let s=size;x.font=tpl.replace('{s}',s);while(s>8&&x.measureText(txt).width>maxW){s-=2;x.font=tpl.replace('{s}',s);}return s;}
+function neonText(x,txt,cx,cy,col,tpl,maxW,size,rtl){
+  fitFont(x,tpl,txt,maxW,size);x.textAlign='center';x.textBaseline='middle';x.direction=rtl?'rtl':'ltr';
+  x.shadowColor=col;x.strokeStyle=col;x.lineJoin='round';
+  for(const [b,w] of [[22,7],[10,4]]){x.shadowBlur=b;x.lineWidth=w;x.strokeText(txt,cx,cy);}
+  x.shadowBlur=6;x.fillStyle='#ffffff';x.fillText(txt,cx,cy);x.shadowBlur=0;x.direction='ltr';
+}
+function signTex(w,h,draw){const t=canvasTex(w,h,draw);t.anisotropy=4;SIGN_TEX.push(t);return t;}
+/* horizontal neon sign: dark box, glowing tubes */
+function hSignTex(item,col){const S_=signSet();return signTex(512,128,x=>{x.fillStyle='#0d0f14';x.fillRect(0,0,512,128);x.strokeStyle='rgba(255,255,255,.18)';x.lineWidth=4;x.strokeRect(4,4,504,120);
+  if(Array.isArray(item)){neonText(x,item[0],256,52,col,S_.font,470,64,true);neonText(x,item[1],256,104,'#ffffff',S_.font.replace(/"Noto Naskh Arabic","Geeza Pro",/,''),300,22);}
+  else neonText(x,item,256,66,col,S_.font,470,80,false);});}
+/* vertical sign: one character (or word) per row, as on Seoul's facades */
+function vSignTex(item,col){const S_=signSet();return signTex(128,512,x=>{x.fillStyle='#0d0f14';x.fillRect(0,0,128,512);x.strokeStyle=col;x.globalAlpha=.5;x.lineWidth=5;x.strokeRect(6,6,116,500);x.globalAlpha=1;
+  if(S_.ar||/^[A-Z]/.test(item)&&item.length>4){x.save();x.translate(64,256);x.rotate(-Math.PI/2);neonText(x,item,0,0,col,S_.font,470,80,!!S_.ar);x.restore();}
+  else{const ch=[...item],step=Math.min(110,480/ch.length);ch.forEach((c,i)=>neonText(x,c,64,256+(i-(ch.length-1)/2)*step,col,S_.font,100,Math.min(96,step*.9)));}});}
+/* LED billboard: a full colour advert (rotated between several) */
+function ledTex(ad,c1,c2){const S_=signSet();return signTex(512,256,x=>{const g=x.createLinearGradient(0,0,512,256);g.addColorStop(0,c1);g.addColorStop(1,c2);x.fillStyle=g;x.fillRect(0,0,512,256);
+  x.fillStyle='rgba(255,255,255,.12)';for(let i=0;i<6;i++){x.beginPath();x.arc(80+i*80,200-i*20,40+i*9,0,TAU);x.fill();}
+  x.fillStyle='#ffffff';x.textAlign='center';x.textBaseline='middle';x.direction=S_.ar?'rtl':'ltr';fitFont(x,S_.font,ad[0],460,110);x.shadowColor='rgba(0,0,0,.45)';x.shadowBlur=10;x.fillText(ad[0],256,100);
+  x.direction='ltr';fitFont(x,S_.font.replace(/"Noto Naskh Arabic","Geeza Pro",/,''),ad[1],420,48);x.fillText(ad[1],256,190);x.shadowBlur=0;
+  x.fillStyle='rgba(0,0,0,.35)';for(let y=0;y<256;y+=4)x.fillRect(0,y,512,1);});}   /* LED rows */
+const pick=a=>a[(rng()*a.length)|0];
+const signBase=t=>({day:.18,dusk:.9,night:1.25})[t]||.9;
+/* the material lights itself (emissive = its own picture) and is animated in updSigns */
+function signMat(tex,mode,extra){const m=new THREE.MeshLambertMaterial({map:tex,emissive:0xffffff,emissiveMap:tex,emissiveIntensity:signBase(opts.time)});m.userData.own=true;
+  SIGNS.push(Object.assign({m,mode,base:signBase(opts.time),ph:rng()*10,per:R(.8,1.6),k:1},extra||{}));return m;}
+const signDark=new THREE.MeshLambertMaterial({color:0x1b1c20}),steelC=[.25,.26,.28];
+function signMesh(w,h,d,mat,col){const mats=[signDark,signDark,signDark,signDark,mat,signDark],o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mats),en=SIGNS.find(q=>q.m===mat);
+  /* after dark the tubes throw a halo that flashes with them (seen from far across the city) */
+  if(opts.time!=='day'&&en){const gm=new THREE.SpriteMaterial({map:puffTex,color:col||'#ffffff',transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,opacity:.3});gm.userData.own=true;
+    const sp=new THREE.Sprite(gm);sp.position.set(0,0,d/2+.4);sp.scale.set(w*1.9,h*2.1,1);o.add(sp);en.glow=gm;en.g0=opts.time==='night'?.6:.3;}
+  if(en)en.o=o;return o;}
+function updSigns(dt){
+  const t=performance.now()/1000;
+  for(const s of SIGNS){let k=1;
+    if(s.mode==='blink')k=((t+s.ph)%s.per)<s.per*.62?1:.06;
+    else if(s.mode==='flicker'){const q=Math.floor((t+s.ph)*14),r=Math.sin(q*12.9898+s.ph*78.2)*43758.5453%1;k=Math.abs(r)<.1?.15:1;}
+    else if(s.mode==='chase')k=.55+.45*Math.max(0,Math.sin((t+s.ph)*5));
+    else if(s.mode==='breath')k=.7+.3*Math.sin((t+s.ph)*1.7);
+    else if(s.mode==='rotate'){const P=5.5,i=Math.floor((t+s.ph)/P),f=((t+s.ph)%P)/P;if(i!==s.i){s.i=i;const tx=s.set[i%s.set.length];s.m.map=tx;s.m.emissiveMap=tx;s.m.needsUpdate=true;}k=f<.04||f>.97?.1:1;}
+    else if(s.mode==='hue'){s.m.emissive.setHSL(((t*.06+s.ph)%1),.9,.6);k=.9;}
+    s.m.emissiveIntensity=s.base*k;if(s.glow)s.glow.opacity=s.g0*k;}
+}
+/* rooftop units, billboards, neon signs, vertical signs, Seoul's red neon crosses, Dubai's lit tower crowns, Times Square style screens */
+function dressCity(time){
+  const S_=signSet(),cityK=opts.city,night=time!=='day';
+  const facing=b=>{const d=Math.hypot(b.x,b.z),ux=-b.x/d,uz=-b.z/d,tx=Math.abs(ux)>1e-6?b.hw/Math.abs(ux):1e9,tz=Math.abs(uz)>1e-6?b.hd/Math.abs(uz):1e9,xF=tx<tz;
+    return{n:xF?new THREE.Vector3(Math.sign(ux),0,0):new THREE.Vector3(0,0,Math.sign(uz)),lat:xF?new THREE.Vector3(0,0,1):new THREE.Vector3(1,0,0),half:xF?b.hd:b.hw,off:xF?b.hw:b.hd};};
+  const add=(o,x,y,z,ry)=>{o.position.set(x,y,z);o.rotation.y=ry;scene.add(o);return o;};
+  const crossMat=signMat(signTex(64,96,x=>{x.fillStyle='#000';x.fillRect(0,0,64,96);x.shadowColor='#ff2030';x.shadowBlur=10;x.fillStyle='#ff3a44';x.fillRect(27,6,10,84);x.fillRect(10,26,44,10);}),'breath');
+  const crownMats=['#3fd0ff','#b06bff','#ffcf5c'].map(c=>{const m=new THREE.MeshBasicMaterial({color:night?c:'#8a9099'});m.userData.own=true;return m;});
+  const ledSet=S_.led.map((ad,i)=>ledTex(ad,['#d81b60','#1565c0','#ef6c00','#00897b','#6a1b9a','#c62828'][i%6],['#311b92','#00acc1','#fdd835','#1b5e20','#ec407a','#ff8f00'][i%6]));
+  let nS=0,nV=0,nL=0;
+  for(const b of blds){
+    const d=Math.hypot(b.x,b.z);if(d<70||d>1500||b.top>260||b.lm)continue;
+    const bear=Math.atan2(b.x,-b.z)/D2R,front=Math.abs(bear)<80,F=facing(b),ry=Math.atan2(-b.x,-b.z);
+    /* rooftop plant: air handlers and vents, on the back half of the roof so the front edge stays clear */
+    if(rng()<.55){const k=1+((rng()*2)|0);for(let i=0;i<k;i++){const w=R(2,4.5),dd=R(1.6,3),hh=R(1.2,2.4);box(b.x-F.n.x*b.hw*R(.1,.5)+F.lat.x*R(-.4,.4)*F.half,b.z-F.n.z*b.hd*R(.1,.5)+F.lat.z*R(-.4,.4)*F.half,w,dd,b.top,hh,[.58,.6,.62].map(v=>v*R(.85,1.1)),false);}}
+    if(!front)continue;
+    /* billboard on steel legs at the back of the roof, facing me */
+    const pBill={nyc:.3,seoul:.24,dubai:.18,london:.14}[cityK]||.18;
+    if(nS<46&&b.top>18&&rng()<pBill){nS++;
+      const w=Math.min(Math.max(b.hw,b.hd)*1.5,R(11,22)),h=w*R(.3,.42),leg=R(1.5,3.5),led=rng()<(cityK==='nyc'?.45:.25);
+      const cx=b.x-F.n.x*F.off*.5,cz=b.z-F.n.z*F.off*.5;
+      let m,col='#ffffff';if(led){m=signMat(ledSet[0],'rotate',{set:ledSet.slice().sort(()=>rng()-.5),i:-1,ph:rng()*20});}
+      else{const it=pick(S_.h);col=pick(S_.cols);m=signMat(hSignTex(it,col),pick(['steady','blink','flicker','chase','steady']));}
+      add(signMesh(w,h,.35,m,col),cx,b.top+leg+h/2,cz,ry);
+      for(const s of [-.4,.4])gbox(cx+Math.cos(ry)*w*s,b.top,cz-Math.sin(ry)*w*s,.3,leg,.3,steelC,ry);
+      gbox(cx,b.top+leg-.2,cz,w,.2,.6,steelC,ry);}
+    /* vertical signs on the facade facing me (lots in Seoul) */
+    const pV={seoul:.5,nyc:.12,dubai:.1,london:.08}[cityK]||.1;
+    if(nV<60&&b.top>16&&rng()<pV){const k=cityK==='seoul'?1+((rng()*3)|0):1;
+      for(let i=0;i<k&&nV<60;i++){nV++;const hh=Math.min(R(7,14),b.top-6),y0=R(Math.max(4,b.top*.4),Math.max(b.top*.4+.5,b.top-hh-1)),vc=pick(S_.cols),sx=(rng()<.5?-1:1)*R(.45,.85)*F.half;
+        const fx=b.x+F.n.x*(F.off+.7)+F.lat.x*sx,fz=b.z+F.n.z*(F.off+.7)+F.lat.z*sx,ryF=Math.atan2(F.n.x,F.n.z);
+        add(signMesh(hh*.25,hh,.25,signMat(vSignTex(pick(S_.v),vc),pick(['steady','flicker','blink','steady'])),vc),fx,y0+hh/2,fz,ryF);}}
+    /* Times Square style screens on midtown facades (New York), a big screen cluster (London) */
+    if(((cityK==='nyc'&&d<900&&b.top>45)||(cityK==='london'&&d<700&&b.top>24)||(cityK==='seoul'&&d<800&&b.top>50))&&nL<(cityK==='nyc'?10:3)&&rng()<(cityK==='nyc'?.3:.08)){nL++;
+      const w=Math.min(F.half*1.6,R(14,26)),h=Math.min(w*R(.5,.7),b.top*.4),y0=R(8,Math.max(8.5,b.top-h-6)),ryF=Math.atan2(F.n.x,F.n.z);
+      add(signMesh(w,h,.3,signMat(ledSet[0],'rotate',{set:ledSet.slice().sort(()=>rng()-.5),i:-1,ph:rng()*20}),'#bcd0ff'),b.x+F.n.x*(F.off+.2),y0+h/2,b.z+F.n.z*(F.off+.2),ryF);}
+    /* Seoul: red neon church crosses over the roofs */
+    if(cityK==='seoul'&&rng()<.09){gbox(b.x,b.top,b.z,.3,3,.3,steelC);const cr=add(new THREE.Mesh(new THREE.PlaneGeometry(3,4.5),crossMat),b.x,b.top+4.5,b.z,ry);cr.material.side=THREE.DoubleSide;
+      if(night){const gm=new THREE.SpriteMaterial({map:puffTex,color:'#ff2a3a',transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,opacity:.4});gm.userData.own=true;const sp=new THREE.Sprite(gm);sp.scale.set(9,11,1);sp.position.z=.3;cr.add(sp);}}
+    /* Dubai: towers outlined in light at the crown */
+    if(cityK==='dubai'&&b.top>60&&rng()<.55){const m=crownMats[(rng()*3)|0],w=b.hw*2+.3,dd=b.hd*2+.3;
+      for(const [x,z,ww,ddd] of [[b.x,b.z+b.hd,w,.3],[b.x,b.z-b.hd,w,.3],[b.x+b.hw,b.z,.3,dd],[b.x-b.hw,b.z,.3,dd]])for(const yy of [b.top-.6,b.top-4]){const o=new THREE.Mesh(new THREE.BoxGeometry(ww,.45,ddd),m);o.position.set(x,yy,z);scene.add(o);}}
+  }
+  if(night)SIGNS.forEach(s=>{if(s.mode==='breath')s.base*=1.3;});
+}
+
+/* ---- enemy cover: from level 2 each sniper kneels behind something on his perch ---- */
+const covWall=new THREE.MeshLambertMaterial({color:0x8f8b84}),covCap=new THREE.MeshLambertMaterial({color:0x6c6964}),covMetal=new THREE.MeshLambertMaterial({color:0x9aa0a6}),covDark=new THREE.MeshLambertMaterial({color:0x2a2c30});
+const ventTex=canvasTex(128,128,x=>{x.fillStyle='#9aa0a6';x.fillRect(0,0,128,128);x.fillStyle='#4a4e54';for(let y=10;y<118;y+=9)x.fillRect(10,y,108,5);x.strokeStyle='#6d7278';x.lineWidth=4;x.strokeRect(3,3,122,122);});
+const covVent=new THREE.MeshLambertMaterial({map:ventTex});
+const signPos=()=>SIGNS.filter(q=>q.o).map(q=>{const v=new THREE.Vector3();q.o.getWorldPosition(v);return{x:v.x,y:v.y,z:v.z,mode:q.mode};});
+function placeCover(e,sp){
+  const D=concL();if(!D)return;
+  const p=sp.p,win=!!sp.n,lmk=!!(e.bld&&e.bld.lm);
+  if(COVERS.some(c=>c.at.distanceTo(p)<.6))return;   /* that perch already has its cover */
+  const f=new THREE.Vector3(-p.x,0,-p.z).normalize(),ax=win?sp.n.clone():f,fd=lmk?.6:.95;
+  /* the edge sits lower when I look up at him and higher when I look down, so the same part of him shows; the scope always clears it */
+  const type=win?(Math.random()<.5?'rail':'sign'):lmk?'wall':['wall','hvac','sign','wall','hvac','sign'][(Math.random()*6)|0];
+  const W=win?3:type==='hvac'?1.9:2.5,T=type==='hvac'?.55:type==='sign'?.14:.22,zc=type==='hvac'?T/2-.1:0;
+  const eye=new THREE.Vector3(0,EYE_AIM,0),hy=p.y+1.1,tn=(hy-eye.y)/Math.hypot(p.x,p.z),lens=.97+(e.lift||0)-.62*tn;   /* aiming down at me lowers his scope */
+  const near=fd+zc+T/2,far=fd+zc-T/2,bH=(tn>0?near:far)-.16,bL=(tn>0?near:far)-.75;   /* the occluding edge: nearer one when I look up, farther when I look down */
+  const top=clamp(Math.min(D-bH*tn,lens-.04-bL*tn),.35,1.35);
+  const c=p.clone().addScaledVector(ax,fd),g=new THREE.Group(),ry=Math.atan2(ax.x,ax.z);
+  const m=(geo,mat,x,y,z)=>{const o=new THREE.Mesh(geo,mat);o.position.set(x,y,z);g.add(o);return o;};
+  if(type==='wall'){m(new THREE.BoxGeometry(W,top,T),covWall,0,top/2,0);m(new THREE.BoxGeometry(W+.06,.06,T+.08),covCap,0,top+.03,0);}
+  else if(type==='hvac'){m(new THREE.BoxGeometry(W,top,T),[covMetal,covMetal,covMetal,covMetal,covVent,covMetal],0,top/2,T/2-.1);const fan=m(new THREE.CylinderGeometry(.3,.3,.04,16),covDark,0,top+.02,T/2-.1);}
+  else if(type==='sign'){const sm=signMat(hSignTex(pick(signSet().h),pick(signSet().cols)),pick(['steady','flicker','blink']));m(new THREE.BoxGeometry(W,top-.1,T),[signDark,signDark,signDark,signDark,sm,signDark],0,(top+.1)/2,0);for(const s of [-1,1])m(new THREE.BoxGeometry(.07,.12,.07),covDark,s*W*.42,.06,0);}
+  else{m(new THREE.BoxGeometry(W,top,.1),covWall,0,top/2,0);m(new THREE.BoxGeometry(W+.1,.05,.16),covCap,0,top+.025,0);}
+  /* a window gets a balcony: slab back to the facade and solid side panels, so he is hidden even seen at a slant */
+  if(win){m(new THREE.BoxGeometry(W,.14,fd+.5),covCap,0,-.07,-(fd+.5)/2+.05);for(const sx of [-1,1])m(new THREE.BoxGeometry(.1,top,fd+.45),covWall,sx*W/2,top/2,-(fd+.45)/2);}
+  g.position.copy(c);g.rotation.y=ry;scene.add(g);
+  /* collision: the wall split into short axis aligned pieces so the boxes hug it at any angle */
+  const side=new THREE.Vector3(ax.z,0,-ax.x),k=Math.ceil(W/.35);
+  for(let i=0;i<k;i++){const q=c.clone().addScaledVector(side,-W/2+(i+.5)*W/k).addScaledVector(ax,zc),hx=Math.abs(side.x)*W/k/2+Math.abs(ax.x)*T/2,hz=Math.abs(side.z)*W/k/2+Math.abs(ax.z)*T/2;
+    COVBX.push(q.x-hx,p.y,q.z-hz,q.x+hx,p.y+top,q.z+hz);}
+  if(win)for(const sx of [-1,1]){const q=c.clone().addScaledVector(side,sx*W/2).addScaledVector(ax,-(fd+.45)/2),L=(fd+.45)/2,hx=Math.abs(side.x)*.05+Math.abs(ax.x)*L,hz=Math.abs(side.z)*.05+Math.abs(ax.z)*L;COVBX.push(q.x-hx,p.y,q.z-hz,q.x+hx,p.y+top,q.z+hz);}
+  COVERS.push({at:p.clone(),g,type,top});syncBX();
+}
 
 /* enemies */
 function placeEnemies(){
@@ -748,7 +925,7 @@ function placeEnemies(){
       if(picked.length>=ENEMY_N)break;
       if(picked.some(q=>q.b===b))continue;
       const d=Math.hypot(b.x,b.z),ux=-b.x/d,uz=-b.z/d;
-      const tx=Math.abs(ux)>1e-6?(b.hw-.7)/Math.abs(ux):1e9,tz=Math.abs(uz)>1e-6?(b.hd-.7)/Math.abs(uz):1e9,t=Math.max(0,Math.min(tx,tz));
+      const mg=concL()?1.45:.7,tx=Math.abs(ux)>1e-6?(b.hw-mg)/Math.abs(ux):1e9,tz=Math.abs(uz)>1e-6?(b.hd-mg)/Math.abs(uz):1e9,t=Math.max(0,Math.min(tx,tz));
       const p=new THREE.Vector3(b.x+ux*t,b.top,b.z+uz*t),torso=p.clone().setY(b.top+.74),dist=torso.distanceTo(eye);
       const el=Math.asin((torso.y-eye.y)/dist)/D2R;
       if(NEAR()?(el>28||!overParapet(torso,eye)):(el<-14||el>20))continue;   /* close range: lower roofs too, as far down as the parapet lets me see */
@@ -760,7 +937,8 @@ function placeEnemies(){
   }
   picked.forEach((q,i)=>{const e=makeEnemy(q,i%2?TYPES[2]:TYPES[i%4?1:0]);   /* scouts and veterans in turn */e.idx=i;e.num=i+1;e.bld=q.b;e.roof=q.p.clone();e.level=q.lmIdx!=null?100+q.lmIdx:0;e.moving=0;e.esc=null;e.wounds=0;e.kT=reactK(e.dist);enemies.push(e);
     /* most snipers hide in an open window on the facade facing the player instead of on the roof */
-    if(!q.b.lm&&rng()<.75){const ws=enemySpots(e).filter(s=>s.n);if(ws.length)placeEnemyAt(e,ws[(rng()*ws.length)|0]);}
+    let inWin=false;if(!q.b.lm&&rng()<.75){const ws=enemySpots(e).filter(s=>s.n);if(ws.length){placeEnemyAt(e,ws[(rng()*ws.length)|0]);inWin=true;}}
+    if(!inWin)placeCover(e,{p:q.p,n:null});
     attachEnemy(e);});
 }
 /* after a near miss the enemy slips away and reappears on another floor of the same building (a fire escape on the facade facing the player, or back on the roof) */
@@ -808,6 +986,7 @@ function placeEnemyAt(e,sp){
   if(e.H){poseHuman(e.H,1,e.pitch,0,e.seed,0);e.torso=wp(e.H.B.spine_02);e.head=wp(e.H.B.head).add(new THREE.Vector3(0,.1,0));}
   else{e.torso=t;e.head=e.g.localToWorld(new THREE.Vector3(0,1.13,.06));}
   if(e.esc){scene.remove(e.esc);e.esc=null;}
+  placeCover(e,sp);
   if(sp.n){   /* an open window: dark room behind, frame and a sill the sniper kneels on */
     const g=new THREE.Group(),add=(w,h,d,x,y,z,m)=>{const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m||escMat);o.position.set(x,y,z);g.add(o);};
     add(1.9,2.3,.02,0,1.12,.14,winDark);   /* far enough off the facade not to flicker at long range */
@@ -830,7 +1009,7 @@ function makeEnemy(q,type){
   const glint=makeSprite(0xffffff,true);glint.position.copy(outer.localToWorld(new THREE.Vector3(.12,1.07,.56)));glint.visible=false;
   const flash=makeSprite(0xffd27a,true);flash.position.copy(outer.localToWorld(new THREE.Vector3(.12,.98,1.1)));flash.visible=false;
   const e={g:outer,inner,glint,flash,torso:q.p.clone().setY(q.p.y+.74),head:outer.localToWorld(new THREE.Vector3(0,1.13,.06)),dist:q.dist,brg:q.brg,type,s:0,sus:false,state:'idle',aimT:0,cd:0,glintT:R(2,6),glintOn:0,glintLevel:0,flashT:0,alive:true,marked:false,fall:0,fallHold:false,w:0,seed:R(0,6)};
-  e.prims=[legs,torso,head,rifle,scp,armL,armR,cap];
+  e.prims=[legs,torso,head,rifle,scp,armL,armR,cap];e.lift=Math.max(0,concL()+.06-.97);   /* behind high cover the rifle comes up so the scope clears the edge (scope at .97 m when kneeling) */
   e.pitch=Math.atan2(EYE_AIM-(q.p.y+1.1),Math.hypot(q.p.x,q.p.z));
   return e;
 }
@@ -1197,7 +1376,7 @@ function poseHuman(H,w,pitch,t,seed,crouch,die){
   limb(B.thigh_l,B.calf_l,B.foot_l,fl,H.ll,D(0,.4,1).lerp(D(0,1,.3),d1).normalize());
   limb(B.thigh_r,B.calf_r,B.foot_r,fr,H.ll,D(0,-1,.25).lerp(D(0,1,.3),d1).normalize());
   const sh=sp.worldToLocal(wp(B.upperarm_r)),hd=sp.worldToLocal(wp(B.head));
-  const ap=new THREE.Vector3(sh.x+.1,sh.y-.03,sh.z+.06),aq=new THREE.Quaternion().setFromEuler(new THREE.Euler(-pitch,0,0));
+  const ap=new THREE.Vector3(sh.x+.1,sh.y-.03+(H.lift||0),sh.z+.06),aq=new THREE.Quaternion().setFromEuler(new THREE.Euler(-pitch,0,0));
   const rp=new THREE.Vector3(-.42,.04,.05),rq=new THREE.Quaternion().setFromEuler(new THREE.Euler(0,.25,Math.PI/2));
   H.rifle.position.lerpVectors(rp,ap,w);H.rifle.quaternion.copy(rq).slerp(aq,w);
   if(die>0){   /* the rifle leaves the hands and clatters down beside the body */
@@ -1222,7 +1401,7 @@ function poseAll(dt){
   const t=S.time;
   for(const e of enemies){
     const tw=(e.state==='aim'||e.state==='fire')?1:0;e.w+=(tw-e.w)*Math.min(1,dt*3);
-    if(e.H){const p=poseHuman(e.H,e.w,e.pitch,t,e.seed,0,e.alive||e.fallHold?0:e.fall);if(e.alive){e.glint.position.copy(p.lens);e.flash.position.copy(p.muzzle);}}
+    if(e.H){e.H.lift=e.lift||0;const p=poseHuman(e.H,e.w,e.pitch,t,e.seed,0,e.alive||e.fallHold?0:e.fall);if(e.alive){e.glint.position.copy(p.lens);e.flash.position.copy(p.muzzle);}}
     else if(!e.alive)e.inner.rotation.x=-ease(e.fall)*1.35;   /* box stand-in before the model loads */
   }
   if(avatar){
@@ -2321,7 +2500,7 @@ function closeSheet(){$('#sheet').hidden=true;paused=false;last=performance.now(
 /* flow */
 function startGame(){
   const L=levelRules(LEVEL);ENEMY_N=L.n;SAFE_T=SAFE_B=L.aim;FIRE_T=FIRE_B=L.fire;
-  if(LEVEL>1){const ks=Object.keys(WEATHER);opts.weather=ks[(Math.random()*ks.length)|0];syncOpts();}   /* from level 2 the weather is a surprise */
+  if(LEVEL>1&&!window.__wxLock){const ks=Object.keys(WEATHER);opts.weather=ks[(Math.random()*ks.length)|0];syncOpts();}   /* from level 2 the weather is a surprise */
   audioInit();keepAwake();spotterReset();$('#monLines').innerHTML='';$('#mon').hidden=!(HP.on&&HP.comms&&HP.out==='text');$('#bodyHits').innerHTML='';$('#bodyRow').hidden=true;clearBlood();musicApply();buildWorld((Math.random()*1e9)|0);S=fresh();S.running=true;
   syncT();
   if(NEAR()){LIM.bino=[2,20];LIM.scope=[4,60];S.mags.bino=6;S.mags.scope=30;S.zero=100;}
@@ -2333,7 +2512,7 @@ function startGame(){
 /* the level line on the start screen, and the weather picker only while still on level 1 */
 function showLevel(){
   const L=levelRules(LEVEL);
-  $('#lvl').innerHTML='<b>레벨 '+LEVEL+'</b> 적 '+L.n+'명 · 노출 '+L.aim+'초면 조준 · '+L.fire+'초면 사격 · 바람 x'+L.wind.toFixed(2).replace(/0$/,'').replace(/\.$/,'');
+  $('#lvl').innerHTML='<b>레벨 '+LEVEL+'</b> 적 '+L.n+'명 · 노출 '+L.aim+'초면 조준 · '+L.fire+'초면 사격 · 바람 x'+L.wind.toFixed(2).replace(/0$/,'').replace(/\.$/,'')+(LEVEL>=2?' · 적 엄폐: '+(LEVEL>=5?CONC_N[Math.min(LEVEL,6)]+' 보임':CONC_N[Math.min(LEVEL,6)]+' 가림'):'');
   $('#lvlReset').hidden=LEVEL<=1;
   const first=LEVEL<=1;document.querySelectorAll('[data-k=weather] button').forEach(b=>b.disabled=!first);
   $('#wxNote').hidden=first;
@@ -2488,7 +2667,7 @@ function frame(now){
   /* portrait during a mission: pause and ask to rotate */
   const portrait=H>W;$('#rotate').hidden=!(S.running&&portrait);
   if(S.running){if(paused){}else if(S.cine)updCine(dt);else if(!portrait)update(S.dodge?dt*S.dodge.ts:dt);}else S.yaw+=dt*.035;
-  render(dt);
+  updSigns(dt);render(dt);
 }
 function boot(data){
   if(data&&data.opts)Object.assign(opts,data.opts);
@@ -2497,7 +2676,7 @@ function boot(data){
   try{drawGunCards();}catch(e){}
 }
 document.addEventListener('visibilitychange',()=>{if(document.hidden)return;if(S.running)keepAwake();else checkUpdate();});
-window.__sd={setLevel:n=>{LEVEL=n;saveLevel();showLevel();},getLevel:()=>LEVEL,rules:()=>({SAFE_T,FIRE_T,ENEMY_N}),missPlan,markBodyMiss,sndGrunt,syncT,endGame,enemyEvade,fire,traceShot,enemyParts,shotCam,enemySpots,relocate,castRay,rangeNow,getBX:()=>BX,camera,enemies,getS:()=>S,LIM,eSafe,eFire,setMag,setMode,kill,playerHit,model:()=>!!MODEL,HIT_PARTS,HP,radio,musicApply,curMusic:()=>MS&&MS.tr.n,openSheet,closeSheet,isPaused:()=>paused,spotter,VM_POS,VM_ROT,heroModel:k=>!!(HEROES[k]&&HEROES[k].model),avatar:()=>avatar,opts};
+window.__sd={setLevel:n=>{LEVEL=n;saveLevel();showLevel();},getLevel:()=>LEVEL,rules:()=>({SAFE_T,FIRE_T,ENEMY_N}),covers:()=>COVERS,signs:()=>SIGNS,signPos,concL,missPlan,markBodyMiss,sndGrunt,syncT,endGame,enemyEvade,fire,traceShot,enemyParts,shotCam,enemySpots,relocate,castRay,rangeNow,getBX:()=>BX,camera,enemies,getS:()=>S,LIM,eSafe,eFire,setMag,setMode,kill,playerHit,model:()=>!!MODEL,HIT_PARTS,HP,radio,musicApply,curMusic:()=>MS&&MS.tr.n,openSheet,closeSheet,isPaused:()=>paused,spotter,VM_POS,VM_ROT,heroModel:k=>!!(HEROES[k]&&HEROES[k].model),avatar:()=>avatar,opts};
 const hot=window.claude&&window.claude.hot;
 if(hot&&hot.snapshot)hot.snapshot(()=>({opts}));
 if(hot&&hot.ready)hot.ready(boot);else boot(hot&&hot.data||{});
