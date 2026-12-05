@@ -45,6 +45,7 @@ html,body{height:100%;margin:0;background:#0b0d10;color:var(--ink);overflow:hidd
 #tl .row{gap:6px}
 #bodyHits circle{fill:#ff3b2f;stroke:#fff;stroke-width:.6}
 #bodyHits circle.new{animation:hitp .5s ease-in-out 6 alternate}
+#bodyHits circle.miss{fill:rgba(255,201,74,.3);stroke:#ffc94a;stroke-width:.7}
 @keyframes hitp{to{r:4}}
 .row{display:flex;align-items:center;gap:8px;justify-content:space-between}
 .row+.row{margin-top:6px}
@@ -196,7 +197,7 @@ h1,h2{font:700 clamp(34px,6vw,48px)/1.05 "Noto Sans KR",system-ui;letter-spacing
 <div id="hud" hidden>
   <div id="tl">
     <div class="row"><span>체력</span><div class="bar"><i id="hp"></i></div></div>
-    <div class="row" id="bodyRow" hidden><span>피격</span><svg id="bodyFig" viewBox="0 0 40 60" width="36" height="54" aria-hidden="true"><g fill="rgba(255,255,255,.22)" stroke="rgba(255,255,255,.5)" stroke-width=".8"><circle cx="20" cy="6.5" r="5"/><rect x="12" y="13" width="16" height="20" rx="4"/><rect x="6" y="14" width="5" height="18" rx="2.5"/><rect x="29" y="14" width="5" height="18" rx="2.5"/><rect x="13" y="33" width="6" height="25" rx="3"/><rect x="21" y="33" width="6" height="25" rx="3"/></g><g id="bodyHits"></g></svg></div>
+    <div class="row" id="bodyRow" hidden><span>탄착</span><svg id="bodyFig" viewBox="-12 -2 64 64" width="62" height="62" aria-hidden="true"><circle cx="20" cy="30" r="31" fill="rgba(0,0,0,.28)" stroke="rgba(255,255,255,.4)" stroke-width=".9"/><path d="M20 0v60M-10 30h60" stroke="rgba(255,255,255,.12)" stroke-width=".5"/><g fill="rgba(255,255,255,.22)" stroke="rgba(255,255,255,.5)" stroke-width=".8"><circle cx="20" cy="6.5" r="5"/><rect x="12" y="13" width="16" height="20" rx="4"/><rect x="6" y="14" width="5" height="18" rx="2.5"/><rect x="29" y="14" width="5" height="18" rx="2.5"/><rect x="13" y="33" width="6" height="25" rx="3"/><rect x="21" y="33" width="6" height="25" rx="3"/></g><g id="bodyHits"></g></svg></div>
     <div class="row"><span id="left">남은 적 2</span><span id="bpm"><svg id="heart" viewBox="0 0 24 24"><path d="M12 21s-7.5-4.6-9.6-9.2C.9 8.4 3 4.5 6.7 4.5c2.1 0 3.7 1.1 5.3 3 1.6-1.9 3.2-3 5.3-3 3.7 0 5.8 3.9 4.3 7.3C19.5 16.4 12 21 12 21z"/></svg><b id="bpmv">66</b></span></div>
   </div>
   <div id="zoom" hidden><div id="ztrack"><i id="zfill"></i></div><div id="zknob"><b id="zval">x8</b></div></div>
@@ -321,11 +322,14 @@ const reactK=d=>NEAR()?clamp(.5+d/800,.5,1):1;   /* half the distance (200 m vs 
 /* how far down I can look past my own parapet toward a point (steeper the more it is off to the side) */
 const overParapet=(t,eye)=>{const h=Math.hypot(t.x,t.z),dep=Math.atan2(eye.y-t.y,h),c=Math.max(.2,Math.cos(Math.atan2(t.x,-t.z)));return dep<Math.atan(.24*c/.7);};
 let SAFE_B=5,FIRE_B=10;
-const eSafe=e=>NEAR()?SAFE_B*e.kT:SAFE_B,eFire=e=>NEAR()?FIRE_B*e.kT:FIRE_B;
+/* an enemy that has already fired at me knows where I am: half the time to aim and fire, until I move to another nest */
+const lockK=e=>e.locked?.5:1;
+const eSafe=e=>(NEAR()?SAFE_B*e.kT:SAFE_B)*lockK(e),eFire=e=>(NEAR()?FIRE_B*e.kT:FIRE_B)*lockK(e);
+function syncT(){const live=enemies.filter(e=>e.alive);if(live.length){SAFE_T=Math.min(...live.map(eSafe));FIRE_T=Math.min(...live.map(eFire));}}   /* the first one to react sets the warning */
 try{const c=localStorage.getItem('sniperDuel.city');if(c==='nyc'||c==='seoul'||c==='dubai'||c==='london')opts.city=c;}catch(e){}
 try{const h=localStorage.getItem('sniperDuel.hero');if(h==='m'||h==='f')opts.hero=h;const gn=localStorage.getItem('sniperDuel.gun');if(gn==='bolt'||gn==='supp'||gn==='heavy')opts.gun=gn;}catch(e){}
 /* auto-update: on the hosted copy, compare this build stamp with the file on the server and reload to the newest one */
-const BUILD='20261205-165629';
+const BUILD='20261205-191846';
 const checkUpdate=()=>{if(!/\.github\.io$/.test(location.hostname)||BUILD.indexOf('__')===0)return;
  fetch(location.pathname+'?_='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(t=>{const m=t.match(/const BUILD='([^']+)'/);if(!m||m[1]===BUILD||m[1].indexOf('__')===0)return;
   try{if(sessionStorage.getItem('sd_upd')===m[1])return;sessionStorage.setItem('sd_upd',m[1]);}catch(e){}location.replace(location.pathname+'?v='+m[1]);}).catch(()=>{});};
@@ -862,9 +866,10 @@ function missPoint(e,cover){   /* in cover the shot smacks into the parapet in f
 }
 function enemyFire(e){
   e.flashT=.07;radio(clockOf(e)+' 발사','fire',true,'적'+e.num+' '+Math.round(e.dist/10)*10+'m');
+  if(!e.locked){e.locked=true;later(.8,()=>{if(S.running&&!S.over)toast('적 '+e.num+'이 내 위치를 알아챘어요 · 자리를 옮기기 전까지 조준·사격이 2배 빨라요');});}
   /* hit chance grows the longer the player stays exposed past the fire line */
-  const p=clamp((.15+(S.expo-FIRE_T)*.12)*e.type.acc/.5,.1,.8),hit=!S.cover&&Math.random()<p;
-  const hp=hit?pickHitPart():null,to=hit?partPoint(hp):missPoint(e,S.cover),fly=e.dist/V0;
+  const p=clamp((.15+(S.expo-eFire(e))*.12)*e.type.acc/.5,.1,.8),hit=!S.cover&&Math.random()<p;
+  const hp=hit?pickHitPart():null,mp=hit||S.cover?null:missPlan(e),to=hit?partPoint(hp):mp?mp.to:missPoint(e,true),fly=e.dist/V0;
   const spr=makeSprite(0xffe2b0,true);spr.position.copy(e.flash.position);
   ebullets.push({spr,from:e.flash.position.clone(),to,t:0,dur:fly});
   startPov(e,hit,fly,to);
@@ -876,7 +881,9 @@ function enemyFire(e){
     if(!S.running||S.over||vid!==S.vid)return;   /* shots cancelled by a kill cam never land */
     const cov=dT?(coverAt!==null?coverAt:S.cover):S.cover;
     if(dT&&cov)toast('회피 성공! 적 '+e.num+'의 탄을 피했어요');
-    if(hit&&!cov&&S.grace<=0)playerHit(e,hp);else nearMiss(e,hit&&!cov&&S.grace>0?missPoint(e,false):(hit?null:to));
+    if(hit&&!cov&&S.grace<=0)playerHit(e,hp);
+    else if(cov)nearMiss(e,null);
+    else{const m=mp||missPlan(e);markBodyMiss(m.fig);nearMiss(e,m.to,!m.surf);}   /* passed close by: marked around my figure */
   });
   later(e.dist/343,()=>{if(vid===S.vid)panned(e,()=>sndShot(e.dist));});
 }
@@ -901,6 +908,25 @@ function bleedOn(p,from){
   add(at.clone().addScaledVector(toward,.07),.045,.3);
   for(let i=0;i<3;i++)add(at.clone().addScaledVector(toward,.065).add(new THREE.Vector3(R(-.03,.03),-.04-i*.035,0)),.016-i*.003,.4);   /* a short run downward */
 }
+/* a shot that missed me: pick where it passed in the frame of the small figure (outside the body, inside the ring),
+   then fly the bullet through that point on the real line from the enemy, on into the roof behind me */
+const onBody=(x,y)=>Math.hypot(x-20,y-6.5)<6.8||(x>10.2&&x<29.8&&y>11.2&&y<34.8)||(y>12.2&&y<33.8&&((x>4.2&&x<12.8)||(x>27.2&&x<35.8)))||(y>32&&x>11&&x<29);
+const FIG_M=34;   /* figure units per metre (the figure is 1.7 m tall) */
+function missPlan(e){
+  let fx=20,fy=-4;
+  for(let k=0;k<60;k++){const a=Math.random()*TAU,r=R(7,27),x=20+Math.cos(a)*r,y=19+Math.sin(a)*r;if(Math.hypot(x-20,y-30)<29.5&&y<40&&!onBody(x,y)){fx=x;fy=y;break;}}
+  const c=chest(),d=c.clone().sub(e.flash.position).normalize(),h=new THREE.Vector3(-d.z,0,d.x).normalize();if(h.x<0)h.negate();
+  const P=c.addScaledVector(h,(fx-20)/FIG_M).add(new THREE.Vector3(0,(19-fy)/FIG_M,0)),d2=P.clone().sub(e.flash.position).normalize();
+  let s=4,surf=false;if(d2.y<-.01){const t=(P.y-100)/(-d2.y);if(t<8){s=t;surf=true;}}
+  return{fig:[fx,fy],to:P.addScaledVector(d2,s),surf};
+}
+function markBodyMiss(f){
+  const g=$('#bodyHits');g.querySelectorAll('.new').forEach(n=>n.classList.remove('new'));
+  const old=g.querySelectorAll('.miss');if(old.length>=12)old[0].remove();
+  const c=document.createElementNS('http://www.w3.org/2000/svg','circle');c.setAttribute('cx',f[0].toFixed(1));c.setAttribute('cy',f[1].toFixed(1));c.setAttribute('r','2.2');c.classList.add('miss','new');g.prepend(c);
+  $('#bodyRow').hidden=false;
+}
+const buzz=p=>{try{navigator.vibrate&&navigator.vibrate(p);}catch(e){}};
 function clearBlood(){if(avatar&&avatar.blood){avatar.blood.forEach(m=>{if(m.parent)m.parent.remove(m);});avatar.blood=[];}}
 function markBodyHit(p){
   const g=$('#bodyHits');g.querySelectorAll('.new').forEach(n=>n.classList.remove('new'));
@@ -908,15 +934,15 @@ function markBodyHit(p){
   $('#bodyRow').hidden=false;return p[0];
 }
 function playerHit(e,hp){
-  hp=hp||pickHitPart();S.hp=Math.max(0,S.hp-hp[4]);const part=markBodyHit(hp);bleedOn(hp,e.flash.position);S.grace=2.5;S.expo=Math.max(0,S.expo-3);S.bpm=Math.min(185,S.bpm+30);S.shake=.03;S.flash=.9;threat(e);sndCrack();sndImpact(.7);
+  hp=hp||pickHitPart();S.hp=Math.max(0,S.hp-hp[4]);buzz(S.hp<=0?[220,70,420]:[110,45,190]);sndGrunt(S.hp<=0);const part=markBodyHit(hp);bleedOn(hp,e.flash.position);S.grace=2.5;S.expo=Math.max(0,S.expo-3);S.bpm=Math.min(185,S.bpm+30);S.shake=.03;S.flash=.9;threat(e);sndCrack();sndImpact(.7);
   const s=puff(partPoint(hp),0xa3261b,.15,1.1,.9);s.layers.set(1);
   if(avatar)avatar.hitT=.6;
   if(S.hp<=0){S.over=true;radio('응답하라','down',true,part+' 피격');startCine('death',{from:e.flash.position.clone(),to:partPoint(hp),e,dist:e.dist,part});}else{toast('피격 · '+part+(part==='가슴'?' (방탄판이 막았어요)':'')+' · 바로 엄폐하세요');radio(part+' 피격 · '+clockOf(e),'hit',true);}
 }
-function nearMiss(e,pt){
-  if(!pt||S.cover)pt=missPoint(e,S.cover);
+function nearMiss(e,pt,noPuff){
+  if(!pt||S.cover){pt=missPoint(e,S.cover);noPuff=false;}
   if(S.pov&&S.pov.e===e){S.pov.hit=false;S.pov.to=pt;}
-  puff(pt,0xc4b79f,.25,1.8,1);
+  if(!noPuff)puff(pt,0xc4b79f,.25,1.8,1);
   panned(e,()=>{sndCrack();sndImpact(.5);});S.bpm=Math.min(185,S.bpm+22);S.shake=.012;threat(e);
 }
 /* the enemy's own view of the shot: binoculars for a miss, scope for a hit */
@@ -1454,7 +1480,7 @@ function fire(){
   const right=new THREE.Vector3(1,0,0).applyQuaternion(camera.quaternion).setY(0).normalize();
   const shot=traceShot(camera.position.clone(),dir.multiplyScalar(G.v0),right);
   S.expo+=2;
-  S.recoil+=G.recoil;S.bpm+=3;sndShot(0,G.loud);
+  S.recoil+=G.recoil;S.bpm+=3;sndShot(0,G.loud);buzz(G.loud>1.2?80:G.loud<.7?28:45);
   shotCam(shot);
 }
 /* hit zones from the posed skeleton: head and chest are lethal, belly, arms and legs only wound */
@@ -1606,6 +1632,14 @@ function noise(dur,type,freq,gain,delay,q){if(!ac)return;try{const t=ac.currentT
 function tone(freq,dur,gain,delay,f2){if(!ac)return;try{const t=ac.currentTime+(delay||0),o=ac.createOscillator(),g=ac.createGain();o.frequency.setValueAtTime(freq,t);if(f2)o.frequency.exponentialRampToValueAtTime(f2,t+dur);g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(gain,t+.012);g.gain.exponentialRampToValueAtTime(.0001,t+dur);o.connect(g);g.connect(sndOut());o.start(t);o.stop(t+dur+.05);}catch(e){}}
 function sndShot(d,loud){if(d===0){const L=loud||1;   /* the suppressed rifle gives a dull thud, the .50 a deep boom */
   noise(.55*Math.min(1.4,L),'lowpass',L<.7?700:1800,Math.min(1,.9*L));tone(L>1.2?70:95,.35*Math.min(1.5,L),Math.min(.9,.6*L),0,L>1.2?25:35);}else{const v=clamp(260/d,.08,.5);noise(.9,'lowpass',520,v);tone(60,.5,v*.6,0,30);}}
+/* my own grunt when a round hits: a voiced buzz through 'eu' vowel formants, cut short by a glottal stop (lower for the male hero) */
+function sndGrunt(hard){if(!ac)return;try{const f=opts.hero==='f'?225:112,fem=opts.hero==='f',t=ac.currentTime+.02,dur=hard?.42:.27;
+  const o=ac.createOscillator(),g=ac.createGain(),m=ac.createGain();o.type='sawtooth';
+  o.frequency.setValueAtTime(f*1.22,t);o.frequency.exponentialRampToValueAtTime(f,t+.05);o.frequency.exponentialRampToValueAtTime(f*(hard?.72:.84),t+dur);
+  g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(1,t+.02);g.gain.setValueAtTime(.8,t+dur-.035);g.gain.exponentialRampToValueAtTime(.0001,t+dur);o.connect(g);
+  for(const [fq,q,v] of [[fem?430:370,4,1],[fem?1650:1380,8,.55],[fem?2900:2550,10,.2]]){const bp=ac.createBiquadFilter(),gg=ac.createGain();bp.type='bandpass';bp.frequency.value=fq;bp.Q.value=q;gg.gain.value=v;g.connect(bp);bp.connect(gg);gg.connect(m);}
+  m.gain.value=hard?3.2:2.6;m.connect(ac.destination);o.start(t);o.stop(t+dur+.05);
+  noise(.1,'bandpass',fem?1300:1000,.12,.02,2);}catch(e){}}
 function sndCrack(){noise(.05,'highpass',3000,.75);}
 function sndImpact(v){noise(.09,'bandpass',900,v,0,1.5);}
 function sndBeat(v){tone(58,.13,v,0,40);tone(52,.12,v*.7,.17,38);}
@@ -1649,7 +1683,7 @@ function updMove(dt){
   if(k<1)return;
   S.move=null;S.spot=M.spot;S.px=M.to;S.cover=M.wasCover;S.moveCD=MOVE_CD;
   S.expo=Math.min(S.expo,1.5);
-  for(const e of enemies){e.marked=false;if(e.state!=='idle')e.state='idle';}
+  for(const e of enemies){e.marked=false;e.locked=false;if(e.state!=='idle')e.state='idle';}
   S.range=null;S.rangeEn=null;
   updateFov();toast('자리를 옮겼어요 · 적을 다시 찾아 조준하세요');
 }
@@ -1663,7 +1697,7 @@ function onBeat(){
   const h=$('#heart');h.style.transform='scale(1.3)';setTimeout(()=>h.style.transform='',90);
 }
 function update(dt){
-  S.time+=dt;
+  S.time+=dt;syncT();
   if(!S.over){
     const prev=S.expo;
     S.expo=S.cover?Math.max(0,S.expo-dt*4):S.expo+dt;
@@ -2253,6 +2287,7 @@ function drawClock(c){
     const a=relBrg(e)*D2R-Math.PI/2,L=R*.6,px=x+Math.cos(a)*L,py=y+Math.sin(a)*L,pulse=hot?.75+.25*Math.sin(S.time*(e.state==='fire'?14:8)):1;
     c.strokeStyle=`rgba(${col},${.9*pulse})`;c.lineWidth=hot?3:2;c.lineCap='round';c.beginPath();c.moveTo(x,y);c.lineTo(px,py);c.stroke();
     c.fillStyle=`rgba(${col},${pulse})`;c.beginPath();c.arc(px,py,R*.13,0,TAU);c.fill();
+    if(e.locked){c.strokeStyle='rgba(255,74,61,.95)';c.lineWidth=1.5;c.beginPath();c.arc(px,py,R*.13+3,0,TAU);c.stroke();}   /* knows where I am */
     c.fillStyle='#0b0d10';c.font='700 '+Math.round(R*.17)+'px '+FONT;c.fillText(String(e.num),px,py+.5);}
   c.fillStyle='#f3efe6';c.beginPath();c.arc(x,y,2.5,0,TAU);c.fill();
   c.fillStyle='rgba(243,239,230,.8)';c.font='600 11px '+FONT;c.font='600 10px '+FONT;c.fillText('12시 = 정면',x,y+R+9);
@@ -2288,8 +2323,8 @@ function startGame(){
   const L=levelRules(LEVEL);ENEMY_N=L.n;SAFE_T=SAFE_B=L.aim;FIRE_T=FIRE_B=L.fire;
   if(LEVEL>1){const ks=Object.keys(WEATHER);opts.weather=ks[(Math.random()*ks.length)|0];syncOpts();}   /* from level 2 the weather is a surprise */
   audioInit();keepAwake();spotterReset();$('#monLines').innerHTML='';$('#mon').hidden=!(HP.on&&HP.comms&&HP.out==='text');$('#bodyHits').innerHTML='';$('#bodyRow').hidden=true;clearBlood();musicApply();buildWorld((Math.random()*1e9)|0);S=fresh();S.running=true;
-  if(NEAR()){LIM.bino=[2,20];LIM.scope=[4,60];S.mags.bino=6;S.mags.scope=30;S.zero=100;
-    const live=enemies.filter(e=>e.alive);if(live.length){SAFE_T=Math.min(...live.map(eSafe));FIRE_T=Math.min(...live.map(eFire));}}   /* the first one to react sets the warning */
+  syncT();
+  if(NEAR()){LIM.bino=[2,20];LIM.scope=[4,60];S.mags.bino=6;S.mags.scope=30;S.zero=100;}
   else{LIM.bino=[2,30];LIM.scope=[4,90];}S.yaw=(Math.random()-.5)*1.2;updateFov();   /* start facing out over the parapet */
   $('#start').hidden=true;$('#end').hidden=true;$('#hud').hidden=false;syncHud();
   toast('레벨 '+LEVEL+' · '+(NEAR()?'근거리':'장거리')+' · '+city().name+' · '+(WEATHER[opts.weather]||WEATHER.clear).name+' · 적 '+enemies.length+'명의 건물을 '+INTRO_T+'초만 보여줘요');
@@ -2462,7 +2497,7 @@ function boot(data){
   try{drawGunCards();}catch(e){}
 }
 document.addEventListener('visibilitychange',()=>{if(document.hidden)return;if(S.running)keepAwake();else checkUpdate();});
-window.__sd={setLevel:n=>{LEVEL=n;saveLevel();showLevel();},getLevel:()=>LEVEL,rules:()=>({SAFE_T,FIRE_T,ENEMY_N}),endGame,enemyEvade,fire,traceShot,enemyParts,shotCam,enemySpots,relocate,castRay,rangeNow,getBX:()=>BX,camera,enemies,getS:()=>S,LIM,eSafe,eFire,setMag,setMode,kill,playerHit,model:()=>!!MODEL,HIT_PARTS,HP,radio,musicApply,curMusic:()=>MS&&MS.tr.n,openSheet,closeSheet,isPaused:()=>paused,spotter,VM_POS,VM_ROT,heroModel:k=>!!(HEROES[k]&&HEROES[k].model),avatar:()=>avatar,opts};
+window.__sd={setLevel:n=>{LEVEL=n;saveLevel();showLevel();},getLevel:()=>LEVEL,rules:()=>({SAFE_T,FIRE_T,ENEMY_N}),missPlan,markBodyMiss,sndGrunt,syncT,endGame,enemyEvade,fire,traceShot,enemyParts,shotCam,enemySpots,relocate,castRay,rangeNow,getBX:()=>BX,camera,enemies,getS:()=>S,LIM,eSafe,eFire,setMag,setMode,kill,playerHit,model:()=>!!MODEL,HIT_PARTS,HP,radio,musicApply,curMusic:()=>MS&&MS.tr.n,openSheet,closeSheet,isPaused:()=>paused,spotter,VM_POS,VM_ROT,heroModel:k=>!!(HEROES[k]&&HEROES[k].model),avatar:()=>avatar,opts};
 const hot=window.claude&&window.claude.hot;
 if(hot&&hot.snapshot)hot.snapshot(()=>({opts}));
 if(hot&&hot.ready)hot.ready(boot);else boot(hot&&hot.data||{});
