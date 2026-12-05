@@ -333,7 +333,7 @@ function syncT(){const live=enemies.filter(e=>e.alive);if(live.length){SAFE_T=Ma
 try{const c=localStorage.getItem('sniperDuel.city');if(c==='nyc'||c==='seoul'||c==='dubai'||c==='london')opts.city=c;}catch(e){}
 try{const h=localStorage.getItem('sniperDuel.hero');if(h==='m'||h==='f')opts.hero=h;const gn=localStorage.getItem('sniperDuel.gun');if(gn==='bolt'||gn==='supp'||gn==='heavy')opts.gun=gn;}catch(e){}
 /* auto-update: on the hosted copy, compare this build stamp with the file on the server and reload to the newest one */
-const BUILD='20261206-081520';
+const BUILD='20261206-084225';
 const checkUpdate=()=>{if(!/\.github\.io$/.test(location.hostname)||BUILD.indexOf('__')===0)return;
  fetch(location.pathname+'?_='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(t=>{const m=t.match(/const BUILD='([^']+)'/);if(!m||m[1]===BUILD||m[1].indexOf('__')===0)return;
   try{if(sessionStorage.getItem('sd_upd')===m[1])return;sessionStorage.setItem('sd_upd',m[1]);}catch(e){}location.replace(location.pathname+'?v='+m[1]);}).catch(()=>{});};
@@ -408,7 +408,7 @@ const enemyMat=new THREE.MeshLambertMaterial({color:0x3a3d33}),headMat=new THREE
 const cylG=new THREE.CylinderGeometry(2.3,2.3,4,10),coneG=new THREE.ConeGeometry(2.5,1.6,10);
 
 /* world */
-let BX=new Float32Array(0),BX_STATIC=BX,COVBX=[],COVERS=[],env=null;
+let parMesh=null,BX=new Float32Array(0),BX_STATIC=BX,COVBX=[],COVERS=[],env=null;
 function syncBX(){const b=new Float32Array(BX_STATIC.length+COVBX.length);b.set(BX_STATIC);b.set(COVBX,BX_STATIC.length);BX=b;}
 const enemies=[],bullets=[],ebullets=[],fx=[],birds=[],timers=[];
 let G=null,boxesArr=[],blds=[];
@@ -908,6 +908,7 @@ function buildWorld(seed){
   /* player's building: limestone tower whose roof (y 100) ends just in front of me (north, -z);
      the front parapet is the cover: uneven, with a fixed height at each of the three nests */
   box(0,8,18,18.8,0,100,[.84,.8,.72],true,false);
+  const G0=G;G={p:[],n:[],u:[],c:[]};   /* my parapets in their own mesh, so the hero showcase can hide them and show the city all round */
   for(const [x,z,w,d] of [[0,17.2,18,.4],[8.8,8,.4,18.8],[-8.8,8,.4,18.8]])box(x,z,w,d,100,.9,[.7,.67,.6],false,false);
   {const zones=GX.map((s,i)=>[s-1,s+1,FRONT_H[i]]);let x=-9;
    while(x<9-1e-3){
@@ -917,6 +918,8 @@ function buildWorld(seed){
      const k=R(.9,1.05),col=[.7*k,.67*k,.6*k];
      box(x+w/2,-1.2,w,.4,100,h,col,false,false);box(x+w/2,-1.2,w+.03,.48,100+h,.06,col.map(v=>v*.8),false,false);   /* wall and coping stone, 1 m in front of me */
      x+=w;}}
+  {const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(G.p,3));geo.setAttribute('normal',new THREE.Float32BufferAttribute(G.n,3));
+   geo.setAttribute('uv',new THREE.Float32BufferAttribute(G.u,2));geo.setAttribute('color',new THREE.Float32BufferAttribute(G.c,3));parMesh=new THREE.Mesh(geo,cityMat);scene.add(parMesh);G=G0;}
   if(CY.landmark)CY.landmark(opts.time==='night');
   if(CY.ranges)CY.ranges.forEach(q=>mountainRange(q));   /* the city's landmark, built into the same mesh */
   const mesh=()=>{const geo=new THREE.BufferGeometry();
@@ -1642,7 +1645,7 @@ function poseAll(dt){
     const crouch=S.show?0:clamp((eyeAim()-S.eyeY)/(eyeAim()-eyeCover()),0,1),fx=avatar.hitT>0?Math.sin(avatar.hitT*22)*.15:0;
     const o=fallAt(avatar.fall);
     avatar.g.rotation.y=S.yaw+o[2];avatar.g.position.x=camX()+o[0];avatar.g.position.z=camZ()+o[1];
-    if(S.show){const sp=showSpot();avatar.g.position.x=sp.x;avatar.g.position.z=sp.z;}   /* the showcase is out on the open roof, clear of the parapet */avatar.inner.rotation.x=fx+(avatar.H?0:ease(avatar.fall)*1.3);
+    avatar.inner.rotation.x=fx+(avatar.H?0:ease(avatar.fall)*1.3);
     if(avatar.H){avatar.inner.position.y=0;poseHuman(avatar.H,S.show?S.show.w:1,S.show?-.03:S.pitch,t,.7,crouch*(1-avatar.fall),avatar.fall);
       const w=wallPush(fallPts(avatar.H,avatar.fall));avatar.resid=Math.hypot(w[0],w[1]);if(w[0]||w[1]){avatar.g.position.x+=w[0];avatar.g.position.z+=w[1];avatar.g.updateMatrixWorld(true);}}   /* never inside a parapet: whatever is left over is pushed out */
     else avatar.inner.position.y=S.eyeY-EYE_AIM;
@@ -1696,15 +1699,14 @@ function fallAt(f){
 /* ---- the hero showcase when a mission starts: my sniper in high resolution, the camera circling all the way round,
    from scanning with binoculars to shouldering the rifle, then over the shoulder into my own view ---- */
 const SHOW_T=7.5;
-const showSpot=()=>({x:clamp(S.px-Math.sin(S.yaw)*-2.6,-6.6,6.6),z:clamp(S.pz-Math.cos(S.yaw)*-2.6,1.6,14.4)});   /* a few steps back from my nest */
 function startShow(){
   if(window.__noShow){beginPlay();return;}
-  S.show={t:0,dur:SHOW_T,w:0};$('#hud').hidden=true;
+  S.show={t:0,dur:SHOW_T,w:0};$('#hud').hidden=true;if(parMesh)parMesh.visible=false;   /* no parapets in the showcase: the city shows all the way round */
   renderer.setPixelRatio(Math.min(devicePixelRatio||1,2.5));
 }
 function updShow(dt){const Q=S.show;Q.t+=dt;Q.w=ease((Q.t-3)/1.1);if(Q.t>=Q.dur)endShow();}
 function endShow(){
-  if(!S.show)return;S.show=null;renderer.setPixelRatio(Math.min(devicePixelRatio||1,1.75));
+  if(!S.show)return;S.show=null;if(parMesh)parMesh.visible=true;renderer.setPixelRatio(Math.min(devicePixelRatio||1,1.75));
   if(avatar){avatar.key.intensity=0;avatar.rim.intensity=0;}
   $('#hud').hidden=false;syncHud();beginPlay();
 }
@@ -3027,7 +3029,7 @@ function boot(data){
   try{drawGunCards();}catch(e){}
 }
 document.addEventListener('visibilitychange',()=>{if(document.hidden)return;if(S.running)keepAwake();else checkUpdate();});
-window.__sd={endShow,fitFall,fallAt,fallPts,wallPush,startShow,setLevel:n=>{LEVEL=n;saveLevel();showLevel();},getLevel:()=>LEVEL,rules:()=>({SAFE_T,FIRE_T,ENEMY_N}),covers:()=>COVERS,rinfo:()=>({calls:renderer.info.render.calls,tris:renderer.info.render.triangles}),signs:()=>SIGNS,signPos,concL,missPlan,markBodyMiss,sndGrunt,syncT,endGame,enemyEvade,fire,traceShot,enemyParts,shotCam,enemySpots,relocate,castRay,par,GX,GZ,rangeNow,getBX:()=>BX,camera,enemies,getS:()=>S,LIM,eSafe,eFire,setMag,setMode,kill,playerHit,model:()=>!!MODEL,HIT_PARTS,HP,radio,musicApply,curMusic:()=>MS&&MS.tr.n,openSheet,closeSheet,isPaused:()=>paused,spotter,VM_POS,VM_ROT,heroModel:k=>!!(HEROES[k]&&HEROES[k].model),avatar:()=>avatar,opts};
+window.__sd={parVisible:()=>!!(parMesh&&parMesh.visible),endShow,fitFall,fallAt,fallPts,wallPush,startShow,setLevel:n=>{LEVEL=n;saveLevel();showLevel();},getLevel:()=>LEVEL,rules:()=>({SAFE_T,FIRE_T,ENEMY_N}),covers:()=>COVERS,rinfo:()=>({calls:renderer.info.render.calls,tris:renderer.info.render.triangles}),signs:()=>SIGNS,signPos,concL,missPlan,markBodyMiss,sndGrunt,syncT,endGame,enemyEvade,fire,traceShot,enemyParts,shotCam,enemySpots,relocate,castRay,par,GX,GZ,rangeNow,getBX:()=>BX,camera,enemies,getS:()=>S,LIM,eSafe,eFire,setMag,setMode,kill,playerHit,model:()=>!!MODEL,HIT_PARTS,HP,radio,musicApply,curMusic:()=>MS&&MS.tr.n,openSheet,closeSheet,isPaused:()=>paused,spotter,VM_POS,VM_ROT,heroModel:k=>!!(HEROES[k]&&HEROES[k].model),avatar:()=>avatar,opts};
 const hot=window.claude&&window.claude.hot;
 if(hot&&hot.snapshot)hot.snapshot(()=>({opts}));
 if(hot&&hot.ready)hot.ready(boot);else boot(hot&&hot.data||{});
