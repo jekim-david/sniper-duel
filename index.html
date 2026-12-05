@@ -163,6 +163,8 @@ h1,h2{font:700 clamp(34px,6vw,48px)/1.05 "Noto Sans KR",system-ui;letter-spacing
 .mctl button{height:38px;padding:0 12px;border-radius:9px;border:1px solid var(--line);background:rgba(255,255,255,.07);color:var(--ink);font:600 13px "Noto Sans KR",system-ui;cursor:pointer}
 .mctl input{flex:1;accent-color:var(--acc)}
 #coTest{height:40px}
+.vsel{display:flex;align-items:center;gap:8px;margin:8px 0 10px;color:var(--dim);font-size:13px}
+.vsel select{flex:1;height:36px;border-radius:9px;border:1px solid var(--line);background:#1a1e24;color:var(--ink);font:500 13px "Noto Sans KR",system-ui;padding:0 8px}
 #radio{position:fixed;left:50%;top:calc(60px + env(safe-area-inset-top,0px));transform:translateX(-50%);width:max-content;max-width:min(560px,64vw);background:rgba(8,26,16,.84);border:1px solid rgba(110,220,150,.55);color:#d8ffe4;padding:6px 14px;border-radius:12px;font:600 14px/1.45 "Noto Sans KR",system-ui;opacity:0;pointer-events:none;text-align:center}
 #radio b{color:#7dffa8;margin-right:8px}
 #radio.show{animation:rdo 5.5s ease forwards}
@@ -220,6 +222,7 @@ h1,h2{font:700 clamp(34px,6vw,48px)/1.05 "Noto Sans KR",system-ui;letter-spacing
         <div class="sub2">
           <label class="sw"><span><b>정찰병 교신</b><small>동료 정찰병 '레이븐'이 다른 옥상에서 지켜보다가, 누가 나를 조준하는지 시계 방향·위치·거리로 알려줘요.</small></span><input type="checkbox" id="coOn"></label>
           <label class="chk"><input type="checkbox" id="coVoice"> 목소리로 듣기 (끄면 자막만)</label>
+          <label class="vsel">목소리<select id="coVoiceSel"></select></label>
           <button id="coTest" class="go2">교신 테스트</button>
         </div>
       </div>
@@ -294,7 +297,7 @@ const opts={time:'dusk',weather:'clear',gauge:false,hero:'m',gun:'bolt',city:'ny
 try{const c=localStorage.getItem('sniperDuel.city');if(c==='nyc'||c==='seoul'||c==='dubai'||c==='london')opts.city=c;}catch(e){}
 try{const h=localStorage.getItem('sniperDuel.hero');if(h==='m'||h==='f')opts.hero=h;const gn=localStorage.getItem('sniperDuel.gun');if(gn==='bolt'||gn==='supp'||gn==='heavy')opts.gun=gn;}catch(e){}
 /* auto-update: on the hosted copy, compare this build stamp with the file on the server and reload to the newest one */
-const BUILD='20261205-134419';
+const BUILD='20261205-142311';
 const checkUpdate=()=>{if(!/\.github\.io$/.test(location.hostname)||BUILD.indexOf('__')===0)return;
  fetch(location.pathname+'?_='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(t=>{const m=t.match(/const BUILD='([^']+)'/);if(!m||m[1]===BUILD||m[1].indexOf('__')===0)return;
   try{if(sessionStorage.getItem('sd_upd')===m[1])return;sessionStorage.setItem('sd_upd',m[1]);}catch(e){}location.replace(location.pathname+'?v='+m[1]);}).catch(()=>{});};
@@ -2032,8 +2035,19 @@ function panned(e,fn){sPan=HP.on?clamp(Math.sin(relBrg(e)*D2R)*.9,-.9,.9):0;try{
 
 /* the spotter, call sign 레이븐 */
 const SP={aim:0,fire:false,warn:false,last:{}};
-let koVoice=null;
-function pickVoice(){try{const vs=speechSynthesis.getVoices();koVoice=vs.find(v=>/^ko/i.test(v.lang))||null;}catch(e){}}
+let koVoice=null,koMale=false;
+/* a man's voice in a low register: known male Korean voices first (Windows InJoon, Apple Minsu/Jian, Android koc/kod), else any Korean voice pitched down further */
+const MALE_RX=/injoon|minsu|jian|hyunsu|bong|jun|male|남성|ko-kr-x-ko[cd]|ko-kr-standard-[cd]|ko-kr-wavenet-[cd]|ko-kr-neural2-c/i;
+function koVoices(){try{return speechSynthesis.getVoices().filter(v=>/^ko/i.test(v.lang));}catch(e){return[];}}
+function pickVoice(){
+  const vs=koVoices(),want=HP.voiceName;
+  koVoice=(want&&vs.find(v=>v.name===want))||vs.find(v=>MALE_RX.test(v.name))||vs[0]||null;
+  koMale=!!(koVoice&&MALE_RX.test(koVoice.name));
+  const sel=document.getElementById('coVoiceSel');if(!sel)return;
+  sel.innerHTML='';
+  if(!vs.length){const o=document.createElement('option');o.textContent='기본 목소리 (낮게 조정)';sel.append(o);sel.disabled=true;return;}
+  sel.disabled=false;vs.forEach(v=>{const o=document.createElement('option');o.value=v.name;o.textContent=v.name.replace(/^Microsoft |^Google /,'')+(MALE_RX.test(v.name)?' · 남성':'');o.selected=v===koVoice;sel.append(o);});
+}
 try{pickVoice();speechSynthesis.onvoiceschanged=pickVoice;}catch(e){}
 function radio(msg,key,urgent){
   if(!HP.on||!HP.comms)return false;
@@ -2042,7 +2056,7 @@ function radio(msg,key,urgent){
   if(ac){tone(1450,.07,.12,0);noise(.12,'bandpass',1600,.08,0,2);tone(1150,.06,.08,.09);}
   if(HP.voice&&window.speechSynthesis){try{
     if(urgent)speechSynthesis.cancel();
-    const u=new SpeechSynthesisUtterance(msg.replace(/·/g,',').replace(/(\d+)m/g,'$1미터'));u.lang='ko-KR';if(koVoice)u.voice=koVoice;u.rate=1.12;u.pitch=.85;u.volume=1;speechSynthesis.speak(u);
+    const u=new SpeechSynthesisUtterance(msg.replace(/·/g,',').replace(/(\d+)m/g,'$1미터'));u.lang='ko-KR';if(koVoice)u.voice=koVoice;u.rate=koMale?1.02:.98;u.pitch=koMale?.6:.35;u.volume=1;speechSynthesis.speak(u);
   }catch(e){}}
   return true;
 }
@@ -2088,7 +2102,7 @@ function syncHP(){
   $('#hpPill').hidden=!HP.on;$('#hpPill').textContent=HP.on?('🎧'+(HP.music?' ♪':'')+(HP.comms?' 교신':'')):'';
 }
 function openSheet(inGame){
-  audioInit();paused=!!inGame;S.holding=false;
+  audioInit();pickVoice();paused=!!inGame;S.holding=false;
   $('#gameRow').hidden=!inGame;$('#pauseTag').hidden=!inGame;$('#sheet').hidden=false;syncHP();
 }
 function closeSheet(){$('#sheet').hidden=true;paused=false;last=performance.now();}
@@ -2195,6 +2209,7 @@ $('#muVol').addEventListener('input',e=>{HP.vol=e.target.value/100;saveHP();if(M
 document.querySelectorAll('#genre button').forEach(b=>b.addEventListener('click',()=>{if(HP.genre===b.dataset.g)return;HP.genre=b.dataset.g;HP.track=0;saveHP();if(HP.music)musicStart();syncHP();}));
 $('#coOn').addEventListener('change',e=>{HP.comms=e.target.checked;saveHP();if(HP.comms)radio('레이븐이다 · 교신 연결됐다','hello',true);else spotterReset();syncHP();});
 $('#coVoice').addEventListener('change',e=>{HP.voice=e.target.checked;saveHP();if(!HP.voice)try{speechSynthesis.cancel();}catch(x){}});
+$('#coVoiceSel').addEventListener('change',e=>{HP.voiceName=e.target.value;saveHP();pickVoice();radio('레이븐이다 · 이 목소리로 교신한다','test',true);});
 $('#coTest').addEventListener('click',()=>radio('교신 테스트 · 2시 방향 · 건물 옥상 · 420m · 잘 들리나?','test',true));
 addEventListener('pointerdown',()=>{if(HP.on&&HP.music&&!MS)musicApply();},true);   /* browsers only start sound after a tap */
 document.addEventListener('visibilitychange',()=>{if(!ac)return;try{if(document.hidden){ac.suspend();speechSynthesis.cancel();}else ac.resume();}catch(e){}});
