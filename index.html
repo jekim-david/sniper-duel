@@ -245,6 +245,8 @@ h1,h2{font:700 clamp(34px,6vw,48px)/1.05 "Noto Sans KR",system-ui;letter-spacing
       <button class="gun" data-g="supp"><canvas width="300" height="110"></canvas><b>섀도우 S9</b><small>일체형 소음기<br>조용함 · 장전 1.2초 · 바람에 약함</small></button>
       <button class="gun" data-g="heavy"><canvas width="300" height="110"></canvas><b>타이탄 50</b><small>대구경 대물<br>탄속 960 · 바람에 강함 · 장전 2.4초</small></button>
     </div>
+    <div class="og"><span>거리</span><div class="seg" data-k="range"><button data-v="far">장거리</button><button data-v="near">근거리</button></div></div>
+    <p class="note" id="rangeNote"></p>
     <div class="og"><span>도시</span><div class="seg" data-k="city"><button data-v="nyc">뉴욕</button><button data-v="seoul">서울</button><button data-v="dubai">두바이</button><button data-v="london">런던</button></div></div>
     <div class="og"><span>시간</span><div class="seg" data-k="time"><button data-v="day">낮</button><button data-v="dusk">석양</button><button data-v="night">밤</button></div></div>
     <div class="og"><span>날씨</span><div class="seg" data-k="weather"><button data-v="clear">맑음</button><button data-v="rain">비</button><button data-v="snow">눈</button><button data-v="fog">안개</button></div></div>
@@ -294,11 +296,19 @@ const R=(a,b)=>a+rng()*(b-a);
 
 if(!window.THREE){document.body.insertAdjacentHTML('beforeend','<p class="err">3D 엔진을 불러오지 못했어요. 새로고침해 주세요.</p>');throw new Error('three missing');}
 
-const opts={time:'dusk',weather:'clear',gauge:false,hero:'m',gun:'bolt',city:'nyc'};
+const opts={time:'dusk',weather:'clear',gauge:false,hero:'m',gun:'bolt',city:'nyc',range:'far'};
+try{if(localStorage.getItem('sniperDuel.range')==='near')opts.range='near';}catch(e){}
+/* close range: enemies 55-190 m away, and the nearer one is, the sooner it aims and fires (far range keeps the level timings) */
+const NEAR=()=>opts.range==='near';
+const reactK=d=>NEAR()?clamp(d/400,.3,1):1;
+/* how far down I can look past my own parapet toward a point (steeper the more it is off to the side) */
+const overParapet=(t,eye)=>{const h=Math.hypot(t.x,t.z),dep=Math.atan2(eye.y-t.y,h),c=Math.max(.2,Math.cos(Math.atan2(t.x,-t.z)));return dep<Math.atan(.24*c/.7);};
+let SAFE_B=5,FIRE_B=10;
+const eSafe=e=>NEAR()?Math.max(.6,SAFE_B*e.kT):SAFE_B,eFire=e=>NEAR()?Math.max(1.2,FIRE_B*e.kT):FIRE_B;
 try{const c=localStorage.getItem('sniperDuel.city');if(c==='nyc'||c==='seoul'||c==='dubai'||c==='london')opts.city=c;}catch(e){}
 try{const h=localStorage.getItem('sniperDuel.hero');if(h==='m'||h==='f')opts.hero=h;const gn=localStorage.getItem('sniperDuel.gun');if(gn==='bolt'||gn==='supp'||gn==='heavy')opts.gun=gn;}catch(e){}
 /* auto-update: on the hosted copy, compare this build stamp with the file on the server and reload to the newest one */
-const BUILD='20261205-145550';
+const BUILD='20261205-151034';
 const checkUpdate=()=>{if(!/\.github\.io$/.test(location.hostname)||BUILD.indexOf('__')===0)return;
  fetch(location.pathname+'?_='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(t=>{const m=t.match(/const BUILD='([^']+)'/);if(!m||m[1]===BUILD||m[1].indexOf('__')===0)return;
   try{if(sessionStorage.getItem('sd_upd')===m[1])return;sessionStorage.setItem('sd_upd',m[1]);}catch(e){}location.replace(location.pathname+'?v='+m[1]);}).catch(()=>{});};
@@ -318,7 +328,7 @@ const WEATHER={
   snow:{name:'눈',fog:2.1,wind:[1,4],range:[200,520],tint:0xd5dae0,tintK:.6,dim:.7,thick:2.8,calm:[9,16],spell:[5,9],msg:'눈보라가 몰아쳐요 · 시야가 하얘져요'},
   fog:{name:'안개',fog:3.6,wind:[.3,1.5],range:[180,420],thick:1.9,calm:[7,13],spell:[6,10],msg:'짙은 안개가 밀려와요'}};
 const TYPES=[{n:'정찰병',k:.35,acc:.4},{n:'정찰병',k:.45,acc:.45},{n:'베테랑',k:.9,acc:.7}];
-const LIM={eye:[1,1],bino:[2,30],scope:[4,90]};   /* the scope reaches three times as far as the binoculars */
+const LIM={eye:[1,1],bino:[2,30],scope:[4,90]};   /* close range swaps these in startGame */   /* the scope reaches three times as far as the binoculars */
 /* levels: every cleared mission goes up one level. Each level shortens both the time until I'm aimed at and the time from
    then until they fire by 1 s (5+5 s at level 1, 1+1 s at level 5), adds an enemy (2 at level 1, 6 at level 5) and
    strengthens the wind. Past level 5 the rules stay at level 5. From level 2 the weather is drawn at random. */
@@ -641,6 +651,7 @@ function buildWorld(seed){
       if(h==null){const core=Math.max(0,1-Math.hypot(cx-420,cz+380)/760);h=R(14,52)+core*rng()*rng()*230;if(rng()<.025+core*.06)h=R(170,330);}
       if(r<110)h=Math.min(h,R(30,70));
       else if(r<320)h=Math.min(h,R(25,88));
+      if(NEAR()&&r>=100&&r<290&&rng()<.5)h=R(78,128);   /* close range: a ring of towers near my own height, close enough to see a whole body in the scope */
       addBuilding(x,z,w*R(.82,1),d*R(.82,1),h);
     }
   }
@@ -692,12 +703,13 @@ function los(a,b){const d=b.clone().sub(a),L=d.length();d.divideScalar(L);return
 
 /* enemies */
 function placeEnemies(){
-  const eye=new THREE.Vector3(0,EYE_AIM,0),r0=env.Wt.range[0],r1=Math.max(env.Wt.range[1],city().rangeMax||0);
-  const cands=blds.filter(b=>{const d=Math.hypot(b.x,b.z);return d>r0&&d<r1&&b.top>35&&b.top<240;});
+  const eye=new THREE.Vector3(0,EYE_AIM,0),r0=NEAR()?55:env.Wt.range[0],r1=NEAR()?190:Math.max(env.Wt.range[1],city().rangeMax||0);
+  let cands=blds.filter(b=>{const d=Math.hypot(b.x,b.z);return d>r0&&d<r1&&b.top>35&&b.top<240;});
   for(let i=cands.length-1;i>0;i--){const j=(rng()*(i+1))|0;[cands[i],cands[j]]=[cands[j],cands[i]];}
+  if(NEAR()){const far=blds.filter(b=>{const d=Math.hypot(b.x,b.z);return d>=r1&&d<280&&b.top>35&&b.top<240;}).sort((a,b)=>Math.hypot(a.x,a.z)-Math.hypot(b.x,b.z));cands=cands.concat(far);}   /* not enough close buildings: the next nearest */
   const picked=[];
   /* the city's landmarks come first: one sniper on a landmark perch (two from 4 enemies up), on different landmarks where there are several */
-  if(LMBS.length){
+  if(LMBS.length&&!NEAR()){   /* landmarks are hundreds of metres off: only in long range */
     const lmN=Math.min(ENEMY_N,ENEMY_N>=4?2:1),pc=[];LMBS.forEach(L=>L.spots.forEach((p,i)=>pc.push({L,i,p})));
     for(let i=pc.length-1;i>0;i--){const j=(rng()*(i+1))|0;[pc[i],pc[j]]=[pc[j],pc[i]];}
     for(const pass of [0,1])for(const c of pc){
@@ -718,14 +730,14 @@ function placeEnemies(){
       const tx=Math.abs(ux)>1e-6?(b.hw-.7)/Math.abs(ux):1e9,tz=Math.abs(uz)>1e-6?(b.hd-.7)/Math.abs(uz):1e9,t=Math.max(0,Math.min(tx,tz));
       const p=new THREE.Vector3(b.x+ux*t,b.top,b.z+uz*t),torso=p.clone().setY(b.top+.74),dist=torso.distanceTo(eye);
       const el=Math.asin((torso.y-eye.y)/dist)/D2R;
-      if(el<-14||el>20)continue;
+      if(NEAR()?(el>28||!overParapet(torso,eye)):(el<-14||el>20))continue;   /* close range: lower roofs too, as far down as the parapet lets me see */
       const brg=((Math.atan2(p.x,-p.z)/D2R)+360)%360;
       if(picked.some(q=>angDiff(q.brg,brg)<sep))continue;
       if(!los(eye,torso))continue;
       picked.push({b,p,brg,dist});
     }
   }
-  picked.forEach((q,i)=>{const e=makeEnemy(q,i%2?TYPES[2]:TYPES[i%4?1:0]);   /* scouts and veterans in turn */e.idx=i;e.num=i+1;e.bld=q.b;e.roof=q.p.clone();e.level=q.lmIdx!=null?100+q.lmIdx:0;e.moving=0;e.esc=null;e.wounds=0;enemies.push(e);
+  picked.forEach((q,i)=>{const e=makeEnemy(q,i%2?TYPES[2]:TYPES[i%4?1:0]);   /* scouts and veterans in turn */e.idx=i;e.num=i+1;e.bld=q.b;e.roof=q.p.clone();e.level=q.lmIdx!=null?100+q.lmIdx:0;e.moving=0;e.esc=null;e.wounds=0;e.kT=reactK(e.dist);enemies.push(e);
     /* most snipers hide in an open window on the facade facing the player instead of on the roof */
     if(!q.b.lm&&rng()<.75){const ws=enemySpots(e).filter(s=>s.n);if(ws.length)placeEnemyAt(e,ws[(rng()*ws.length)|0]);}
     attachEnemy(e);});
@@ -747,7 +759,7 @@ function enemySpots(e){
   for(let k=2;k<=15;k++){
     const y=b.top-k*3.5;if(y<Math.max(b.base+4,b.top-55,12)||k===e.level)continue;
     const p=new THREE.Vector3(fx,y,fz).addScaledVector(n,.45),torso=p.clone().setY(y+.74),dist=torso.distanceTo(eye),el=Math.asin((torso.y-eye.y)/dist)/D2R;
-    if(el<-13||el>20||!los(eye,torso))continue;
+    if((NEAR()?(el>28||!overParapet(torso,eye)):(el<-13||el>20))||!los(eye,torso))continue;
     out.push({p,level:k,n});
   }
   if(out.length<=(e.level!==0?1:0)){   /* lower floors hidden behind nearer buildings: shift along the roof edge instead */
@@ -771,7 +783,7 @@ function enemyEvade(e,quiet){
 function placeEnemyAt(e,sp){
   const p=sp.p;e.level=sp.level;e.g.position.copy(p);e.g.lookAt(0,p.y,0);e.g.updateMatrixWorld(true);e.g.visible=true;
   e.pitch=Math.atan2(EYE_AIM-(p.y+1.1),Math.hypot(p.x,p.z));
-  const t=p.clone().setY(p.y+.74);e.dist=t.distanceTo(new THREE.Vector3(S.px,EYE_AIM,0));e.brg=((Math.atan2(p.x,-p.z)/D2R)+360)%360;
+  const t=p.clone().setY(p.y+.74);e.dist=t.distanceTo(new THREE.Vector3(S.px,EYE_AIM,0));e.kT=reactK(e.dist);e.brg=((Math.atan2(p.x,-p.z)/D2R)+360)%360;
   if(e.H){poseHuman(e.H,1,e.pitch,0,e.seed,0);e.torso=wp(e.H.B.spine_02);e.head=wp(e.H.B.head).add(new THREE.Vector3(0,.1,0));}
   else{e.torso=t;e.head=e.g.localToWorld(new THREE.Vector3(0,1.13,.06));}
   if(e.esc){scene.remove(e.esc);e.esc=null;}
@@ -807,12 +819,12 @@ function updEnemy(e,dt){
   if(e.moving>0){e.moving-=dt;e.glintLevel=0;e.state='idle';if(e.moving<=0)placeEnemyAt(e,e.next);return;}
   if(S.over){e.glintLevel=0;return;}
   let gl=0;
-  if(S.expo>=FIRE_T){
+  if(S.expo>=eFire(e)){
     /* volley: every enemy fires, staggered by its index, then again every few seconds */
     gl=1;if(e.state!=='fire'){e.state='fire';e.fireT=e.idx*1.3+R(0,.4);}
     if(S.grace>0)e.fireT=Math.max(e.fireT,S.grace+e.idx*1.3+.4);   /* after a hit nobody fires for a moment, then they restart staggered */
     e.fireT-=dt;if(e.fireT<=0){enemyFire(e);e.fireT=R(2.4,3.8);}
-  }else if(S.expo>=SAFE_T){gl=1;e.state='aim';}
+  }else if(S.expo>=eSafe(e)){gl=1;e.state='aim';}
   else{
     e.state='idle';e.glintT-=dt;
     if(e.glintT<=0){e.glintOn=R(.8,1.6);e.glintT=R(5,10);}
@@ -2139,11 +2151,14 @@ function closeSheet(){$('#sheet').hidden=true;paused=false;last=performance.now(
 
 /* flow */
 function startGame(){
-  const L=levelRules(LEVEL);ENEMY_N=L.n;SAFE_T=L.aim;FIRE_T=L.fire;
+  const L=levelRules(LEVEL);ENEMY_N=L.n;SAFE_T=SAFE_B=L.aim;FIRE_T=FIRE_B=L.fire;
   if(LEVEL>1){const ks=Object.keys(WEATHER);opts.weather=ks[(Math.random()*ks.length)|0];syncOpts();}   /* from level 2 the weather is a surprise */
-  audioInit();keepAwake();spotterReset();musicApply();buildWorld((Math.random()*1e9)|0);S=fresh();S.running=true;S.yaw=(Math.random()-.5)*1.2;updateFov();   /* start facing out over the parapet */
+  audioInit();keepAwake();spotterReset();musicApply();buildWorld((Math.random()*1e9)|0);S=fresh();S.running=true;
+  if(NEAR()){LIM.bino=[2,20];LIM.scope=[4,60];S.mags.bino=6;S.mags.scope=30;S.zero=100;
+    const live=enemies.filter(e=>e.alive);if(live.length){SAFE_T=Math.min(...live.map(eSafe));FIRE_T=Math.min(...live.map(eFire));}}   /* the first one to react sets the warning */
+  else{LIM.bino=[2,30];LIM.scope=[4,90];}S.yaw=(Math.random()-.5)*1.2;updateFov();   /* start facing out over the parapet */
   $('#start').hidden=true;$('#end').hidden=true;$('#hud').hidden=false;syncHud();
-  toast('레벨 '+LEVEL+' · '+city().name+' · '+(WEATHER[opts.weather]||WEATHER.clear).name+' · 적 '+enemies.length+'명의 건물을 '+INTRO_T+'초만 보여줘요');
+  toast('레벨 '+LEVEL+' · '+(NEAR()?'근거리':'장거리')+' · '+city().name+' · '+(WEATHER[opts.weather]||WEATHER.clear).name+' · 적 '+enemies.length+'명의 건물을 '+INTRO_T+'초만 보여줘요');
   later(1.5,()=>SP.aim||radio('레이븐이다 · 적 '+enemies.length+'명 확인 · 조준당하면 바로 알려주겠다','start',true));
 }
 /* the level line on the start screen, and the weather picker only while still on level 1 */
@@ -2164,7 +2179,7 @@ function endGame(win){
   const lvNow=LEVEL;if(win){LEVEL++;saveLevel();}showLevel();
   $('#endT').textContent=win?'레벨 '+lvNow+' 완료':'전사 · 레벨 '+lvNow;
   $('#again').textContent=win?'레벨 '+LEVEL+' 시작':'레벨 '+LEVEL+' 다시 도전';
-  $('#endS').textContent=(win?'적 스나이퍼 '+enemies.length+'명을 모두 제거했어요. 다음은 적 '+levelRules(LEVEL).n+'명, 노출 '+levelRules(LEVEL).aim+'초면 조준당해요.':'적 스나이퍼에게 위치를 들켰어요.')+' '+city().name+' · '+{day:'낮',dusk:'석양',night:'밤'}[opts.time]+' · '+(WEATHER[opts.weather]||WEATHER.clear).name;
+  $('#endS').textContent=(NEAR()?'근거리 · ':'장거리 · ')+(win?'적 스나이퍼 '+enemies.length+'명을 모두 제거했어요. 다음은 적 '+levelRules(LEVEL).n+'명, 노출 '+levelRules(LEVEL).aim+'초면 조준당해요.':'적 스나이퍼에게 위치를 들켰어요.')+' '+city().name+' · '+{day:'낮',dusk:'석양',night:'밤'}[opts.time]+' · '+(WEATHER[opts.weather]||WEATHER.clear).name;
   const st=[[Math.floor(secs/60)+':'+String(secs%60).padStart(2,'0'),'작전 시간'],[S.hits+' / '+S.shots,'명중 / 발사'],[acc+'%','명중률'],[S.heads,'헤드샷'],[S.longest?Math.round(S.longest)+'m':'-','최장 거리'],[enemies.filter(e=>!e.alive).length+' / '+enemies.length,'제거']];
   $('#stats').innerHTML=st.map(([v,l])=>`<div><b>${v}</b><span>${l}</span></div>`).join('');
   /* best records, kept in this browser */
@@ -2189,7 +2204,8 @@ function showMenu(){setAmb(0);S.running=false;S.holding=false;S.mode='eye';updat
 function syncOpts(){document.querySelectorAll('.seg').forEach(seg=>seg.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(opts[seg.dataset.k]===b.dataset.v))));$('#gauge').checked=opts.gauge;
   document.querySelectorAll('.hero').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.h===opts.hero)));
   document.querySelectorAll('.gun').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.g===opts.gun)));
-  $('#start .sub').textContent=city().sub+' · 프로토타입 0.1';}
+  $('#start .sub').textContent=city().sub+' · 프로토타입 0.1';
+  $('#rangeNote').textContent=NEAR()?'근거리: 적이 55~190m 안에 있어 스코프로 전신이 보여요. 대신 가까운 적일수록 더 빨리 조준하고 쏴요(최대 3배 빠름).':'장거리: 적이 200~800m 밖에 있어요. 조준·사격 시간은 레벨대로예요.';}
 document.querySelectorAll('.gun').forEach(b=>b.addEventListener('click',()=>{
   opts.gun=b.dataset.g;try{localStorage.setItem('sniperDuel.gun',opts.gun);}catch(e){}
   syncOpts();attachAvatar();vm=null;
@@ -2211,7 +2227,7 @@ document.querySelectorAll('.hero').forEach(b=>b.addEventListener('click',()=>{
   opts.hero=b.dataset.h;try{localStorage.setItem('sniperDuel.hero',opts.hero);}catch(e){}
   syncOpts();loadHero(opts.hero);attachAvatar();
 }));
-document.querySelectorAll('.seg').forEach(seg=>seg.addEventListener('click',ev=>{const b=ev.target.closest('button');if(!b)return;opts[seg.dataset.k]=b.dataset.v;if(seg.dataset.k==='city'){try{localStorage.setItem('sniperDuel.city',opts.city);}catch(e){}S.yaw=0;}syncOpts();buildWorld(4242);}));
+document.querySelectorAll('.seg').forEach(seg=>seg.addEventListener('click',ev=>{const b=ev.target.closest('button');if(!b)return;opts[seg.dataset.k]=b.dataset.v;if(seg.dataset.k==='city'){try{localStorage.setItem('sniperDuel.city',opts.city);}catch(e){}S.yaw=0;}if(seg.dataset.k==='range'){try{localStorage.setItem('sniperDuel.range',opts.range);}catch(e){}}syncOpts();buildWorld(4242);}));
 $('#gauge').addEventListener('change',e=>{opts.gauge=e.target.checked;});
 $('#go').addEventListener('click',startGame);
 /* start over: the first tap arms it, a second tap within 3 s goes back to level 1 and unlocks the weather picker */
@@ -2311,7 +2327,7 @@ function boot(data){
   try{drawGunCards();}catch(e){}
 }
 document.addEventListener('visibilitychange',()=>{if(document.hidden)return;if(S.running)keepAwake();else checkUpdate();});
-window.__sd={setLevel:n=>{LEVEL=n;saveLevel();showLevel();},getLevel:()=>LEVEL,rules:()=>({SAFE_T,FIRE_T,ENEMY_N}),endGame,enemyEvade,fire,traceShot,enemyParts,shotCam,enemySpots,relocate,castRay,rangeNow,getBX:()=>BX,camera,enemies,getS:()=>S,setMag,setMode,kill,playerHit,model:()=>!!MODEL,HP,radio,musicApply,curMusic:()=>MS&&MS.tr.n,openSheet,closeSheet,isPaused:()=>paused,spotter,VM_POS,VM_ROT,heroModel:k=>!!(HEROES[k]&&HEROES[k].model),avatar:()=>avatar,opts};
+window.__sd={setLevel:n=>{LEVEL=n;saveLevel();showLevel();},getLevel:()=>LEVEL,rules:()=>({SAFE_T,FIRE_T,ENEMY_N}),endGame,enemyEvade,fire,traceShot,enemyParts,shotCam,enemySpots,relocate,castRay,rangeNow,getBX:()=>BX,camera,enemies,getS:()=>S,LIM,eSafe,eFire,setMag,setMode,kill,playerHit,model:()=>!!MODEL,HP,radio,musicApply,curMusic:()=>MS&&MS.tr.n,openSheet,closeSheet,isPaused:()=>paused,spotter,VM_POS,VM_ROT,heroModel:k=>!!(HEROES[k]&&HEROES[k].model),avatar:()=>avatar,opts};
 const hot=window.claude&&window.claude.hot;
 if(hot&&hot.snapshot)hot.snapshot(()=>({opts}));
 if(hot&&hot.ready)hot.ready(boot);else boot(hot&&hot.data||{});
