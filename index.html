@@ -44,6 +44,9 @@ html,body{height:100%;margin:0;background:#0b0d10;color:var(--ink);overflow:hidd
 /* status panel top left, narrow enough to sit left of the zoom slider (which starts at 140px or more) */
 #tl{position:fixed;top:calc(10px + env(safe-area-inset-top,0px));left:calc(12px + env(safe-area-inset-left,0px));background:rgba(8,10,14,.55);border-radius:12px;padding:8px 10px;width:124px;font:600 13px "Noto Sans KR",system-ui}
 #tl .row{gap:6px}
+#bodyHits circle{fill:#ff3b2f;stroke:#fff;stroke-width:.6}
+#bodyHits circle.new{animation:hitp .5s ease-in-out 6 alternate}
+@keyframes hitp{to{r:4}}
 .row{display:flex;align-items:center;gap:8px;justify-content:space-between}
 .row+.row{margin-top:6px}
 .bar{height:6px;background:rgba(255,255,255,.16);border-radius:3px;overflow:hidden;flex:1}
@@ -167,6 +170,7 @@ h1,h2{font:700 clamp(34px,6vw,48px)/1.05 "Noto Sans KR",system-ui;letter-spacing
 .vsel select{flex:1;height:36px;border-radius:9px;border:1px solid var(--line);background:#1a1e24;color:var(--ink);font:500 13px "Noto Sans KR",system-ui;padding:0 8px}
 #radio{position:fixed;left:50%;top:calc(60px + env(safe-area-inset-top,0px));transform:translateX(-50%);width:max-content;max-width:min(560px,64vw);background:rgba(8,26,16,.84);border:1px solid rgba(110,220,150,.55);color:#d8ffe4;padding:6px 14px;border-radius:12px;font:600 14px/1.45 "Noto Sans KR",system-ui;opacity:0;pointer-events:none;text-align:center}
 #radio b{color:#7dffa8;margin-right:8px}
+#radio small{display:block;font:500 12px "Noto Sans KR",system-ui;color:#a9dcb9}
 #radio.show{animation:rdo 5.5s ease forwards}
 @keyframes rdo{0%{opacity:0}5%,84%{opacity:1}100%{opacity:0}}
 #hpPill{position:fixed;top:calc(10px + env(safe-area-inset-top,0px));right:calc(90px + env(safe-area-inset-right,0px));font-size:13px}
@@ -182,6 +186,7 @@ h1,h2{font:700 clamp(34px,6vw,48px)/1.05 "Noto Sans KR",system-ui;letter-spacing
 <div id="hud" hidden>
   <div id="tl">
     <div class="row"><span>체력</span><div class="bar"><i id="hp"></i></div></div>
+    <div class="row" id="bodyRow" hidden><span>피격</span><svg id="bodyFig" viewBox="0 0 40 60" width="36" height="54" aria-hidden="true"><g fill="rgba(255,255,255,.22)" stroke="rgba(255,255,255,.5)" stroke-width=".8"><circle cx="20" cy="6.5" r="5"/><rect x="12" y="13" width="16" height="20" rx="4"/><rect x="6" y="14" width="5" height="18" rx="2.5"/><rect x="29" y="14" width="5" height="18" rx="2.5"/><rect x="13" y="33" width="6" height="25" rx="3"/><rect x="21" y="33" width="6" height="25" rx="3"/></g><g id="bodyHits"></g></svg></div>
     <div class="row"><span id="left">남은 적 2</span><span id="bpm"><svg id="heart" viewBox="0 0 24 24"><path d="M12 21s-7.5-4.6-9.6-9.2C.9 8.4 3 4.5 6.7 4.5c2.1 0 3.7 1.1 5.3 3 1.6-1.9 3.2-3 5.3-3 3.7 0 5.8 3.9 4.3 7.3C19.5 16.4 12 21 12 21z"/></svg><b id="bpmv">66</b></span></div>
   </div>
   <div id="zoom" hidden><div id="ztrack"><i id="zfill"></i></div><div id="zknob"><b id="zval">x8</b></div></div>
@@ -300,15 +305,15 @@ const opts={time:'dusk',weather:'clear',gauge:false,hero:'m',gun:'bolt',city:'ny
 try{if(localStorage.getItem('sniperDuel.range')==='near')opts.range='near';}catch(e){}
 /* close range: enemies 55-190 m away, and the nearer one is, the sooner it aims and fires (far range keeps the level timings) */
 const NEAR=()=>opts.range==='near';
-const reactK=d=>NEAR()?clamp(d/400,.3,1):1;
+const reactK=d=>NEAR()?clamp(.5+d/800,.5,1):1;   /* half the distance (200 m vs 400 m) reacts only 25% sooner */
 /* how far down I can look past my own parapet toward a point (steeper the more it is off to the side) */
 const overParapet=(t,eye)=>{const h=Math.hypot(t.x,t.z),dep=Math.atan2(eye.y-t.y,h),c=Math.max(.2,Math.cos(Math.atan2(t.x,-t.z)));return dep<Math.atan(.24*c/.7);};
 let SAFE_B=5,FIRE_B=10;
-const eSafe=e=>NEAR()?Math.max(.6,SAFE_B*e.kT):SAFE_B,eFire=e=>NEAR()?Math.max(1.2,FIRE_B*e.kT):FIRE_B;
+const eSafe=e=>NEAR()?SAFE_B*e.kT:SAFE_B,eFire=e=>NEAR()?FIRE_B*e.kT:FIRE_B;
 try{const c=localStorage.getItem('sniperDuel.city');if(c==='nyc'||c==='seoul'||c==='dubai'||c==='london')opts.city=c;}catch(e){}
 try{const h=localStorage.getItem('sniperDuel.hero');if(h==='m'||h==='f')opts.hero=h;const gn=localStorage.getItem('sniperDuel.gun');if(gn==='bolt'||gn==='supp'||gn==='heavy')opts.gun=gn;}catch(e){}
 /* auto-update: on the hosted copy, compare this build stamp with the file on the server and reload to the newest one */
-const BUILD='20261205-151034';
+const BUILD='20261205-154043';
 const checkUpdate=()=>{if(!/\.github\.io$/.test(location.hostname)||BUILD.indexOf('__')===0)return;
  fetch(location.pathname+'?_='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(t=>{const m=t.match(/const BUILD='([^']+)'/);if(!m||m[1]===BUILD||m[1].indexOf('__')===0)return;
   try{if(sessionStorage.getItem('sd_upd')===m[1])return;sessionStorage.setItem('sd_upd',m[1]);}catch(e){}location.replace(location.pathname+'?v='+m[1]);}).catch(()=>{});};
@@ -614,7 +619,7 @@ function buildWorld(seed){
   rng=mulberry(seed);
   scene.traverse(o=>{if(o.geometry&&o.geometry!==cylG&&o.geometry!==coneG)o.geometry.dispose();if(o.material&&(o.material.isSpriteMaterial||o.userData.own))o.material.dispose();});
   scene.clear();
-  enemies.length=bullets.length=ebullets.length=fx.length=birds.length=timers.length=0;
+  smokes.length=0;enemies.length=bullets.length=ebullets.length=fx.length=birds.length=timers.length=0;
   const Wt=WEATHER[opts.weather]||WEATHER.clear,T=TIMES[opts.time],foggy=opts.weather!=='clear';
   env={T,Wt};
   /* overcast skies: grey for rain, pale for snow, milky for fog */
@@ -778,7 +783,7 @@ function enemyEvade(e,quiet){
   const spots=enemySpots(e);if(!spots.length)return;
   e.next=spots[(rng()*spots.length)|0];e.moving=R(2.5,4);e.g.visible=false;e.glintLevel=0;e.state='idle';
   if(e.esc)e.esc.visible=false;
-  if(!quiet){toast('적 '+e.num+'이(가) 숨었어요 · 같은 건물 다른 층으로 옮기는 중');radio('적 '+e.num+' 움직인다 · '+(e.bld.lm?e.bld.name+' 다른 자리로':'같은 건물 다른 층으로'),'move');}
+  if(!quiet){toast('적 '+e.num+'이(가) 숨었어요 · 같은 건물 다른 층으로 옮기는 중');radio(clockOf(e)+' 이동','move',false,'적'+e.num+' '+(e.bld.lm?e.bld.name+' 다른 자리로':'같은 건물 다른 층으로'));}
 }
 function placeEnemyAt(e,sp){
   const p=sp.p;e.level=sp.level;e.g.position.copy(p);e.g.lookAt(0,p.y,0);e.g.updateMatrixWorld(true);e.g.visible=true;
@@ -826,8 +831,11 @@ function updEnemy(e,dt){
     e.fireT-=dt;if(e.fireT<=0){enemyFire(e);e.fireT=R(2.4,3.8);}
   }else if(S.expo>=eSafe(e)){gl=1;e.state='aim';}
   else{
-    e.state='idle';e.glintT-=dt;
-    if(e.glintT<=0){e.glintOn=R(.8,1.6);e.glintT=R(5,10);}
+    e.state='idle';
+    /* the lens catches the light more often the closer my view swings onto it (narrower and stronger through optics) */
+    const off=Math.hypot(relAng(e.brg,heading()),(Math.atan2(e.torso.y-S.eyeY,Math.hypot(e.torso.x-S.px,e.torso.z))-S.pitch)/D2R),wd=S.mode==='eye'?18:S.mode==='bino'?6:3,al=Math.exp(-(off/wd)*(off/wd));
+    e.glintT-=dt*(1+(S.mode==='eye'?3:6)*al);
+    if(e.glintT<=0){e.glintOn=R(.8,1.6)*(1+al);e.glintT=R(5,10);}
   }
   if(e.glintOn>0){e.glintOn-=dt;gl=Math.max(gl,.55);}
   e.glintLevel=gl;
@@ -841,7 +849,7 @@ function missPoint(e,cover){   /* in cover the shot smacks into the parapet in f
   return new THREE.Vector3(S.px+dx*r-dz*lat,100+R(0,1.6),dz*r+dx*lat);
 }
 function enemyFire(e){
-  e.flashT=.07;
+  e.flashT=.07;radio(clockOf(e)+' 발사','fire',true,'적'+e.num+' '+Math.round(e.dist/10)*10+'m');
   /* hit chance grows the longer the player stays exposed past the fire line */
   const p=clamp((.15+(S.expo-FIRE_T)*.12)*e.type.acc/.5,.1,.8),hit=!S.cover&&Math.random()<p;
   const to=hit?chest():missPoint(e,S.cover),fly=e.dist/V0;
@@ -867,11 +875,19 @@ function inView(p){
   const x=v.x*W/2,y=v.y*H/2;return Math.hypot(x,y)<Math.min(W,H)*.46;
 }
 function threat(e){S.threats.push({b:e.brg,life:2.5});}
+/* where the bullet struck me: aimed at the chest, scattered around it; shown as a red dot on a small body figure */
+const HIT_PARTS=[['가슴',20,19,.4],['배',20,28,.15],['왼쪽 어깨',14,15,.11],['오른쪽 어깨',26,15,.11],['왼팔',8.5,23,.08],['오른팔',31.5,23,.08],['목',20,12.5,.07]];
+function markBodyHit(){
+  let r=Math.random(),p=HIT_PARTS[0];for(const q of HIT_PARTS){if((r-=q[3])<=0){p=q;break;}}
+  const g=$('#bodyHits');g.querySelectorAll('.new').forEach(n=>n.classList.remove('new'));
+  const c=document.createElementNS('http://www.w3.org/2000/svg','circle');c.setAttribute('cx',(p[1]+R(-1.5,1.5)).toFixed(1));c.setAttribute('cy',(p[2]+R(-1.5,1.5)).toFixed(1));c.setAttribute('r','2.4');c.classList.add('new');g.append(c);
+  $('#bodyRow').hidden=false;return p[0];
+}
 function playerHit(e){
-  S.hp=Math.max(0,S.hp-50);S.grace=2.5;S.expo=Math.max(0,S.expo-3);S.bpm=Math.min(185,S.bpm+30);S.shake=.03;S.flash=.9;threat(e);sndCrack();sndImpact(.7);
+  S.hp=Math.max(0,S.hp-50);const part=markBodyHit();S.grace=2.5;S.expo=Math.max(0,S.expo-3);S.bpm=Math.min(185,S.bpm+30);S.shake=.03;S.flash=.9;threat(e);sndCrack();sndImpact(.7);
   const s=puff(chest(),0xa3261b,.15,1.1,.9);s.layers.set(1);
   if(avatar)avatar.hitT=.6;
-  if(S.hp<=0){S.over=true;radio((HEROES[opts.hero]||{name:'저격수'}).name+'! 응답하라!','down',true);startCine('death',{from:e.flash.position.clone(),to:chest(),e,dist:e.dist});}else{toast('피격! 바로 엄폐하세요');radio('맞았다! 적 '+e.num+' · '+clockOf(e)+' 방향 · 엄폐해!','hit',true);markClock([e]);}
+  if(S.hp<=0){S.over=true;radio('응답하라','down',true,part+' 피격');startCine('death',{from:e.flash.position.clone(),to:chest(),e,dist:e.dist});}else{toast('피격 · '+part+' · 바로 엄폐하세요');radio(part+' 피격 · '+clockOf(e),'hit',true);}
 }
 function nearMiss(e,pt){
   if(!pt||S.cover)pt=missPoint(e,S.cover);
@@ -1169,20 +1185,42 @@ function makeBulletMesh(){
   const g=new THREE.Group(),R=.0135,pts=[new THREE.Vector2(0,0),new THREE.Vector2(.0092,0),new THREE.Vector2(.0101,.0015),new THREE.Vector2(R,.02),new THREE.Vector2(R,.062)];
   for(let i=1;i<=14;i++){const f=i/14;pts.push(new THREE.Vector2(Math.max(.0004,R*Math.pow(1-Math.pow(f,1.7),.72)),.062+.068*f));}
   pts.push(new THREE.Vector2(0,.1302));
-  const geo=new THREE.LatheGeometry(pts,28);geo.translate(0,-.065,0);geo.rotateX(Math.PI/2);   /* tip along +z, the way lookAt points */
-  const m=new THREE.MeshPhongMaterial({color:0xb5713e,specular:0xffd9a8,shininess:90,emissive:0x2a1206});
+  const geo=new THREE.LatheGeometry(pts,40);geo.translate(0,-.065,0);geo.rotateX(Math.PI/2);   /* tip along +z, the way lookAt points */
+  /* jacket texture: drawn copper with lengthwise polishing streaks, the six rifling engravings cut into the bearing band
+     (v 3/19..4/19 of the profile), darker heat-tinted base and a bright tip */
+  const rr=(a,b)=>a+Math.random()*(b-a),NP=pts.length-1,vy=v=>(1-v)*512;
+  const tex=canvasTex(512,512,x=>{
+    const gr=x.createLinearGradient(0,0,0,512);gr.addColorStop(0,'#f2b98a');gr.addColorStop(.35,'#d08a55');gr.addColorStop(.8,'#b06a38');gr.addColorStop(1,'#6e3c1c');x.fillStyle=gr;x.fillRect(0,0,512,512);
+    for(let i=0;i<900;i++){const u=Math.random()*512,l=rr(20,140),y=Math.random()*512;x.strokeStyle=Math.random()<.5?`rgba(255,226,190,${rr(.05,.18)})`:`rgba(70,30,10,${rr(.05,.16)})`;x.lineWidth=rr(.5,1.6);x.beginPath();x.moveTo(u,y);x.lineTo(u,y-l);x.stroke();}
+    const y0=vy(4/NP),y1=vy(2.6/NP);   /* rifling: six land marks, twisted a few degrees */
+    for(let k=0;k<6;k++){const u=k/6*512;x.fillStyle='rgba(60,25,8,.75)';x.beginPath();x.moveTo(u,y0);x.lineTo(u+30,y0);x.lineTo(u+38,y1);x.lineTo(u+8,y1);x.closePath();x.fill();
+      x.strokeStyle='rgba(255,220,180,.6)';x.lineWidth=2;x.beginPath();x.moveTo(u+30,y0);x.lineTo(u+38,y1);x.stroke();}
+    x.fillStyle='rgba(40,18,6,.55)';x.fillRect(0,vy(2/NP),512,vy(0)-vy(2/NP));   /* boat tail, darker */
+  });
+  tex.anisotropy=4;
+  let env=null;
+  try{   /* reflections: a small sky-to-ground panorama prefiltered for the metal */
+    const eq=canvasTex(256,128,x=>{const gr=x.createLinearGradient(0,0,0,128);gr.addColorStop(0,'#9fb8d8');gr.addColorStop(.48,'#f4e2c8');gr.addColorStop(.52,'#5a5048');gr.addColorStop(1,'#2a2420');x.fillStyle=gr;x.fillRect(0,0,256,128);
+      x.fillStyle='rgba(255,250,235,.95)';x.beginPath();x.arc(70,40,9,0,TAU);x.fill();for(let i=0;i<40;i++){x.fillStyle=`rgba(30,30,35,${rr(.3,.7)})`;const w=rr(4,12),h=rr(6,30);x.fillRect(Math.random()*256,64-h,w,h);}});
+    eq.mapping=THREE.EquirectangularReflectionMapping;const pm=new THREE.PMREMGenerator(renderer);env=pm.fromEquirectangular(eq).texture;pm.dispose();
+  }catch(e){}
+  const m=new THREE.MeshStandardMaterial({map:tex,metalness:.92,roughness:.24,envMap:env,envMapIntensity:1.4});
   g.add(new THREE.Mesh(geo,m));
-  const groove=new THREE.Mesh(new THREE.TorusGeometry(R*.99,.0011,6,28),new THREE.MeshPhongMaterial({color:0x4a2a12,shininess:20}));groove.position.z=-.018;g.add(groove);
-  const tr=new THREE.Mesh(new THREE.ConeGeometry(.028,1.6,10,1,true),new THREE.MeshBasicMaterial({color:0xfff2d0,transparent:true,opacity:.22,depthWrite:false,blending:THREE.AdditiveBlending}));
-  tr.rotation.x=-Math.PI/2;tr.position.z=-.83;g.add(tr);
+  const groove=new THREE.Mesh(new THREE.TorusGeometry(R*.99,.0011,8,40),new THREE.MeshStandardMaterial({color:0x3a1e0c,metalness:.6,roughness:.6}));groove.position.z=-.018;g.add(groove);
+  /* the supersonic shock: a faint Mach cone from the tip, half-angle asin(343/v) (about 24 degrees at 850 m/s) */
+  const mach=Math.asin(343/850),h=.2,cone=new THREE.Mesh(new THREE.ConeGeometry(h*Math.tan(mach),h,40,1,true),new THREE.MeshBasicMaterial({color:0xeaf2ff,transparent:true,opacity:.05,depthWrite:false,side:THREE.DoubleSide,blending:THREE.AdditiveBlending}));
+  cone.rotation.x=Math.PI/2;cone.position.z=.065-h/2;g.add(cone);g.userData.mach=cone;
+  const tr=new THREE.Mesh(new THREE.CylinderGeometry(.004,.012,1.6,10,1,true),new THREE.MeshBasicMaterial({color:0xfff2d0,transparent:true,opacity:.12,depthWrite:false,blending:THREE.AdditiveBlending}));
+  tr.rotation.x=Math.PI/2;tr.position.z=-.86;g.add(tr);   /* the disturbed air of the wake */
   return g;
 }
 function startCine(kind,o){
   if(!bulletMesh)bulletMesh=makeBulletMesh();
+  {const v=kind==='death'?850:gun().v0,mc=bulletMesh.userData.mach,a=Math.asin(343/v);mc.scale.set(Math.tan(a)/Math.tan(Math.asin(343/850)),1,Math.tan(a)/Math.tan(Math.asin(343/850)));}
   scene.add(bulletMesh);bulletMesh.visible=false;
   /* the death cam opens on the shooter: a wide shot of the building, pushing in to the enemy on its roof as it fires */
   const tm={death:[.8,1.8,3],kill:[.8,2.4,2.4],wound:[.6,2,2.4],miss:[.5,1.6,o.impact?2:.7]}[kind];
-  const C=Object.assign({kind,t:0,est:kind==='death'?2.6:0,pre:tm[0],fly:tm[1],inc:kind==='death'?2.2:0,post:tm[2],landed:false,fired:false,phase:kind==='death'?'shooter':'scope'},o);C.dur=C.est+C.pre+C.fly+C.inc+C.post;
+  const C=Object.assign({kind,t:0,est:kind==='death'?2.6:0,mz:kind==='death'?0:1.5,pre:tm[0],fly:tm[1],inc:kind==='death'?2.2:0,post:tm[2],landed:false,fired:false,phase:kind==='death'?'shooter':'scope'},o);C.est+=C.mz;C.dur=C.est+C.pre+C.fly+C.inc+C.post;
   C.dir=C.to.clone().sub(C.from);C.D=C.dir.length();C.dir.divideScalar(C.D);C.incD=Math.min(60,C.D*.4);
   if(C.path){C.cum=[0];for(let i=1;i<C.path.length;i++)C.cum.push(C.cum[i-1]+C.path[i].distanceTo(C.path[i-1]));}
   C.side=new THREE.Vector3().crossVectors(C.dir,new THREE.Vector3(0,1,0)).normalize();
@@ -1203,17 +1241,32 @@ function startCine(kind,o){
 }
 function updCine(dt){
   const C=S.cine;C.t+=dt;const t0=C.t-C.est,tf=t0-C.pre;
-  if(C.t<C.est){
+  if(C.mz&&C.t<C.mz){
+    /* my shot from beside the rifle: flash, the bullet leaving, the smoke cloud bursting out and drifting off */
+    C.phase='muzzle';
+    if(!C.mzP){   /* the muzzle of the rifle my figure is holding: the far end of the gun along the shot */
+      let mp=C.from.clone().addScaledVector(C.dir,1.05);mp.y-=.06;
+      const rf=avatar&&avatar.H&&avatar.H.rifle;
+      if(rf){rf.updateMatrixWorld(true);const bb=new THREE.Box3().setFromObject(rf);if(!bb.isEmpty()){const c=bb.getCenter(new THREE.Vector3());let mx=-1e9;for(const x of [bb.min.x,bb.max.x])for(const y of [bb.min.y,bb.max.y])for(const z of [bb.min.z,bb.max.z])mx=Math.max(mx,(x-c.x)*C.dir.x+(y-c.y)*C.dir.y+(z-c.z)*C.dir.z);mp=c.addScaledVector(C.dir,mx);}}
+      C.mzP=mp;}
+    const mzP=C.mzP;
+    if(!C.fired){C.fired=true;const G=gun();muzzleSmoke(mzP,C.dir.clone(),opts.gun==='supp'?.3:opts.gun==='heavy'?1.6:1,opts.gun==='heavy');C.flashS=makeSprite(0xffd27a,true);C.flashS.position.copy(mzP);}
+    const u=C.t/C.mz,ue=u*u*(3-2*u);   /* from beside and above my shoulder, over the parapet, drifting out as the cloud grows */
+    cineCam.fov=50;cineCam.position.copy(C.from).addScaledVector(C.dir,-.3+.3*ue).addScaledVector(C.side,1.5+.6*ue);cineCam.position.y+=.75+.2*ue;
+    cineCam.lookAt(mzP.clone().addScaledVector(C.dir,.9+.9*ue));
+    if(C.flashS){const ppr=(H/2)/Math.tan(cineCam.fov*D2R/2);C.flashS.visible=C.t<.07&&opts.gun!=='supp';C.flashS.scale.setScalar(90/ppr);if(C.t>.1){drop(C.flashS);C.flashS=null;}}
+    if(C.t<.25){bulletMesh.visible=true;const bp=mzP.clone().addScaledVector(C.dir,C.t*6);bulletMesh.position.copy(bp);bulletMesh.lookAt(bp.clone().add(C.dir));}else bulletMesh.visible=false;   /* slowed right down as it clears the muzzle */
+  }else if(C.t<C.est){
     C.phase='shooter';
     const u=C.t/C.est,k=u<.75?(u/.75)*(u/.75)*(3-2*u/.75):1;   /* push in for the first 3/4, then hold for the shot */
     cineCam.position.lerpVectors(C.camFar,C.camNear,k);cineCam.fov=40-k*8;
     cineCam.lookAt(C.from.x,C.from.y-.25,C.from.z);
     const e=C.e,fire=C.t>C.est-.45;
-    if(fire&&!C.fired){C.fired=true;sndShot(25);puff(C.from.clone(),0xd8d2c4,.1,1.2,1.2);}
+    if(fire&&!C.fired){C.fired=true;sndShot(25);muzzleSmoke(C.from.clone(),C.dir.clone(),1,false);}
     e.flash.visible=fire&&C.t<C.est-.33;
     if(e.flash.visible){const ppr=(H/2)/Math.tan(cineCam.fov*D2R/2);e.flash.scale.setScalar(60/ppr);e.flash.material.opacity=1;}
   }else if(t0<C.pre){
-    C.e.flash.visible=false;
+    if(C.e)C.e.flash.visible=false;
     C.phase='scope';cineCam.position.copy(C.from);cineCam.fov=2*Math.atan(2.4/C.D)/D2R;cineCam.lookAt(C.to);
   }else if(tf<C.fly){
     C.phase='fly';
@@ -1270,13 +1323,13 @@ function pathAt(C,s){
 function renderCine(){
   const C=S.cine;
   cineCam.aspect=W/H;cineCam.updateProjectionMatrix();
-  if(avatar)avatar.g.visible=C.kind==='death';
+  if(avatar)avatar.g.visible=C.kind==='death'||C.phase==='muzzle';
   if(C.kind==='death')C.e.inner.visible=!(C.phase==='scope'||(C.phase==='fly'&&C.t-C.est-C.pre<.5));
   renderer.render(scene,cineCam);
   drawCineOverlay();
 }
 function endCine(){
-  const C=S.cine;if(!C)return;S.cine=null;
+  const C=S.cine;if(!C)return;S.cine=null;if(C.flashS){drop(C.flashS);C.flashS=null;}
   if(bulletMesh)scene.remove(bulletMesh);
   if(avatar)avatar.g.visible=true;if(C.e)C.e.inner.visible=true;
   if(!C.landed&&C.bone){const m=new THREE.Mesh(woundG,woundMat);m.position.copy(C.to);scene.add(m);C.bone.attach(m);}
@@ -1286,10 +1339,10 @@ function endCine(){
   if(C.after){C.after();return;}
   if(!S.running)return;
   $('#hud').hidden=false;
-  if(C.kind==='kill'){toast('적 '+C.e.num+' '+C.part+' 명중 · 제거 · '+Math.round(C.dist)+'m');radio('명중 확인 · 적 '+C.e.num+' 제거 · 남은 적 '+enemies.filter(o=>o.alive).length+'명','kill',true);}
+  if(C.kind==='kill'){toast('적 '+C.e.num+' '+C.part+' 명중 · 제거 · '+Math.round(C.dist)+'m');radio('제거 · 남은 '+enemies.filter(o=>o.alive).length,'kill',true);}
   else if(C.kind==='wound'){   /* not lethal: the enemy ducks out of sight and turns up elsewhere in its building */
     C.e.inner.rotation.set(0,0,0);
-    toast('적 '+C.e.num+' '+C.part+' 명중 · 치명상 아님 · 적이 숨어서 자리를 옮겨요');radio('적 '+C.e.num+' '+C.part+'에 맞았다 · 아직 살아 있다 · 자리 옮긴다','wound',true);
+    toast('적 '+C.e.num+' '+C.part+' 명중 · 치명상 아님 · 적이 숨어서 자리를 옮겨요');radio('부상 · 이동','wound',true,'적'+C.e.num+' '+C.part);
     later(.7,()=>enemyEvade(C.e,true));
   }else if(C.kind==='miss')markImpact(C.rec,C.rec.at);
 }
@@ -1334,7 +1387,7 @@ function drawCineOverlay(){
   const w0=c.measureText(head).width;
   c.font='600 15px '+FONT;c.fillStyle='#f3efe6';
   const D=Math.round(C.D)+'m',hitInfo={death:'명중 · '+D+' 거리에서',kill:C.part+' 명중 · 적 '+(C.e&&C.e.num)+' 제거 · '+D,wound:C.part+' 명중 · 적 '+(C.e&&C.e.num)+' 치명상 아님',miss:C.impact?'빗나감'+(C.note?' · '+C.note:''):'빗나감 · 탄이 멀리 날아갔어요'}[C.kind];
-  const info=C.phase==='shooter'?'적 '+C.e.num+' · '+D+' 떨어진 '+(C.e.bld.lm?C.e.bld.name:'건물 '+(C.e.level>=2?'창문':'옥상'))+'에서 발사':C.phase==='scope'?(C.kind==='death'?'적 '+C.e.num+' 스코프 시점':'내 스코프 시점 · 시간 정지'):C.phase==='fly'?(C.kind==='death'?'슬로모션 · 나에게 날아오는 탄 · '+D:'시간 정지 · 슬로모션 · '+D):C.phase==='incoming'?'적 '+C.e.num+'의 건물에서 날아온 탄 · '+D:hitInfo;
+  const info=C.phase==='shooter'?'적 '+C.e.num+' · '+D+' 떨어진 '+(C.e.bld.lm?C.e.bld.name:'건물 '+(C.e.level>=2?'창문':'옥상'))+'에서 발사':C.phase==='muzzle'?'발사 · '+gun().name+' · 탄속 '+gun().v0+'m/s':C.phase==='scope'?(C.kind==='death'?'적 '+C.e.num+' 스코프 시점':'내 스코프 시점 · 시간 정지'):C.phase==='fly'?(C.kind==='death'?'슬로모션 · 나에게 날아오는 탄 · '+D:'시간 정지 · 슬로모션 · '+D):C.phase==='incoming'?'적 '+C.e.num+'의 건물에서 날아온 탄 · '+D:hitInfo;
   c.fillText(info,x0+w0+14,bh/2+6);
   if(C.kind!=='death'){c.textAlign='right';c.font='500 13px '+FONT;c.fillStyle='rgba(243,239,230,.7)';c.fillText('화면을 누르면 건너뛰기',W-16,H-bh/2+5);}
 }
@@ -1458,6 +1511,24 @@ function measure(){
 }
 
 /* effects */
+/* muzzle smoke: gas leaves the muzzle fast and is stopped by air drag within a metre or two (time constant ~60 ms), then the cloud
+   drifts with the wind, rises a little (warm gas) and spreads by turbulence while it thins out */
+const smokes=[];
+function muzzleSmoke(p,dir,amt,brake){
+  const n=Math.round(18*amt)+6,up=new THREE.Vector3(0,1,0),side=new THREE.Vector3().crossVectors(dir,up).normalize();
+  const shoot=(v,k)=>{const s=makeSprite(0xd9d4ca,false);s.position.copy(p);s.material.opacity=0;smokes.push({s,v,t:-k*.012,life:R(2.6,4.6),s0:R(.05,.12),gr:R(.45,.9)*(amt<.5?.6:1),a0:R(.38,.62)*(amt<.5?.55:1)});};
+  for(let i=0;i<n;i++){const f=Math.pow(Math.random(),.6);shoot(dir.clone().multiplyScalar(R(6,30)*f).add(new THREE.Vector3(R(-1,1),R(-.6,1),R(-1,1)).multiplyScalar(R(1,4))),i%4);}
+  if(brake)for(const sg of [-1,1])for(let i=0;i<6;i++)shoot(side.clone().multiplyScalar(sg*R(10,22)).addScaledVector(dir,R(-2,3)).add(new THREE.Vector3(0,R(-1,1.5),0)),0);   /* a muzzle brake throws it out sideways */
+}
+function updSmoke(dt){
+  const kd=1-Math.exp(-dt/.06);
+  for(let i=smokes.length-1;i>=0;i--){const m=smokes[i];m.t+=dt;if(m.t<0)continue;
+    if(m.t>=m.life){drop(m.s);smokes.splice(i,1);continue;}
+    m.v.x+=(env.wind.x-m.v.x)*kd*(m.t<.3?1:.15);m.v.z+=(env.wind.z-m.v.z)*kd*(m.t<.3?1:.15);m.v.y+=(0-m.v.y)*kd*(m.t<.3?1:.1)+.25*dt;   /* drag toward the moving air, then buoyancy */
+    m.v.x+=R(-1,1)*.8*dt;m.v.y+=R(-1,1)*.5*dt;m.v.z+=R(-1,1)*.8*dt;   /* turbulence */
+    m.s.position.addScaledVector(m.v,dt);
+    const k=m.t/m.life;m.s.scale.setScalar(m.s0+m.gr*Math.sqrt(m.t)*1.4);m.s.material.opacity=m.a0*Math.min(1,m.t/.04)*Math.pow(1-k,1.6);}
+}
 function puff(p,col,s0,s1,life){const s=makeSprite(col,false);s.position.copy(p);s.scale.setScalar(s0);fx.push({s,s0,s1,life,t:0});return s;}
 function signalBirds(){
   if(S.birdCD>0)return;S.birdCD=14;
@@ -1471,6 +1542,7 @@ function signalBirds(){
   sndBirds();
 }
 function updFx(dt){
+  updSmoke(dt);
   for(let i=fx.length-1;i>=0;i--){const f=fx[i];f.t+=dt;const k=f.t/f.life;if(k>=1){drop(f.s);fx.splice(i,1);continue;}f.s.scale.setScalar(f.s0+(f.s1-f.s0)*Math.sqrt(k));f.s.material.opacity=.85*(1-k);}
   for(let i=birds.length-1;i>=0;i--){const b=birds[i];b.life+=dt;if(b.life>7){drop(b.s);birds.splice(i,1);continue;}b.v.y+=dt*.6;b.s.position.addScaledVector(b.v,dt);b.s.scale.y=.5*(.5+.5*Math.abs(Math.sin(b.life*18+b.ph)));}
 }
@@ -1594,7 +1666,11 @@ function render(dt){
   const ppr=(H/2)/Math.tan(fovV/2),opt=S.mode!=='eye',night=opts.time==='night';
   for(const e of enemies){
     const ff=fogF(e.dist);
-    if(S.running&&e.alive&&e.glintLevel>0){e.glint.visible=true;const px=(opt?4.5:2.4)*(.6+e.glintLevel*.8)*(1+.3*Math.sin(S.time*23+e.brg));e.glint.scale.setScalar(px/ppr);e.glint.material.opacity=Math.min(1,e.glintLevel*1.3)*ff*(night?.35:1);}
+    if(S.running&&e.alive&&e.glintLevel>0){
+      /* a real twinkle: hard on/off flashes. Naked eye: single short blinks with long gaps; optics: quick bursts of flashes */
+      e.blkT=(e.blkT||0)-dt;
+      if(e.blkT<=0){e.blk=!e.blk;const hot=e.glintLevel>=1;e.blkT=e.blk?(opt?R(.04,.09):R(.05,.1)):(opt?R(.05,.15):R(.22,.6))*(hot?.55:1);}
+      e.glint.visible=!!e.blk;const px=(opt?4.8:2.6)*(.6+e.glintLevel*.8)*R(.85,1.15);e.glint.scale.setScalar(px/ppr);e.glint.material.opacity=Math.min(1,e.glintLevel*1.3)*ff*(night?.35:1);}
     else e.glint.visible=false;
     e.flash.visible=S.running&&e.flashT>0;
     if(e.flash.visible){e.flash.scale.setScalar((opt?22:11)*(night?1.6:1)/ppr);e.flash.material.opacity=Math.sqrt(ff);}
@@ -1754,8 +1830,7 @@ function drawOverlay(){
   drawImpacts(c);
   drawCompass(c);
   if(S.flash>0){c.fillStyle=`rgba(190,20,10,${S.flash*.45})`;c.fillRect(0,0,W,H);}
-  if(S.mode==='eye'){const rr=clamp(m*.036,11,18);c.fillStyle='rgba(255,255,255,.12)';c.strokeStyle='rgba(255,255,255,.55)';c.lineWidth=1.5;c.beginPath();c.arc(cx,cy,rr,0,TAU);c.fill();c.stroke();
-    if(HP.on&&HP.comms){c.font='600 11px '+FONT;c.textAlign='center';c.fillStyle='rgba(255,176,32,.85)';c.fillText('12시',cx,cy-rr-5);}}
+  if(S.mode==='eye'){const rr=clamp(m*.036,11,18);c.fillStyle='rgba(255,255,255,.12)';c.strokeStyle='rgba(255,255,255,.55)';c.lineWidth=1.5;c.beginPath();c.arc(cx,cy,rr,0,TAU);c.fill();c.stroke();}
   drawClock(c);
   if(opts.gauge){
     const x=W/2-80,y=SAT+(W-520>=140?46:122);c.fillStyle='rgba(8,10,14,.6)';c.fillRect(x,y,160,7);
@@ -1886,6 +1961,7 @@ function toast(msg){const t=$('#toast');t.textContent=msg;t.classList.remove('sh
 /* ---------- headphone mode: music synthesised on the fly, and a spotter on the radio calling out who is aiming at me ---------- */
 const HP_KEY='sniperDuel.hp';
 const HP=Object.assign({on:false,music:false,comms:true,voice:true,genre:'classic',track:0,vol:.55},(()=>{try{return JSON.parse(localStorage.getItem(HP_KEY)||'{}')||{};}catch(e){return{};}})());
+if(!HP.v2){HP.v2=1;HP.tone='auto';delete HP.voiceName;}
 function saveHP(){try{localStorage.setItem(HP_KEY,JSON.stringify(HP));}catch(e){}}
 
 /* scores: events {t in beats, m midi, d beats, v velocity, i instrument}; len in beats */
@@ -2049,15 +2125,15 @@ const relBrg=e=>((e.brg-heading()+540)%360)-180;
 function panned(e,fn){sPan=HP.on?clamp(Math.sin(relBrg(e)*D2R)*.9,-.9,.9):0;try{fn();}finally{sPan=0;}}
 
 /* the spotter, call sign 레이븐 */
-const SP={aim:0,fire:false,warn:false,last:{},marks:[]};
+const SP={aim:0,fire:false,warn:false,last:{},marks:[],seen:new Set()};
 function markClock(list){for(const e of list){const o=SP.marks.find(k=>k.e===e);if(o)o.life=6;else SP.marks.push({e,life:6});}}
 let koVoice=null,koMale=false;
-/* a man's voice in a low register: known male Korean voices first (Windows InJoon, Apple Minsu/Jian, Android koc/kod), else any Korean voice pitched down further */
+/* male Korean voices (Windows InJoon, Apple Minsu/Jian, Android koc/kod) are recognised so the spotter can avoid them: she speaks in a low woman's voice */
 const MALE_RX=/injoon|minsu|jian|hyunsu|bong|jun|male|남성|ko-kr-x-ko[cd]|ko-kr-standard-[cd]|ko-kr-wavenet-[cd]|ko-kr-neural2-c/i;
 function koVoices(){try{return speechSynthesis.getVoices().filter(v=>/^ko/i.test(v.lang));}catch(e){return[];}}
 function pickVoice(){
   const vs=koVoices(),want=HP.voiceName;
-  koVoice=(want&&vs.find(v=>v.name===want))||vs.find(v=>MALE_RX.test(v.name))||vs[0]||null;
+  koVoice=(want&&vs.find(v=>v.name===want&&!MALE_RX.test(v.name)))||vs.find(v=>!MALE_RX.test(v.name))||vs[0]||null;   /* a woman's voice, pitched low */
   koMale=!!(koVoice&&MALE_RX.test(koVoice.name));
   const sel=document.getElementById('coVoiceSel');if(!sel)return;
   sel.innerHTML='';
@@ -2065,14 +2141,14 @@ function pickVoice(){
   sel.disabled=false;vs.forEach(v=>{const o=document.createElement('option');o.value=v.name;o.textContent=v.name.replace(/^Microsoft |^Google /,'')+(MALE_RX.test(v.name)?' · 남성':'');o.selected=v===koVoice;sel.append(o);});
 }
 try{pickVoice();speechSynthesis.onvoiceschanged=pickVoice;}catch(e){}
-function radio(msg,key,urgent){
+function radio(msg,key,urgent,detail){
   if(!HP.on||!HP.comms)return false;
-  const now=performance.now();if(key&&!urgent&&SP.last[key]&&now-SP.last[key]<2500)return false;if(key)SP.last[key]=now;
-  const r=$('#radio');r.innerHTML='<b>레이븐</b>';r.append(msg);r.classList.remove('show');void r.offsetWidth;r.classList.add('show');
+  const now=performance.now();if(key&&SP.last[key]&&now-SP.last[key]<(urgent?1200:2500))return false;if(key)SP.last[key]=now;
+  const r=$('#radio');r.innerHTML='<b>레이븐</b>';r.append(msg);if(detail){const d=document.createElement('small');d.textContent=detail;r.append(d);}r.classList.remove('show');void r.offsetWidth;r.classList.add('show');
   if(ac){tone(1450,.07,.12,0);noise(.12,'bandpass',1600,.08,0,2);tone(1150,.06,.08,.09);}
   if(HP.voice&&window.speechSynthesis){try{
     if(urgent)speechSynthesis.cancel();
-    const u=new SpeechSynthesisUtterance(msg.replace(/·/g,',').replace(/(\d+)m/g,'$1미터'));u.lang='ko-KR';if(koVoice)u.voice=koVoice;const pt={normal:.95,low:.62,lower:.38}[HP.tone]||(koMale?.62:.4);u.rate=pt<.5?.95:1.02;u.pitch=pt;u.volume=1;speechSynthesis.speak(u);
+    const u=new SpeechSynthesisUtterance(msg.replace(/·/g,','));u.lang='ko-KR';if(koVoice)u.voice=koVoice;const pt={normal:1,low:.75,lower:.55}[HP.tone]||.72;u.rate=1.05;u.pitch=pt;u.volume=1;speechSynthesis.speak(u);
   }catch(e){}}
   return true;
 }
@@ -2083,50 +2159,44 @@ function whereOf(e){
   return '건물 옥상';
 }
 const callOf=e=>clockOf(e)+' 방향 · '+whereOf(e)+' · '+Math.round(e.dist/10)*10+'m';
-function aimCall(list){
-  list=list.slice().sort((a,b)=>a.dist-b.dist);
-  if(list.length===1)return '조준당했다! 적 '+list[0].num+' · '+callOf(list[0])+' · 엄폐해!';
-  let s='적 '+list.length+'명이 너를 조준 중! 가장 가까운 적 '+list[0].num+' · '+callOf(list[0]);
-  if(list[1])s+=' · 다음 적 '+list[1].num+' · '+clockOf(list[1])+' 방향 '+whereOf(list[1]);
-  return s+(list.length>2?' · 그 외 '+(list.length-2)+'명':'');
-}
+/* short calls: "2시 조준", "2시, 5시 조준"; the details go only in the subtitle */
+const clocksOf=list=>[...new Set(list.slice().sort((a,b)=>a.dist-b.dist).map(clockOf))].slice(0,3).join(', ');
+const detailOf=list=>list.slice().sort((a,b)=>a.dist-b.dist).slice(0,3).map(e=>'적'+e.num+' '+clockOf(e)+' '+whereOf(e).replace('건물 꼭대기에서 ','')+' '+Math.round(e.dist/10)*10+'m').join(' / ');
 function spotter(){
   if(!HP.on||!HP.comms||!S.running||S.over)return;
   const aimers=enemies.filter(e=>e.alive&&!(e.moving>0)&&(e.state==='aim'||e.state==='fire'));
   const firing=aimers.some(e=>e.state==='fire');
-  if(SAFE_T>=2.5&&!S.cover&&S.expo>=SAFE_T-1.5&&S.expo<SAFE_T&&!SP.warn){SP.warn=true;radio('노출이 길다 · 곧 들킨다','warn');}
+  if(SAFE_T>=2.5&&!S.cover&&S.expo>=SAFE_T-1.5&&S.expo<SAFE_T&&!SP.warn){SP.warn=true;radio('곧 노출','warn');}
   if(S.expo<SAFE_T-2)SP.warn=false;
   SP.marks=SP.marks.filter(k=>(k.life-=1/60)>0&&k.e.alive);
-  if(aimers.length>SP.aim){radio(aimCall(aimers),'aim',true);markClock(aimers);}
-  else if(!aimers.length&&SP.aim>0&&S.expo<SAFE_T)radio('좋아 · 조준에서 벗어났다','clear');
-  if(firing&&!SP.fire)radio('사격 온다! 당장 엄폐해!','fire',true);
+  if(aimers.length>SP.aim){const nw=aimers.filter(e=>!SP.seen.has(e));radio(clocksOf(nw.length?nw:aimers)+' 조준','aim',true,detailOf(aimers));}
+  else if(!aimers.length&&SP.aim>0&&S.expo<SAFE_T)radio('조준 해제','clear');
+  SP.seen=new Set(aimers);
   SP.aim=aimers.length;SP.fire=firing;
 }
 /* the spotter's clock: 12 o'clock is where I am looking (the centre ring); enemies the spotter called out, or that are aiming at me, show on it */
 function drawClock(c){
   if(!HP.on||!HP.comms||S.over)return;
-  const tl=$('#tl').getBoundingClientRect(),R=Math.min(44,Math.max(30,(H-tl.bottom-110)/2.2)),x=tl.left+R+4,y=tl.bottom+14+R;
-  if(y+R>H-90)return;
-  c.save();c.fillStyle='rgba(8,10,14,.6)';c.strokeStyle='rgba(255,255,255,.35)';c.lineWidth=1.5;c.beginPath();c.arc(x,y,R,0,TAU);c.fill();c.stroke();
+  const tl=$('#tl').getBoundingClientRect(),R=Math.min(58,Math.max(36,(H-tl.bottom-96)/2.15)),x=tl.left+R+2,y=tl.bottom+12+R;
+  if(y+R>H-80)return;
+  c.save();c.fillStyle='rgba(8,10,14,.66)';c.strokeStyle='rgba(255,255,255,.4)';c.lineWidth=1.5;c.beginPath();c.arc(x,y,R,0,TAU);c.fill();c.stroke();
   c.textAlign='center';c.textBaseline='middle';
   for(let k=1;k<=12;k++){const a=k/12*TAU-Math.PI/2,big=k%3===0;
-    c.strokeStyle=k===12?'rgba(255,176,32,.95)':'rgba(255,255,255,.55)';c.lineWidth=big?2:1;c.beginPath();c.moveTo(x+Math.cos(a)*R*.86,y+Math.sin(a)*R*.86);c.lineTo(x+Math.cos(a)*R*.97,y+Math.sin(a)*R*.97);c.stroke();
-    if(big){c.font='700 '+Math.round(R*.27)+'px '+FONT;c.fillStyle=k===12?'#ffb020':'rgba(243,239,230,.85)';c.fillText(String(k),x+Math.cos(a)*R*.66,y+Math.sin(a)*R*.66);}}
-  /* my view: an amber hand to 12 ending in the same ring as the centre of the screen */
-  c.strokeStyle='rgba(255,176,32,.9)';c.lineWidth=2;c.beginPath();c.moveTo(x,y);c.lineTo(x,y-R*.42);c.stroke();
-  c.fillStyle='rgba(255,255,255,.14)';c.strokeStyle='rgba(255,255,255,.6)';c.lineWidth=1.2;c.beginPath();c.arc(x,y-R*.42,R*.09,0,TAU);c.fill();c.stroke();
-  const shown=new Set();
-  const live=enemies.filter(e=>e.alive&&!(e.moving>0)&&(e.state==='aim'||e.state==='fire'));
-  for(const e of live.concat(SP.marks.map(k=>k.e))){if(shown.has(e)||!e.alive)continue;shown.add(e);
-    const mk=SP.marks.find(k=>k.e===e),al=live.includes(e)?1:clamp(mk?mk.life/2:0,0,1),a=relBrg(e)*D2R-Math.PI/2,px=x+Math.cos(a)*R*.62,py=y+Math.sin(a)*R*.62;
-    const pulse=.75+.25*Math.sin(S.time*8);
-    c.strokeStyle=`rgba(255,74,61,${.85*al})`;c.lineWidth=2.5;c.beginPath();c.moveTo(x,y);c.lineTo(px,py);c.stroke();
-    c.fillStyle=`rgba(255,74,61,${al*pulse})`;c.beginPath();c.arc(px,py,R*.17,0,TAU);c.fill();
-    c.fillStyle=`rgba(255,255,255,${al})`;c.font='700 '+Math.round(R*.22)+'px '+FONT;c.fillText(String(e.num),px,py+.5);}
-  c.fillStyle='rgba(243,239,230,.8)';c.font='600 11px '+FONT;c.fillText('정찰 시계',x,y+R+10);
+    c.strokeStyle=k===12?'rgba(255,176,32,.95)':'rgba(255,255,255,.55)';c.lineWidth=big?2:1;c.beginPath();c.moveTo(x+Math.cos(a)*R*.87,y+Math.sin(a)*R*.87);c.lineTo(x+Math.cos(a)*R*.97,y+Math.sin(a)*R*.97);c.stroke();
+    c.font=(big?'700 ':'500 ')+Math.round(R*(big?.24:.17))+'px '+FONT;c.fillStyle=k===12?'#ffb020':big?'rgba(243,239,230,.9)':'rgba(243,239,230,.5)';c.fillText(String(k),x+Math.cos(a)*R*.74,y+Math.sin(a)*R*.74);}
+  /* every enemy's direction, live: green watching, orange aiming at me, red firing */
+  for(const e of enemies){
+    if(!e.alive||e.moving>0)continue;
+    const col=e.state==='fire'?'255,74,61':e.state==='aim'?'255,150,30':'90,220,120',hot=e.state!=='idle';
+    const a=relBrg(e)*D2R-Math.PI/2,L=R*.6,px=x+Math.cos(a)*L,py=y+Math.sin(a)*L,pulse=hot?.75+.25*Math.sin(S.time*(e.state==='fire'?14:8)):1;
+    c.strokeStyle=`rgba(${col},${.9*pulse})`;c.lineWidth=hot?3:2;c.lineCap='round';c.beginPath();c.moveTo(x,y);c.lineTo(px,py);c.stroke();
+    c.fillStyle=`rgba(${col},${pulse})`;c.beginPath();c.arc(px,py,R*.13,0,TAU);c.fill();
+    c.fillStyle='#0b0d10';c.font='700 '+Math.round(R*.17)+'px '+FONT;c.fillText(String(e.num),px,py+.5);}
+  c.fillStyle='#f3efe6';c.beginPath();c.arc(x,y,2.5,0,TAU);c.fill();
+  c.fillStyle='rgba(243,239,230,.8)';c.font='600 11px '+FONT;c.fillText('정찰 시계 · 12시 = 정면',x,y+R+10);
   c.restore();
 }
-function spotterReset(){SP.aim=0;SP.fire=false;SP.warn=false;SP.last={};SP.marks=[];try{speechSynthesis.cancel();}catch(e){}}
+function spotterReset(){SP.aim=0;SP.fire=false;SP.warn=false;SP.last={};SP.marks=[];SP.seen=new Set();try{speechSynthesis.cancel();}catch(e){}}
 
 /* the menu sheet (pauses a running mission) */
 let paused=false;
@@ -2153,13 +2223,13 @@ function closeSheet(){$('#sheet').hidden=true;paused=false;last=performance.now(
 function startGame(){
   const L=levelRules(LEVEL);ENEMY_N=L.n;SAFE_T=SAFE_B=L.aim;FIRE_T=FIRE_B=L.fire;
   if(LEVEL>1){const ks=Object.keys(WEATHER);opts.weather=ks[(Math.random()*ks.length)|0];syncOpts();}   /* from level 2 the weather is a surprise */
-  audioInit();keepAwake();spotterReset();musicApply();buildWorld((Math.random()*1e9)|0);S=fresh();S.running=true;
+  audioInit();keepAwake();spotterReset();$('#bodyHits').innerHTML='';$('#bodyRow').hidden=true;musicApply();buildWorld((Math.random()*1e9)|0);S=fresh();S.running=true;
   if(NEAR()){LIM.bino=[2,20];LIM.scope=[4,60];S.mags.bino=6;S.mags.scope=30;S.zero=100;
     const live=enemies.filter(e=>e.alive);if(live.length){SAFE_T=Math.min(...live.map(eSafe));FIRE_T=Math.min(...live.map(eFire));}}   /* the first one to react sets the warning */
   else{LIM.bino=[2,30];LIM.scope=[4,90];}S.yaw=(Math.random()-.5)*1.2;updateFov();   /* start facing out over the parapet */
   $('#start').hidden=true;$('#end').hidden=true;$('#hud').hidden=false;syncHud();
   toast('레벨 '+LEVEL+' · '+(NEAR()?'근거리':'장거리')+' · '+city().name+' · '+(WEATHER[opts.weather]||WEATHER.clear).name+' · 적 '+enemies.length+'명의 건물을 '+INTRO_T+'초만 보여줘요');
-  later(1.5,()=>SP.aim||radio('레이븐이다 · 적 '+enemies.length+'명 확인 · 조준당하면 바로 알려주겠다','start',true));
+  later(1.5,()=>SP.aim||radio('적 '+enemies.length+'명','start',true,'레이븐 교신 중 · 조준·발사를 알려줘요'));
 }
 /* the level line on the start screen, and the weather picker only while still on level 1 */
 function showLevel(){
@@ -2171,7 +2241,7 @@ function showLevel(){
 }
 function endGame(win){
   if(!S.running)return;
-  if(win)radio('마지막 적 제거 확인 · 임무 완료 · 수고했다','end',true);
+  if(win)radio('임무 완료','end',true);
   if(S.cine){S.cine=null;if(bulletMesh)scene.remove(bulletMesh);}
   const secs=Math.round(S.time),acc=S.shots?Math.round(S.hits/S.shots*100):0;
   S.running=false;S.holding=false;S.mode='eye';updateFov();setAmb(0);
@@ -2205,7 +2275,7 @@ function syncOpts(){document.querySelectorAll('.seg').forEach(seg=>seg.querySele
   document.querySelectorAll('.hero').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.h===opts.hero)));
   document.querySelectorAll('.gun').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.g===opts.gun)));
   $('#start .sub').textContent=city().sub+' · 프로토타입 0.1';
-  $('#rangeNote').textContent=NEAR()?'근거리: 적이 55~190m 안에 있어 스코프로 전신이 보여요. 대신 가까운 적일수록 더 빨리 조준하고 쏴요(최대 3배 빠름).':'장거리: 적이 200~800m 밖에 있어요. 조준·사격 시간은 레벨대로예요.';}
+  $('#rangeNote').textContent=NEAR()?'근거리: 적이 55~190m 안에 있어 스코프로 전신이 보여요. 대신 가까운 적일수록 조금 더 빨리 조준하고 쏴요(거리가 절반이면 25% 빨라요).':'장거리: 적이 200~800m 밖에 있어요. 조준·사격 시간은 레벨대로예요.';}
 document.querySelectorAll('.gun').forEach(b=>b.addEventListener('click',()=>{
   opts.gun=b.dataset.g;try{localStorage.setItem('sniperDuel.gun',opts.gun);}catch(e){}
   syncOpts();attachAvatar();vm=null;
@@ -2245,7 +2315,7 @@ $('#shClose').addEventListener('click',closeSheet);
 $('#resume').addEventListener('click',closeSheet);
 $('#quit').addEventListener('click',()=>{closeSheet();spotterReset();showMenu();});
 $('#sheet').addEventListener('click',e=>{if(e.target.id==='sheet')closeSheet();});
-$('#hpOn').addEventListener('change',e=>{HP.on=e.target.checked;saveHP();musicApply();if(HP.on&&HP.comms)radio('레이븐이다 · 교신 연결됐다','hello',true);else spotterReset();syncHP();});
+$('#hpOn').addEventListener('change',e=>{HP.on=e.target.checked;saveHP();musicApply();if(HP.on&&HP.comms)radio('교신 연결','hello',true);else spotterReset();syncHP();});
 $('#muOn').addEventListener('change',e=>{HP.music=e.target.checked;saveHP();musicApply();syncHP();});
 $('#muPlay').addEventListener('click',()=>{HP.music=!HP.music;saveHP();musicApply();syncHP();});
 const stepTrack=d=>{const n=(MUSIC[HP.genre]||MUSIC.classic).list.length;HP.track=(HP.track+d+n)%n;HP.music=true;saveHP();musicStart();syncHP();};
@@ -2253,11 +2323,11 @@ $('#muPrev').addEventListener('click',()=>stepTrack(-1));
 $('#muNext').addEventListener('click',()=>stepTrack(1));
 $('#muVol').addEventListener('input',e=>{HP.vol=e.target.value/100;saveHP();if(MB&&ac&&MS)MB.g.gain.setTargetAtTime(HP.vol*.75,ac.currentTime,.05);});
 document.querySelectorAll('#genre button').forEach(b=>b.addEventListener('click',()=>{if(HP.genre===b.dataset.g)return;HP.genre=b.dataset.g;HP.track=0;saveHP();if(HP.music)musicStart();syncHP();}));
-$('#coOn').addEventListener('change',e=>{HP.comms=e.target.checked;saveHP();if(HP.comms)radio('레이븐이다 · 교신 연결됐다','hello',true);else spotterReset();syncHP();});
+$('#coOn').addEventListener('change',e=>{HP.comms=e.target.checked;saveHP();if(HP.comms)radio('교신 연결','hello',true);else spotterReset();syncHP();});
 $('#coVoice').addEventListener('change',e=>{HP.voice=e.target.checked;saveHP();if(!HP.voice)try{speechSynthesis.cancel();}catch(x){}});
-document.querySelectorAll('#coTone button').forEach(b=>b.addEventListener('click',()=>{HP.tone=b.dataset.t;saveHP();syncHP();radio('레이븐이다 · 이 톤으로 교신한다','test',true);}));
-$('#coVoiceSel').addEventListener('change',e=>{HP.voiceName=e.target.value;saveHP();pickVoice();radio('레이븐이다 · 이 목소리로 교신한다','test',true);});
-$('#coTest').addEventListener('click',()=>radio('교신 테스트 · 2시 방향 · 건물 옥상 · 420m · 잘 들리나?','test',true));
+document.querySelectorAll('#coTone button').forEach(b=>b.addEventListener('click',()=>{HP.tone=b.dataset.t;saveHP();syncHP();radio('2시 조준','test',true,'톤 확인');}));
+$('#coVoiceSel').addEventListener('change',e=>{HP.voiceName=e.target.value;saveHP();pickVoice();radio('2시 조준','test',true,'목소리 확인');});
+$('#coTest').addEventListener('click',()=>radio('2시 조준','test',true,'교신 테스트 · 적1 2시 옥상 420m'));
 addEventListener('pointerdown',()=>{if(HP.on&&HP.music&&!MS)musicApply();},true);   /* browsers only start sound after a tap */
 document.addEventListener('visibilitychange',()=>{if(!ac)return;try{if(document.hidden){ac.suspend();speechSynthesis.cancel();}else ac.resume();}catch(e){}});
 document.querySelectorAll('#modes button[data-m]').forEach(b=>b.addEventListener('pointerdown',e=>{e.preventDefault();setMode(S.mode===b.dataset.m?'eye':b.dataset.m);}));
