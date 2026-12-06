@@ -333,7 +333,7 @@ function syncT(){const live=enemies.filter(e=>e.alive);if(live.length){SAFE_T=Ma
 try{const c=localStorage.getItem('sniperDuel.city');if(c==='nyc'||c==='seoul'||c==='dubai'||c==='london')opts.city=c;}catch(e){}
 try{const h=localStorage.getItem('sniperDuel.hero');if(h==='m'||h==='f')opts.hero=h;const gn=localStorage.getItem('sniperDuel.gun');if(gn==='bolt'||gn==='supp'||gn==='heavy')opts.gun=gn;}catch(e){}
 /* auto-update: on the hosted copy, compare this build stamp with the file on the server and reload to the newest one */
-const BUILD='20261206-084225';
+const BUILD='20261206-085832';
 const checkUpdate=()=>{if(!/\.github\.io$/.test(location.hostname)||BUILD.indexOf('__')===0)return;
  fetch(location.pathname+'?_='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(t=>{const m=t.match(/const BUILD='([^']+)'/);if(!m||m[1]===BUILD||m[1].indexOf('__')===0)return;
   try{if(sessionStorage.getItem('sd_upd')===m[1])return;sessionStorage.setItem('sd_upd',m[1]);}catch(e){}location.replace(location.pathname+'?v='+m[1]);}).catch(()=>{});};
@@ -503,12 +503,15 @@ const GREEN=[.2,.32,.17],ASPH=[.2,.2,.21],TREE=[.18,.3,.15];
 function trees(x0,x1,z,step,skip){const s=new THREE.SphereGeometry(1,8,6);for(let x=x0;x<=x1;x+=step){if(skip&&skip(x))continue;gcyl(x,0,z,.4,.5,4,[.25,.19,.13],5);pushGeo(s,M4(x,8,z,0,4.5,5,4.5),TREE.map(v=>v*R(.85,1.15)));}s.dispose();}
 
 /* ---- Seoul: from the south bank of the Han, over the river and its bridges, to Namsan and the N Seoul Tower ---- */
-const NAM={x:-140,z:-900,rx:300,rz:260,h:243},LOTTE={x:380,z:-1180};
+const NAM={x:-60,z:-1180,rx:210,rz:170,h:190},LOTTE={x:380,z:-1180},GATE={x:150,z:-700},YEO={x:-700,z:-720},Y63={x:-470,z:-640},ASSEM={x:-600,z:-640};
 const HAN={near:-175,far:-525};
 function buildSeoul(night){
   /* riverside: Olympic-daero expressway, green Hangang park, the river ~350 m wide, the same on the far bank */
   gbox(0,0,-137,3400,.5,26,ASPH);gbox(0,0,-162,3400,.3,25,GREEN);gbox(0,0,-538,3400,.3,26,GREEN);gbox(0,0,-564,3400,.5,26,ASPH);
   trees(-900,900,-160,22);trees(-900,900,-540,22);
+  /* the Olympic-daero and Gangbyeon expressways streaked with headlights and tail lights after dark (photo: light trails) */
+  if(opts.time!=='day')lit(()=>{for(const zc of [-137,-564]){for(const [o,c] of [[-7,[1,.95,.82]],[-4,[1,.9,.75]],[4,[1,.12,.08]],[7,[1,.2,.1]]])gbox(0,.55,zc+o,3400,.12,.7,c);}});
+  buildYeouido();buildGate();
   /* a girder bridge (Banpo-style, low deck on round piers) and a steel arch bridge (Hangang-style) */
   gbox(-330,13,-350,30,2.4,440,[.6,.6,.62]);for(let z=-545;z<=-155;z+=39)gcyl(-330,0,z,4,4.5,13,[.55,.55,.57],10);
   gbox(300,11,-350,24,2,440,[.62,.63,.66]);for(let z=-525;z<=-175;z+=117)gbox(300,0,z,20,11,7,[.55,.55,.57]);
@@ -516,8 +519,8 @@ function buildSeoul(night){
    for(const zc of [-467,-350,-233])for(let k=-4;k<=4;k++){const dz=k*11,hh=Math.sqrt(Math.max(0,56*56-dz*dz))*.42;for(const s of [-1,1])gbox(300+s*11,13,zc+dz,.3,hh,.3,[.8,.82,.84]);}}
   solid(-345,0,-570,-315,15,-130);solid(288,0,-570,312,13,-130);
   /* Namsan: forested hill with a lower ridge to the east */
-  roughHill(NAM.x,NAM.z,NAM.rx,NAM.rz,NAM.h,[.15,.25,.13],11);roughHill(NAM.x+300,NAM.z+20,300,230,150,[.17,.27,.15],23);
-  solid(NAM.x-260,0,NAM.z-200,NAM.x+260,150,NAM.z+200);solid(NAM.x-120,150,NAM.z-100,NAM.x+120,228,NAM.z+100);
+  roughHill(NAM.x,NAM.z,NAM.rx,NAM.rz,NAM.h,[.12,.18,.12],11);roughHill(NAM.x+250,NAM.z+30,210,160,105,[.13,.19,.13],23);   /* a dark wooded hill, not too big */
+  solid(NAM.x-180,0,NAM.z-140,NAM.x+180,110,NAM.z+140);solid(NAM.x-80,110,NAM.z-70,NAM.x+80,NAM.h-12,NAM.z+70);
 
   /* N Seoul Tower (236.7 m on a 243 m summit): plaza building, tapering concrete shaft, three observation rings, red-and-white mast */
   /* the bridges lit gold at night: deck edges, lamp rows, the arches outlined, their light on the river */
@@ -528,7 +531,7 @@ function buildSeoul(night){
    lightPts(pts,0xffc060,3.4);}
   if(opts.time!=='day')for(const xx of [-345,-315,288,312])streak(xx,-525,0xffb050,300,5);
   lotteTower();
-  const y0=240,x=NAM.x,z=NAM.z;
+  const y0=NAM.h-3,x=NAM.x,z=NAM.z;
   gcyl(x,y0-3,z,20,22,15,[.86,.86,.82],28,true);
   gcyl(x,y0+12,z,5.2,7,132,[.94,.94,.91],20);
   gcyl(x,y0+144,z,15,13,6,[.9,.9,.88],36);gcyl(x,y0+150,z,16.5,16.5,10,[.22,.28,.35],36,true);gcyl(x,y0+160,z,12,15,7,[.9,.9,.88],36);gcyl(x,y0+167,z,8,9,3,[.8,.8,.78],24);
@@ -537,7 +540,67 @@ function buildSeoul(night){
   /* perches: mast-ring roof, the ledge above the glass deck, the plaza roof, two spots on the wooded slope facing me */
   const d=V3(-x,0,-z).normalize(),surf=t=>hillY(x,z,NAM.rx,NAM.rz,NAM.h,11,x+d.x*t,z+d.z*t);
   lm('N서울타워',x,z,22,22,y0+175,[V3(x+d.x*10.6,y0+167,z+d.z*10.6),V3(x+d.x*15.8,y0+160,z+d.z*15.8),V3(x+d.x*18,y0+12,z+d.z*18)]);
-  lm('남산',x,z,140,120,surf(140)+20,[V3(x+d.x*140,surf(140)-.3,z+d.z*140),V3(x+d.x*235,surf(235)-.3,z+d.z*235),V3(x+d.x*190+40,surf(190)-.3,z+d.z*190)]);
+  lm('남산',x,z,100,90,surf(100)+20,[V3(x+d.x*100,surf(100)-.3,z+d.z*100),V3(x+d.x*165,surf(165)-.3,z+d.z*165),V3(x+d.x*135+30,surf(135)-.3,z+d.z*135)]);
+}
+/* a hipped roof: a square pyramid stretched to w x d */
+function roofP(x,y,z,ry,w,h,d,col){const g=new THREE.ConeGeometry(1,1,4);g.rotateY(Math.PI/4);pushGeo(g,M4(x,y+h/2,z,ry,w/1.414,h,d/1.414),col);g.dispose();}
+/* a lit logo on a tower top, facing my roof */
+function logoSign(text,x,y,z,w,h,fg,bg){const tex=canvasTex(512,128,c=>{c.fillStyle=bg||'#0a0c12';c.fillRect(0,0,512,128);c.fillStyle=fg;c.font='900 92px "Noto Sans KR",system-ui,sans-serif';c.textAlign='center';c.textBaseline='middle';c.fillText(text,256,68);});
+  SIGN_TEX.push(tex);const m=signMat(tex,'steady'),o=signMesh(w,h,1,m,fg);o.position.set(x,y,z);o.rotation.y=Math.atan2(-x,-z);scene.add(o);}
+/* Yeouido across the river to the west (photos): the gold 63 Building at the water's edge, the National Assembly's dome and
+   colonnade, and behind them the Parc1 twin towers outlined in red, the IFC towers and a diagonal-lattice tower */
+function buildYeouido(){
+  const nt=opts.time!=='day',red=nt?[1,.1,.14]:[.7,.25,.25],white=nt?[.95,.97,1]:[.8,.82,.85];
+  /* 63 Building: a gold mirror-glass tower, gently tapering */
+  {const {x,z}=Y63,H=250,n=10;for(let i=0;i<n;i++){const t=i/n,w=38-12*t,d=24-7*t;gbox(x,H*t,z,w,H/n+.1,d,[.62,.47,.26],Math.atan2(-x,-z),true);}
+   gcyl(x,H,z,.4,1.4,24,[.7,.7,.72],6);beacon(x,H+24,z);solid(x-19,0,z-12,x+19,H,z+12);
+   if(nt){const L=Math.hypot(x,z);logoSign('63',x-x/L*14,H-14,z-z/L*14,16,9,'#ffd27a','#2a1c08');}
+   lm('63빌딩',x,z,15,10,H,[V3(x+8,H,z+6),V3(x-8,H,z+6)]);}
+  /* the National Assembly: colonnaded block under a broad flat roof, the dome on a drum */
+  {const {x,z}=ASSEM,wall=nt?[1,.8,.62]:[.86,.84,.8],dome=nt?[.42,.5,.48]:[.48,.56,.52];
+   lit(()=>{gbox(x,0,z,110,22,70,wall,0,true);gbox(x,24,z,124,2.4,84,nt?[.95,.92,.85]:[.88,.87,.84]);
+     for(let k=0;k<=12;k++){const xx=x-60+k*10;gcyl(xx,0,z+40,1.3,1.5,24,white,10);gcyl(xx,0,z-40,1.3,1.5,24,white,10);}
+     for(let k=1;k<8;k++){const zz=z-40+k*10;gcyl(x-60,0,zz,1.3,1.5,24,white,10);gcyl(x+60,0,zz,1.3,1.5,24,white,10);}
+     gcyl(x,26.4,z,30,31,6,white,40);});
+   {const g=new THREE.SphereGeometry(31,40,12,0,TAU,0,Math.PI/2);pushGeo(g,M4(x,32.4,z,0,1,.42,1),dome);g.dispose();}
+   solid(x-62,0,z-42,x+62,27,z+42);}
+  /* Parc1: two tall slabs of glass with red lines up their corners and faces, a red frame on top */
+  for(const [dx,dz,H,ry] of [[-40,-40,280,.25],[30,-10,220,.25]]){const x=YEO.x+dx,z=YEO.z+dz,w=34,d=26;
+    gbox(x,0,z,w,H,d,[.24,.28,.34],ry,true);
+    lit(()=>{const c=Math.cos(ry),sn=Math.sin(ry),at=(u,v)=>[x+u*c+v*sn,z-u*sn+v*c];
+      for(const [u,v] of [[w/2,d/2],[-w/2,d/2],[w/2,-d/2],[-w/2,-d/2],[w/6,d/2+.2],[-w/6,d/2+.2],[w/2+.2,0]]){const [px,pz]=at(u,v);gbox(px,0,pz,.9,H+10,.9,red,ry);}
+      gbox(x,H+4,z,w+1,1.2,d+1,red,ry);gbox(x,H+10,z,w*.7,1.2,d*.7,red,ry);});
+    beacon(x,H+12,z);solid(x-20,0,z-20,x+20,H,z+20);}
+  /* IFC and its neighbours: glass towers with white-lit crowns, one wrapped in a diagonal lattice */
+  for(const [dx,dz,w,H] of [[-150,30,32,240],[-120,-80,28,190],[-200,-20,26,170],[120,-90,30,200],[-60,80,24,150]]){const x=YEO.x+dx,z=YEO.z+dz;
+    gbox(x,0,z,w,H,w,[.3,.36,.44],0,true);lit(()=>{gbox(x,H,z,w+.4,1.4,w+.4,white);});solid(x-w/2,0,z-w/2,x+w/2,H,z+w/2);}
+  {const x=YEO.x+110,z=YEO.z+50,w=30,H=160;gbox(x,0,z,w,H,w,[.26,.3,.36],0,true);
+   if(nt)lit(()=>{for(const fz of [1,-1])for(let k=0;k<8;k++){const y0=k*20,P=(u,y)=>new THREE.Vector3(x+u,y,z+fz*(w/2+.3));gseg(P(-w/2,y0),P(w/2,y0+20),.6,[1,.9,.75]);gseg(P(w/2,y0),P(-w/2,y0+20),.6,[1,.9,.75]);}});
+   solid(x-w/2,0,z-w/2,x+w/2,H,z+w/2);}
+  lm('파크원',YEO.x-40,YEO.z-40,17,13,280,[V3(YEO.x-40,280,YEO.z-27),V3(YEO.x-28,280,YEO.z-40)]);
+}
+/* Sungnyemun (Namdaemun, photo): the gate on its stone base with the arch, two storeys of painted timber under sweeping tiled roofs,
+   floodlit gold after dark, on a lawn in the middle of a traffic circle streaked with light, office towers all round */
+function buildGate(){
+  const {x,z}=GATE,ry=Math.atan2(-x,-z),nt=opts.time!=='day',stone=nt?[.92,.62,.28]:[.72,.68,.6],wood=nt?[.95,.48,.18]:[.55,.22,.16],roof=nt?[.2,.17,.13]:[.25,.25,.27],eave=nt?[1,.82,.45]:[.4,.4,.42];
+  gcyl(x,0,z,70,70,.4,GREEN,40);
+  lit(()=>{
+    gbox(x,0,z,48,11,22,stone,ry);gbox(x,0,z,7,7.5,22.6,[.05,.04,.03],ry);   /* stone base, the arch */
+    gbox(x,11,z,34,6,15,wood,ry);roofP(x,17,z,ry,44,6,22,roof);
+    gbox(x,17.2,z,44,.5,22,eave,ry);
+    gbox(x,21,z,26,5,11,wood,ry);roofP(x,26,z,ry,38,9,18,roof);
+    gbox(x,26.2,z,38,.5,18,eave,ry);gbox(x,34.6,z,16,.9,1.2,eave,ry);
+    /* the traffic circle and avenues full of light trails */
+    for(let k=0;k<64;k++){const a0=k/64*TAU,a1=(k+1)/64*TAU;for(const [r,c] of [[78,nt?[1,.92,.78]:[.3,.3,.3]],[84,nt?[1,.15,.1]:[.3,.3,.3]]])gseg(new THREE.Vector3(x+Math.cos(a0)*r,.5,z+Math.sin(a0)*r),new THREE.Vector3(x+Math.cos(a1)*r,.5,z+Math.sin(a1)*r),.8,c);}
+    if(nt)for(const a of [0,Math.PI/2,Math.PI,-Math.PI/2])for(const [o,c] of [[-3,[1,.92,.78]],[3,[1,.15,.1]]]){const dx=Math.cos(a),dz=Math.sin(a);gseg(new THREE.Vector3(x+dx*86-dz*o,.5,z+dz*86+dx*o),new THREE.Vector3(x+dx*420-dz*o,.5,z+dz*420+dx*o),.8,c);}
+  });
+  if(nt){const pts=[];for(let k=0;k<24;k++){const a=k/24*TAU;pts.push(x+Math.cos(a)*92,9,z+Math.sin(a)*92);}lightPts(pts,0xffd090,6);}
+  solid(x-24,0,z-11,x+24,35,z+11);
+  /* office towers round the circle (to the sides and behind, never between me and the gate) with lit company signs on top */
+  const names=['한국일보','신한은행','대한상공','서울스퀘어','우리은행','KB'];
+  [[-150,-50,34,120],[-155,75,30,95],[150,-40,36,135],[150,85,30,105],[0,-165,40,150],[-70,-175,28,90]].forEach(([dx,dz,w,H],i)=>{const bx=x+dx,bz=z+dz;
+    box(bx,bz,w,w,0,H,[.36,.42,.5],true);blds.push({x:bx,z:bz,hw:w/2,hd:w/2,top:H,base:0});if(nt||1)logoSign(names[i],bx,H+5,bz,w*.85,w*.22,i%2?'#ffffff':'#7dff9a');});
+  lm('숭례문',x,z,24,11,35,[V3(x,26.6,z),V3(x-9*Math.cos(ry),26.6,z+9*Math.sin(ry))]);
 }
 /* ---- New York: from a midtown roof south over Manhattan: the Empire State Building in front, its crown floodlit gold,
    lower Manhattan and One World Trade Center far behind in the haze ---- */
@@ -565,8 +628,12 @@ function lotteTower(){
   const {x,z}=LOTTE,H=500,n=18,glass=[.3,.36,.46],rr=t=>34*(1-.8*Math.pow(t,1.6))+2.4,sc=opts.time==='day'?[.8,.84,.9]:[.92,.96,1];
   for(let i=0;i<n;i++){const t0=i/n,t1=(i+1)/n;gcyl(x,H*t0,z,rr(t1),rr(t0),H/n+.2,glass,4,true,Math.PI/4);}
   lit(()=>{for(let i=0;i<n;i++){const t0=i/n,t1=(i+1)/n,r=(rr(t0)+rr(t1))/2*.707;for(const [cx,cz] of [[1,1],[1,-1],[-1,1],[-1,-1]])gbox(x+cx*r,H*t0,z+cz*r,.9,H/n+.2,.9,sc);}
-    const r0=rr(1)*.707;for(let k=0;k<6;k++){const yy=H+k*9,rk=r0*(1-k*.13);for(const [cx,cz] of [[1,1],[1,-1],[-1,1],[-1,-1]])gbox(x+cx*rk,yy,z+cz*rk,.8,9,.8,sc);gbox(x,yy,z+rk,rk*2,.5,.5,sc);gbox(x,yy,z-rk,rk*2,.5,.5,sc);gbox(x+rk,yy,z,.5,.5,rk*2,sc);gbox(x-rk,yy,z,.5,.5,rk*2,sc);}});
-  beacon(x+3,H+56,z);beacon(x-3,H+56,z);solid(x-25,0,z-25,x+25,H,z+25);
+    const gold=opts.time==='day'?[.8,.78,.7]:[1,.78,.3],pink=opts.time==='day'?[.85,.85,.9]:[1,.62,.9];
+    for(const fz of [1,-1])for(let i=0;i<Math.round(n*.84);i++){const t0=i/n;gbox(x,H*t0,z+fz*(rr(t0+.5/n)+.2),.9,H/n+.2,.3,[1,.86,.55]);}   /* the seam of light up the middle of each face */
+    {const yA=H*.8,yB=H+30,N=7;for(let k=0;k<N;k++){const u0=k/N,u1=(k+1)/N,y0=yA+(yB-yA)*u0,y1=yA+(yB-yA)*u1,r0=rr(Math.min(1,y0/H))*.98,r1=rr(Math.min(1,y1/H))*.98;   /* the crown: a gold diamond lattice */
+      for(const [ax,az] of [[1,0],[-1,0],[0,1],[0,-1]])for(let j=-2;j<=2;j++){const f0=j/2.5,f1=(j+(k%2?1:-1)*.5)/2.5,P=(f,r,y)=>new THREE.Vector3(x+ax*r+az*f*r,y,z+az*r+ax*f*r);gseg(P(f0,r0,y0),P(f1,r1,y1),.7,gold);gseg(P(f0,r0,y0),P(-f1+2*f0,r1,y1),.7,gold);}}}
+    for(const sx of [-1,1]){const g=new THREE.ConeGeometry(4.2,62,4);pushGeo(g,M4(x+sx*6.5,H+30+31,z,Math.PI/4),pink);g.dispose();}});   /* the split tip, lit pink-white */
+  beacon(x+6.5,H+93,z);beacon(x-6.5,H+93,z);solid(x-25,0,z-25,x+25,H,z+25);
 }
 /* ---- Dubai: Downtown across the Burj Lake and the fountain, the Burj Khalifa (828 m) rising behind ---- */
 const BURJ={x:150,z:-700},TWIN={x:470,z:-470},HWY={z:-170};
@@ -775,14 +842,18 @@ const CITIES={
     clouds:{dusk:{base:'#7c6aa0',hi:'#ffc0b0',n:12,a:.7,y0:.34,dy:.3,s:1.15},night:{base:'#1e1c36',hi:'#4c3c6c',n:10,a:.6}}},
   seoul:{name:'서울',sub:'서울 · 한강과 남산타워',rangeMax:780,ground:0x2c2e2b,water:[[0,(HAN.near+HAN.far)/2,12000,HAN.near-HAN.far]],
     pal:[[.88,.87,.84],[.84,.83,.8],[.76,.76,.74],[.62,.64,.66],[.52,.6,.68],[.8,.76,.68],[.9,.88,.84],[.7,.66,.6]],
-    skip:(cx,cz)=>(cz<-100&&cz>-600)||Math.pow((cx-NAM.x)/(NAM.rx+40),2)+Math.pow((cz-NAM.z)/(NAM.rz+40),2)<1||near(cx,cz,NAM.x+300,NAM.z+20,280)||near(cx,cz,LOTTE.x,LOTTE.z,70),
-    height:(cx,cz)=>{let h=rng()<.55?R(60,115):R(25,60);if(rng()<.08)h=R(140,260);   /* 25-35 storey apartment slabs, offices, a few towers */
+    skip:(cx,cz)=>(cz<-100&&cz>-600)||Math.pow((cx-NAM.x)/(NAM.rx+40),2)+Math.pow((cz-NAM.z)/(NAM.rz+40),2)<1||near(cx,cz,NAM.x+250,NAM.z+30,200)||near(cx,cz,LOTTE.x,LOTTE.z,70)||near(cx,cz,GATE.x,GATE.z,175)||near(cx,cz,YEO.x,YEO.z,260)||near(cx,cz,Y63.x,Y63.z,60)||near(cx,cz,ASSEM.x,ASSEM.z,90),
+    /* apartment slabs everywhere, office towers only downtown round Namdaemun, in Yeouido and in Jamsil round the Lotte tower */
+    height:(cx,cz)=>{let h=rng()<.62?R(55,100):R(18,45);
+      if(near(cx,cz,GATE.x,GATE.z,420))h=rng()<.55?R(70,150):R(35,80);if(near(cx,cz,LOTTE.x,LOTTE.z,420)&&rng()<.35)h=R(100,170);if(near(cx,cz,YEO.x,YEO.z,480)&&rng()<.4)h=R(90,160);
+      h=sightCap(cx,cz,GATE.x,GATE.z,6,h,R(10,20));h=sightCap(cx,cz,Y63.x,Y63.z,4,h,R(20,40));h=sightCap(cx,cz,ASSEM.x,ASSEM.z,4,h,R(10,22));
       h=sightCap(cx,cz,LOTTE.x,LOTTE.z,4,h,R(40,80));return sightCap(cx,cz,NAM.x,NAM.z,6,h,R(25,50));},
     landmark:buildSeoul,litI:1.15,
     /* Bukhansan-style granite peaks to the north, lower wooded ridges round the rest */
     ranges:[{b0:-85,b1:88,dist:3300,h:560,depth:900,rock:.55,seed:3},{b0:92,b1:278,dist:3050,h:380,depth:800,rock:.2,seed:9}],
-    sky:{night:{hz:0x5a4890,zen:0x0a1640,fog:0x262c5c,fogG:0x2a2a50,hemiS:0x7080c0,emis:1.35},dusk:{hz:0xff9a8a,zen:0x2a3a80,fog:0x8a7898,emis:1}},
-    clouds:{night:{base:'#1d2048',hi:'#7060b0',n:16,a:.75,y0:.3,dy:.35,s:1.1},dusk:{base:'#4a3c78',hi:'#ffa0b4',n:12,a:.7}}},
+    /* photos: the deep clear blue of a Seoul night; a pink and orange sunset over Yeouido */
+    sky:{night:{hz:0x2c62c0,hp:.5,zen:0x081c5c,fog:0x1e3a80,fogG:0x1a2c5c,hemiS:0x6a8ad0,emis:1.35},dusk:{hz:0xff8a5a,hp:.42,zen:0x7a6ab0,fog:0xc88a8a,fogG:0x8a6a7a,sun:0xff9a70,hemiS:0xe0a8c0,hemiI:.45,sunI:.4,emis:1.05,el:1}},
+    clouds:{night:{n:0},dusk:{base:'#ff8a8a',hi:'#ffd0a8',n:14,a:.75,y0:.3,dy:.35,s:1.3}}},
   dubai:{name:'두바이',sub:'두바이 다운타운 · 부르즈 할리파',ground:0xa8916c,water:[[-4150,0,6000,12000]],
     pal:[[.5,.62,.76],[.42,.55,.7],[.7,.76,.84],[.86,.8,.68],[.6,.64,.7],[.36,.5,.66],[.82,.84,.88]],
     skip:(cx,cz)=>cx<-1150||near(cx,cz,BURJ.x,BURJ.z,130)||(Math.abs((cx-80)/230)**2+Math.abs((cz+490)/110)**2<1)||(cx>-310&&cx<-70&&cz>-720&&cz<-560)||near(cx,cz,-40,-560,40)||near(cx,cz,585,-955,80)||near(cx,cz,TWIN.x,TWIN.z,80)||Math.abs(cz-HWY.z)<46||(Math.hypot(cx,cz)>320&&rng()<.3),
@@ -808,7 +879,12 @@ const CITIES={
 const city=()=>CITIES[opts.city]||CITIES.nyc;
 function addBuilding(x,z,w,d,h){
   const col=PAL[(rng()*PAL.length)|0].map(v=>v*R(.9,1.08));
-  if(h>130&&rng()<.75){
+  if(opts.city==='seoul'&&h<110&&rng()<.72){   /* an apartment complex: rows of 25-30 storey slabs */
+    const along=w>=d,L=(along?w:d)*.92,n=(along?d:w)>36?2:1,gap=(along?d:w)/n;
+    for(let k=0;k<n;k++){const o=(k-(n-1)/2)*gap,hh=h*R(.88,1.04),sx=along?x:x+o,sz=along?z+o:z,sw=along?L:13,sd=along?13:L;
+      box(sx,sz,sw,sd,0,hh,col,true);blds.push({x:sx,z:sz,hw:sw/2,hd:sd/2,top:hh,base:0});box(sx,sz,5,5,hh,3.4,col.map(v=>v*.8),false);}
+    return;}
+  if(h>130&&rng()<.75&&opts.city!=='seoul'){
     const h1=h*R(.4,.55),h2=h*R(.25,.35),h3=h-h1-h2,w2=w*R(.62,.8),d2=d*R(.62,.8),w3=w2*R(.55,.75),d3=d2*R(.55,.75);
     box(x,z,w,d,0,h1,col,true);box(x,z,w2,d2,h1,h2,col,true);box(x,z,w3,d3,h1+h2,h3,col,true);
     blds.push({x,z,hw:w3/2,hd:d3/2,top:h,base:h1+h2});
@@ -816,7 +892,7 @@ function addBuilding(x,z,w,d,h){
   }else{
     box(x,z,w,d,0,h,col,true);
     blds.push({x,z,hw:w/2,hd:d/2,top:h,base:0});
-    if(h<110&&rng()<(opts.city==='nyc'?.45:.2))waterTower(x+R(-w/5,w/5),z+R(-d/5,d/5),h);
+    if(h<110&&rng()<(opts.city==='nyc'?.45:opts.city==='seoul'?0:.2))waterTower(x+R(-w/5,w/5),z+R(-d/5,d/5),h);
     else if(rng()<.3)box(x+R(-w/5,w/5),z+R(-d/5,d/5),R(4,8),R(4,8),h,R(2.5,4),col.map(v=>v*.8),false);
   }
   crownOn(blds[blds.length-1]);
@@ -825,6 +901,11 @@ function addBuilding(x,z,w,d,h){
 const LITC={nyc:[[1,.8,.42],[1,.86,.55],[.92,.94,1],[1,.72,.35]],seoul:[[.35,.75,1],[.7,.45,1],[1,.35,.6],[.45,1,.65],[.9,.95,1]],dubai:[[.75,.86,1],[1,.8,.45],[.55,.5,1],[.4,.9,1]],london:[[1,.7,.36],[1,.82,.55],[.9,.93,1]]};
 function crownOn(b){
   if(!G||b.lm)return;const h=b.top,w=b.hw*2,d=b.hd*2,m=Math.min(w,d),cs=LITC[opts.city]||LITC.nyc,c=cs[(rng()*cs.length)|0],r=rng(),far=Math.hypot(b.x,b.z);
+  if(opts.city==='seoul'){   /* Seoul towers: red lines up the corners and a red band on top (Yeouido), or an LED band; no crowns */
+    const red=[1,.1,.14];
+    if(h>110&&r<.35)lit(()=>{for(const [sx,sz] of [[1,1],[1,-1],[-1,1],[-1,-1]])gbox(b.x+sx*b.hw,0,b.z+sz*b.hd,.8,h+.5,.8,red);gbox(b.x,h,b.z,w+.6,1.4,d+.6,red);});
+    else if(h>80&&r<.6)lit(()=>{gbox(b.x,h-2,b.z,w+.3,.8,d+.3,c);});
+    if(h>140)beacon(b.x,h+1.5,b.z);return;}
   if(h>150&&r<.2){const ph=m*R(.7,1.1);lit(()=>{const g=new THREE.ConeGeometry(m*.71,ph,4);pushGeo(g,M4(b.x,h+ph/2,b.z,Math.PI/4),c);g.dispose();});beacon(b.x,h+ph+.5,b.z);}
   else if(h>120&&r<.4){lit(()=>{let y=h,s=1;for(let k=0;k<3;k++){const hh=m*.18;gbox(b.x,y,b.z,w*s*.8,hh,d*s*.8,c,0,true);y+=hh;s*=.72;}gcyl(b.x,y,b.z,.4,1.4,m*.6,[.95,.95,1],6);beacon(b.x,y+m*.6,b.z);});}
   else if(h>100&&r<.62){const L=R(18,60);gcyl(b.x+R(-2,2),h,b.z+R(-2,2),.25,1.1,L,[.75,.76,.8],6);beacon(b.x,h+L,b.z);}
