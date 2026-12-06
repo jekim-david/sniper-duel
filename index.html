@@ -23,6 +23,7 @@
 <link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon-180.png">
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
 <title>스나이퍼 듀얼 뉴욕</title>
+
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
 <style>
@@ -41,8 +42,12 @@ html,body{height:100%;margin:0;background:#0b0d10;color:var(--ink);overflow:hidd
 #safe{position:fixed;top:0;left:0;width:0;padding-top:env(safe-area-inset-top,0px);pointer-events:none}
 #hud{position:fixed;inset:0;pointer-events:none}
 /* status panel top left, narrow enough to sit left of the zoom slider (which starts at 140px or more) */
-#tl{position:fixed;top:calc(8px + env(safe-area-inset-top,0px));left:calc(24px + env(safe-area-inset-left,0px));background:rgba(8,10,14,.55);border-radius:12px;padding:8px 10px;width:124px;font:600 13px "Noto Sans KR",system-ui}
-#tl .row{gap:6px}
+#tl{position:fixed;top:calc(8px + env(safe-area-inset-top,0px));left:calc(24px + env(safe-area-inset-left,0px));background:rgba(8,10,14,.55);border-radius:10px;padding:6px 8px;width:106px;font:600 11.5px "Noto Sans KR",system-ui}
+#tl .row{gap:5px}
+#tl .row+.row{margin-top:3px}
+#tl #bpm{font-size:14px}#tl #heart{width:12px;height:12px}#tl #scRow b{font-size:13px}#tl #scRow small{font-size:10px;margin-left:3px}
+#bodyFig{width:52px;height:52px}
+@media(max-height:380px){#tl{width:96px;font-size:10.5px;padding:5px 7px}#bodyFig{width:42px;height:42px}#tl .row+.row{margin-top:2px}}
 #bodyHits circle{fill:#ff3b2f;stroke:#fff;stroke-width:.6}
 #bodyHits circle.new{animation:hitp .5s ease-in-out 6 alternate}
 #bodyRow>span{white-space:nowrap}
@@ -170,7 +175,7 @@ h1,h2{font:700 clamp(34px,6vw,48px)/1.05 "Noto Sans KR",system-ui;letter-spacing
 .tg{background:rgba(10,12,16,.78);border:1px solid rgba(255,255,255,.08);border-radius:12px;padding:8px}.tg.me{border-color:rgba(42,111,214,.55)}
 .tgH{display:flex;justify-content:space-between;align-items:baseline;margin:0 2px 6px}.tgH b{font-size:15px}.tgH span{font-size:12px;color:var(--dim)}
 .tg canvas{display:block;border-radius:8px}.tg ol{list-style:none;margin:8px 0 0;padding:0;font-size:12.5px;line-height:1.35}.tg li{display:flex;gap:7px;margin:5px 2px}
-.tg li i{flex:none;font-style:normal;width:17px;height:17px;border-radius:50%;color:#fff;font:800 11px/17px system-ui;text-align:center}.tg li small{color:var(--dim)}.tg li.none{color:var(--dim)}
+.tg li i{flex:none;font-style:normal;width:17px;height:17px;border-radius:50%;color:#fff;font:800 11px/17px system-ui;text-align:center}.tg li small{color:var(--dim)}.tg li.none{color:var(--dim)}.tg li.fatal{background:rgba(216,35,26,.18);border-radius:8px;padding:4px 5px;margin:5px 0}.tg li.fatal b{color:#ff8a7e}
 #toMenu{width:100%;margin-top:10px}
 #rotate{position:fixed;inset:0;z-index:5;display:grid;place-items:center;padding:24px;background:rgba(7,9,12,.92);text-align:center}
 #rotate div{display:grid;justify-items:center;gap:10px;max-width:300px}
@@ -388,7 +393,7 @@ function syncT(){const live=enemies.filter(e=>e.alive);if(live.length){SAFE_T=Ma
 try{const c=localStorage.getItem('sniperDuel.city');if(c==='nyc'||c==='seoul'||c==='dubai'||c==='london')opts.city=c;}catch(e){}
 try{const h=localStorage.getItem('sniperDuel.hero');if(h==='m'||h==='f')opts.hero=h;const gn=localStorage.getItem('sniperDuel.gun');if(gn==='bolt'||gn==='supp'||gn==='heavy')opts.gun=gn;}catch(e){}
 /* auto-update: on the hosted copy, compare this build stamp with the file on the server and reload to the newest one */
-const BUILD='20261206-182128';
+const BUILD='20261206-185455';
 const checkUpdate=()=>{if(!/\.github\.io$/.test(location.hostname)||BUILD.indexOf('__')===0)return;
  fetch(location.pathname+'?_='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(t=>{const m=t.match(/const BUILD='([^']+)'/);if(!m||m[1]===BUILD||m[1].indexOf('__')===0)return;
   try{if(sessionStorage.getItem('sd_upd')===m[1])return;sessionStorage.setItem('sd_upd',m[1]);}catch(e){}location.replace(location.pathname+'?v='+m[1]);}).catch(()=>{});};
@@ -1612,8 +1617,11 @@ function clearBlood(){if(avatar&&avatar.blood){avatar.blood.forEach(m=>{if(m.par
 function markBodyHit(p,e){bodyDot(p[1]+R(-1.5,1.5),p[2]+R(-1.5,1.5),2.4,false,e);return p[0];}
 /* where an enemy round really struck my figure: aimed near the chosen part, traced against my posed body to the centimetre */
 function spotOnMe(e,hp){
-  const A=avatar&&avatar.H;if(!A)return hp;const PS=poseSpots(A);if(!PS)return hp;const from=e.flash.position,base=chest().add(new THREE.Vector3(hp[6],hp[7],0));
-  for(let k=0;k<12;k++){const aim=base.clone().add(new THREE.Vector3(R(-.06,.06),R(-.06,.06),R(-.06,.06))),d=aim.clone().sub(from),L=d.length()+1.5;d.normalize();
+  const A=avatar&&avatar.H;if(!A)return hp;const PS=poseSpots(A);if(!PS)return hp;const from=e.flash.position;
+  /* aim at a point of my posed skin on the chosen part (any part as a last resort), so the round always lands on me */
+  const pool=b=>{const o=[];PS.I.meshes.forEach((q,j)=>{if(q.eye)return;for(let i=0;i<q.dom.length;i+=3)if(!b||q.dom[i]===b)o.push([j,i]);});return o;};
+  let cand=pool(hp[5]);if(!cand.length)cand=pool(null);
+  for(let k=0;k<16;k++){if(k===10)cand=pool(null);const [j,i]=cand[(Math.random()*cand.length)|0],W=PS.P[j],aim=new THREE.Vector3(W[i*3],W[i*3+1],W[i*3+2]),d=aim.clone().sub(from),L=d.length()+.5;d.normalize();
     const h=rayPose(PS,from,d,L);if(!h)continue;
     const nm=h.k==='head'?'얼굴':/^목/.test(h.n)?'목':h.k==='chest'?'가슴':h.k==='belly'?'배':h.n;
     const q=[nm,clamp(20-h.rx*34,3,37),clamp(19-(h.ry-(PS.I.E.y-.37))*34,1,58),0,h.k==='head'||nm==='목'?100:50,h.bone,0,0];q.pt=h.at;q.spot=h;return q;}
@@ -1624,7 +1632,7 @@ function playerHit(e,hp){
   const s=puff(partPoint(hp),0xa3261b,.15,1.1,.9);s.layers.set(1);
   if(avatar)avatar.hitT=.6;
   const sp=hp.spot,nm=sp?sp.n:part,note=dm.note||(part==='가슴'?' (방탄판이 막았어요)':'');
-  logHit(null,sp,{by:e.num,t:S.time,note:S.hp<=0?'치명상 · 전사':(note.replace(/^ \(|\)$/g,'')||'부상')+' (-'+dm.d+')',fallback:part});
+  logHit(null,sp,{by:e.num,t:S.time,fatal:S.hp<=0,note:S.hp<=0?'치명상 · 전사':(note.replace(/^ \(|\)$/g,'')||'부상')+' (-'+dm.d+')',fallback:part});
   if(S.hp<=0){S.over=true;radio('응답하라','down',true,nm+' 피격');startCine('death',{from:e.flash.position.clone(),to:partPoint(hp),e,dist:e.dist,part:nm,spot:sp});}else{toast('피격 · '+nm+(sp?' · '+sp.d:'')+note+' · 바로 엄폐하세요');radio(nm+' 피격 · '+clockOf(e),'hit',true);}
 }
 function nearMiss(e,pt,noPuff){
@@ -3399,17 +3407,17 @@ function showSheets(win){
   const box=$('#tgts');if(!box)return;box.innerHTML='';const L=S.tlog||[];
   const people=enemies.map(e=>({t:'적 '+e.num,st:!e.alive?'제거':e.wounds?'부상 · 생존':'생존',I:e.H&&spotInfo(e.H),key:'e',hits:L.filter(h=>h.e===e)}));
   const me={t:'나 · '+((HEROES[opts.hero]||{}).name||'저격수'),st:(win?'생존':'전사')+' · 피격 '+L.filter(h=>!h.e).length+'발',I:avatar&&avatar.H&&spotInfo(avatar.H),key:'a'+opts.hero,hits:L.filter(h=>!h.e),me:true};
-  people.push(me);
+  if(win)people.push(me);else people.unshift(me);   /* killed: my own sheet first, with the fatal round marked */
   box.insertAdjacentHTML('beforeend','<h3>탄착 기록 <small>인물별 표적지 · 1cm 단위</small></h3>');
   const tm=t=>Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0');
   for(const P of people){const c=document.createElement('div');c.className='tg'+(P.me?' me':'');
     c.innerHTML='<div class="tgH"><b>'+P.t+'</b><span>'+P.st+'</span></div>';
-    const hs=P.hits.map(h=>Object.assign({c:P.me?'#2a6fd6':h.lethal?'#d8231a':'#e98a00'},h.spot||{}));
+    const hs=P.hits.map(h=>Object.assign({c:P.me?(h.fatal?'#d8231a':'#2a6fd6'):h.lethal?'#d8231a':'#e98a00'},h.spot||{}));
     if(P.I){const cv=document.createElement('canvas');c.append(cv);drawTarget(cv,P.I,hs.filter(h=>h.rx!=null),P.key);}
     const ol=document.createElement('ol');
     P.hits.forEach((h,i)=>{const sp=h.spot,li=document.createElement('li');
       const meta=P.me?'적 '+h.by+' 사격 · '+tm(h.t)+' · '+h.note:'내 '+h.n+'발째 · '+Math.round(h.dist)+'m · '+(h.lethal?'치명상':'부상')+' · +'+h.pts+'점';
-      li.innerHTML='<i style="background:'+hs[i].c+'">'+(i+1)+'</i><div><b>'+(sp?sp.n+(sp.back?' (뒤)':''):h.fallback||'몸')+'</b>'+(sp?' · '+sp.d:'')+'<br><small>'+meta+'</small></div>';ol.append(li);});
+      li.innerHTML='<i style="background:'+hs[i].c+'">'+(i+1)+'</i><div><b>'+(sp?sp.n+(sp.back?' (뒤)':''):h.fallback||'몸')+'</b>'+(sp?' · '+sp.d:'')+'<br><small>'+meta+'</small></div>';if(h.fatal)li.classList.add('fatal');ol.append(li);});
     if(!P.hits.length)ol.innerHTML='<li class="none">'+(P.me?'한 발도 안 맞았어요':'맞힌 탄이 없어요')+'</li>';
     c.append(ol);box.append(c);}
   box.hidden=false;$('#end').classList.add('wide');
