@@ -108,6 +108,40 @@ h1,h2{font:700 clamp(34px,6vw,48px)/1.05 "Noto Sans KR",system-ui;letter-spacing
 .gun small{font-size:11px;line-height:1.35;color:var(--dim)}
 .gun[aria-pressed=true]{border-color:var(--acc);box-shadow:0 0 0 2px var(--acc)}
 .gun[aria-pressed=false]{opacity:.62}
+.gun.lock canvas{filter:grayscale(1) blur(1.5px);opacity:.55}
+.gun.lock small em{color:var(--acc);font-style:normal;font-weight:700}
+.pts{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 0 12px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:linear-gradient(90deg,rgba(255,176,32,.14),rgba(255,176,32,.02))}
+.pts b{font:800 20px "Noto Sans KR",system-ui;color:var(--acc)}
+.pts span{font-size:12px;color:var(--dim)}
+#market .panel{width:min(760px,100%)}
+.mkHead{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin-bottom:4px}
+.mkHead b{font:800 22px "Noto Sans KR",system-ui;color:var(--acc)}
+.mkGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px;margin:12px 0 16px}
+.mkSec{grid-column:1/-1;font:700 13px "Noto Sans KR",system-ui;color:var(--dim);letter-spacing:.06em;margin-top:4px}
+.mk{position:relative;display:flex;flex-direction:column;border:1.5px solid var(--line);border-radius:14px;overflow:hidden;background:radial-gradient(120% 90% at 50% 0%,#2c323b,#121418)}
+.mk canvas{width:100%;height:auto;aspect-ratio:2/1;display:block;background:radial-gradient(80% 90% at 50% 45%,rgba(255,255,255,.07),transparent)}
+.mkB{padding:8px 12px 4px}
+.mkB b{display:block;font:800 16px "Noto Sans KR",system-ui}
+.mkB small{display:block;font-size:12px;line-height:1.45;color:var(--dim);margin-top:2px}
+.mkS{display:grid;grid-template-columns:auto 1fr;gap:3px 8px;align-items:center;font-size:11px;color:var(--dim);margin-top:6px}
+.mkS i{display:block;height:5px;border-radius:3px;background:rgba(255,255,255,.12);overflow:hidden}
+.mkS i u{display:block;height:100%;background:linear-gradient(90deg,#ffb020,#ffd77a)}
+.mkF{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 12px 12px;margin-top:auto}
+.tag{font:800 15px "Noto Sans KR",system-ui;color:#14110a;background:var(--acc);padding:4px 10px;border-radius:8px;clip-path:polygon(0 0,100% 0,100% 100%,0 100%,0 0)}
+.tag::before{content:'';display:inline-block;width:7px;height:7px;border-radius:50%;background:#14110a;margin-right:6px;vertical-align:1px;opacity:.6}
+.mkF button{height:36px;padding:0 14px;border-radius:10px;border:0;background:#f3efe6;color:#14110a;font:700 14px "Noto Sans KR",system-ui;cursor:pointer}
+.mkF button.on{background:transparent;color:var(--acc);border:1.5px solid var(--acc)}
+.mk.own{border-color:rgba(255,176,32,.6)}
+.mk.own .tag{background:transparent;color:var(--acc);border:1.5px solid var(--acc)}
+.mk.own .tag::before{display:none}
+.mk.poor canvas,.mk.poor .mkB,.mk.req canvas,.mk.req .mkB{filter:blur(4px) grayscale(.6);opacity:.7}
+.mk.poor .mkF button,.mk.req .mkF button{opacity:.35;pointer-events:none}
+.mkL{display:none;position:absolute;left:50%;top:38%;transform:translate(-50%,-50%);padding:7px 12px;border-radius:10px;background:rgba(8,10,14,.82);border:1px solid rgba(255,255,255,.2);font:700 13px "Noto Sans KR",system-ui;white-space:nowrap}
+.mk.poor .mkL,.mk.req .mkL{display:block}
+#scRow span{white-space:nowrap}
+#scRow small{white-space:nowrap}
+#scRow b{font:800 15px "Noto Sans KR",system-ui;color:var(--acc)}
+#scRow small{font-size:11px;color:var(--dim);margin-left:6px}
 .lvl{margin:-10px 0 16px;font-size:14px;color:#dcd7cb}
 .lvl b{color:var(--acc);margin-right:6px;font:700 17px "Noto Sans KR",system-ui}
 .lnk{border:0;background:none;color:var(--dim);text-decoration:underline;font:500 13px "Noto Sans KR",system-ui;padding:4px;cursor:pointer}
@@ -201,6 +235,7 @@ h1,h2{font:700 clamp(34px,6vw,48px)/1.05 "Noto Sans KR",system-ui;letter-spacing
 <div id="hud" hidden>
   <div id="tl">
     <div class="row"><span>체력</span><div class="bar"><i id="hp"></i></div></div>
+    <div class="row" id="scRow"><span>점수</span><b id="scV">0</b><small id="gearV"></small></div>
     <div class="row" id="bodyRow" hidden><span>탄착</span><svg id="bodyFig" viewBox="-12 -2 64 64" width="78" height="78" aria-hidden="true"><circle cx="20" cy="30" r="31" fill="rgba(0,0,0,.28)" stroke="rgba(255,255,255,.4)" stroke-width=".9"/><path d="M20 0v60M-10 30h60" stroke="rgba(255,255,255,.12)" stroke-width=".5"/><g fill="rgba(255,255,255,.22)" stroke="rgba(255,255,255,.5)" stroke-width=".8"><circle cx="20" cy="6.5" r="5"/><rect x="12" y="13" width="16" height="20" rx="4"/><rect x="6" y="14" width="5" height="18" rx="2.5"/><rect x="29" y="14" width="5" height="18" rx="2.5"/><rect x="13" y="33" width="6" height="25" rx="3"/><rect x="21" y="33" width="6" height="25" rx="3"/></g><g id="bodyHits"></g></svg></div>
     <div class="row"><span id="left">남은 적 2</span><span id="bpm"><svg id="heart" viewBox="0 0 24 24"><path d="M12 21s-7.5-4.6-9.6-9.2C.9 8.4 3 4.5 6.7 4.5c2.1 0 3.7 1.1 5.3 3 1.6-1.9 3.2-3 5.3-3 3.7 0 5.8 3.9 4.3 7.3C19.5 16.4 12 21 12 21z"/></svg><b id="bpmv">66</b></span></div>
   </div>
@@ -258,6 +293,7 @@ h1,h2{font:700 clamp(34px,6vw,48px)/1.05 "Noto Sans KR",system-ui;letter-spacing
     <h1>스나이퍼 듀얼</h1>
     <p class="sub">뉴욕 빌딩숲 · 프로토타입 0.1</p>
     <p class="lvl"><span id="lvl"></span></p>
+    <div class="pts"><div><span>보유 포인트</span><br><b id="ptsV">0점</b></div><button id="shopOpen" class="pill" style="pointer-events:auto">마켓 열기</button></div>
     <div class="heroes" role="group" aria-label="주인공 고르기">
       <button class="hero" data-h="m"><img src="assets/hero_m.png" alt=""><span><b>케인</b><small>노련한 저격수</small></span></button>
       <button class="hero" data-h="f"><img src="assets/hero_f.png" alt=""><span><b>스칼렛</b><small>냉정한 명사수</small></span></button>
@@ -278,7 +314,8 @@ h1,h2{font:700 clamp(34px,6vw,48px)/1.05 "Noto Sans KR",system-ui;letter-spacing
       <li><b>찾기</b>적은 맨눈으로 안 보여요. 렌즈 반짝임, 갑자기 날아오르는 새떼, 총구 화염이 단서예요.</li>
       <li><b>영점</b>망원경·스코프 가운데 십자까지의 거리가 자동으로 나와요. 적에게 십자를 맞추고 영점을 누르면 그 거리로 영점이 맞춰지고 적의 건물이 표시돼요.</li>
       <li><b>사격</b>스코프로 바꾸고 숨참기를 한 번 누르면 3초 동안 흔들림이 멎고 배율이 2배가 돼요. 그때 발사. 쏘면 시간이 멈추고 탄이 어디에 맞는지 보여줘요. 머리나 가슴을 맞혀야 쓰러져요.</li>
-      <li><b>생존</b>엄폐 없이 오래 있으면 조준당하고, 더 있으면 적들이 쏴요(레벨 1은 5초·10초). 엄폐하면 다시 안전해져요. 가슴은 방탄판이라 두 발, 얼굴은 한 발이면 쓰러져요.</li>
+      <li><b>생존</b>엄폐 없이 오래 있으면 조준당하고, 더 있으면 적들이 쏴요(레벨 1은 5초·10초). 엄폐하면 다시 안전해져요. 가슴은 방탄판이라 두 발, 얼굴은 한 발이면 쓰러져요(마켓의 방탄조끼·헬멧으로 더 버텨요).</li>
+      <li><b>점수</b>적 팔·다리 50점, 가슴·배 100점, 머리 200점. 모은 포인트로 마켓에서 더 좋은 총, 적외선 망원경, 고배율 스코프, 방탄조끼, 특수 헬멧을 사요(각 500점).</li>
       <li><b>레벨</b>작전에 성공할 때마다 레벨이 올라요. 조준·사격까지의 시간이 1초씩 줄고, 적이 한 명씩 늘고, 바람이 세져요.</li>
     </ol>
     <button id="go" class="go">작전 시작</button>
@@ -290,11 +327,20 @@ h1,h2{font:700 clamp(34px,6vw,48px)/1.05 "Noto Sans KR",system-ui;letter-spacing
   </div>
 </div>
 
+<div id="market" class="screen" hidden>
+  <div class="panel">
+    <div class="mkHead"><h2>마켓</h2><div><span class="note">보유 포인트 </span><b id="mkPts">0점</b></div></div>
+    <p class="sub" id="mkSub">작전에서 모은 포인트로 장비를 사요. 산 장비는 다음 작전부터 계속 써요.</p>
+    <div class="mkGrid" id="mkGrid"></div>
+    <button id="mkClose" class="go">닫기</button>
+  </div>
+</div>
 <div id="end" class="screen" hidden>
   <div class="panel">
     <h2 id="endT">임무 완료</h2>
     <p class="sub" id="endS"></p>
     <div class="stats" id="stats"></div>
+    <div class="pts"><div><span id="endPtsL">이번 작전</span><br><b id="endPts">+0점</b></div><button id="shopOpen2" class="pill" style="pointer-events:auto">마켓</button></div>
     <p class="best" id="endBest"></p>
     <button id="again" class="go">다시 하기</button>
     <button id="toMenu" class="pill">옵션 바꾸기</button>
@@ -333,7 +379,7 @@ function syncT(){const live=enemies.filter(e=>e.alive);if(live.length){SAFE_T=Ma
 try{const c=localStorage.getItem('sniperDuel.city');if(c==='nyc'||c==='seoul'||c==='dubai'||c==='london')opts.city=c;}catch(e){}
 try{const h=localStorage.getItem('sniperDuel.hero');if(h==='m'||h==='f')opts.hero=h;const gn=localStorage.getItem('sniperDuel.gun');if(gn==='bolt'||gn==='supp'||gn==='heavy')opts.gun=gn;}catch(e){}
 /* auto-update: on the hosted copy, compare this build stamp with the file on the server and reload to the newest one */
-const BUILD='20261206-091159';
+const BUILD='20261206-101620';
 const checkUpdate=()=>{if(!/\.github\.io$/.test(location.hostname)||BUILD.indexOf('__')===0)return;
  fetch(location.pathname+'?_='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(t=>{const m=t.match(/const BUILD='([^']+)'/);if(!m||m[1]===BUILD||m[1].indexOf('__')===0)return;
   try{if(sessionStorage.getItem('sd_upd')===m[1])return;sessionStorage.setItem('sd_upd',m[1]);}catch(e){}location.replace(location.pathname+'?v='+m[1]);}).catch(()=>{});};
@@ -1477,10 +1523,10 @@ const buzz=p=>{try{navigator.vibrate&&navigator.vibrate(p);}catch(e){}};
 function clearBlood(){if(avatar&&avatar.blood){avatar.blood.forEach(m=>{if(m.parent)m.parent.remove(m);});avatar.blood=[];}}
 function markBodyHit(p,e){bodyDot(p[1]+R(-1.5,1.5),p[2]+R(-1.5,1.5),2.4,false,e);return p[0];}
 function playerHit(e,hp){
-  hp=hp||pickHitPart();S.hp=Math.max(0,S.hp-hp[4]);buzz(S.hp<=0?[220,70,420]:[110,45,190]);sndGrunt(S.hp<=0);const part=markBodyHit(hp,e);bleedOn(hp,e.flash.position);S.grace=2.5;S.expo=Math.max(0,S.expo-3);S.bpm=Math.min(185,S.bpm+30);S.shake=.03;S.flash=.9;threat(e);sndCrack();sndImpact(.7);
+  hp=hp||pickHitPart();const dm=hitDamage(hp);S.hp=Math.max(0,S.hp-dm.d);buzz(S.hp<=0?[220,70,420]:[110,45,190]);sndGrunt(S.hp<=0);const part=markBodyHit(hp,e);bleedOn(hp,e.flash.position);S.grace=2.5;S.expo=Math.max(0,S.expo-3);S.bpm=Math.min(185,S.bpm+30);S.shake=.03;S.flash=.9;threat(e);sndCrack();sndImpact(.7);
   const s=puff(partPoint(hp),0xa3261b,.15,1.1,.9);s.layers.set(1);
   if(avatar)avatar.hitT=.6;
-  if(S.hp<=0){S.over=true;radio('응답하라','down',true,part+' 피격');startCine('death',{from:e.flash.position.clone(),to:partPoint(hp),e,dist:e.dist,part});}else{toast('피격 · '+part+(part==='가슴'?' (방탄판이 막았어요)':'')+' · 바로 엄폐하세요');radio(part+' 피격 · '+clockOf(e),'hit',true);}
+  if(S.hp<=0){S.over=true;radio('응답하라','down',true,part+' 피격');startCine('death',{from:e.flash.position.clone(),to:partPoint(hp),e,dist:e.dist,part});}else{toast('피격 · '+part+(dm.note||(part==='가슴'?' (방탄판이 막았어요)':''))+' · 바로 엄폐하세요');radio(part+' 피격 · '+clockOf(e),'hit',true);}
 }
 function nearMiss(e,pt,noPuff){
   if(!pt||S.cover){pt=missPoint(e,S.cover);noPuff=false;}
@@ -1567,9 +1613,9 @@ function gmat(k){
   if(GMAT[k])return GMAT[k];
   const P=(c,s,sp,em)=>new THREE.MeshPhongMaterial({color:c,shininess:s,specular:sp||0x333333,emissive:em||0});
   return GMAT[k]={dark:P(0x1c1e20,40),gray:P(0x8e908c,25,0x3a3a3a),metal:P(0x5a5e63,90,0x999999),black:P(0x111213,18,0x222222),
-    orange:P(0xff6a1a,30,0x442200,0x7a2a00),glass:P(0x0c2236,140,0xffffff,0x061018),rubber:P(0x161616,4,0x080808),gunmetal:P(0x3c4146,70,0x777777)}[k];
+    orange:P(0xff6a1a,30,0x442200,0x7a2a00),glow:P(0x40ff90,30,0x226633,0x22cc66),tan:P(0x9c8460,20,0x2a2418),glass:P(0x0c2236,140,0xffffff,0x061018),rubber:P(0x161616,4,0x080808),gunmetal:P(0x3c4146,70,0x777777)}[k];
 }
-function makeGun(type){
+function makeGun(type,hd){
   const g=new THREE.Group();
   const B=(w,h,d,x,y,z,m,rx,ry,rz)=>{const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),gmat(m));o.position.set(x,y,z);o.rotation.set(rx||0,ry||0,rz||0);g.add(o);return o;};
   const C=(r1,r2,l,x,y,z,m,seg)=>{const o=new THREE.Mesh(new THREE.CylinderGeometry(r1,r2,l,seg||18),gmat(m));o.rotation.x=Math.PI/2;o.position.set(x,y,z);g.add(o);return o;};
@@ -1577,10 +1623,12 @@ function makeGun(type){
   const S=(r,x,y,z,m)=>{const o=new THREE.Mesh(new THREE.SphereGeometry(r,12,8),gmat(m));o.position.set(x,y,z);g.add(o);return o;};
   /* riflescope: tube, objective and ocular bells, glass, elevation/windage/parallax turrets, two rings */
   const scope=(len,r,objR,z0,y,ring,caps)=>{
+    if(hd){len*=1.14;r*=1.12;objR*=1.45;}   /* ATLAS HD: longer tube, big objective, lit turret */
     C(r,r,len,0,y,z0,'dark');C(objR,r,.08,0,y,z0+len/2+.04,'dark');C(objR*.86,objR*.86,.004,0,y,z0+len/2+.081,'glass');
     C(r*1.2,r*1.3,.075,0,y,z0-len/2-.037,'dark');C(r*1.05,r*1.05,.004,0,y,z0-len/2-.076,'glass');
     V(r*.62,.03,0,y+r+.014,z0+.01,'black');V(r*.62,.03,-r-.014,y,z0+.01,'black',Math.PI/2);V(r*.5,.022,r+.01,y,z0+.01,'black',Math.PI/2);
     for(const dz of [-.09,.1]){B(.022,y-.045,.024,0,(y+.045)/2-.003,z0+dz,'black');const t=new THREE.Mesh(new THREE.TorusGeometry(r+.003,.004,6,20),gmat(ring||'black'));t.position.set(0,y,z0+dz);g.add(t);}
+    if(hd){const t=new THREE.Mesh(new THREE.TorusGeometry(r*.66,.0035,6,18),gmat('glow'));t.rotation.x=Math.PI/2;t.position.set(0,y+r+.03,z0+.01);g.add(t);C(objR*1.04,objR*1.04,.07,0,y,z0+len/2+.12,'dark');}
     if(caps){   /* flip-up lens caps standing open */
       const fc=new THREE.Mesh(new THREE.CylinderGeometry(objR*1.02,objR*1.02,.006,20),gmat('black'));fc.position.set(0,y+objR+.012,z0+len/2+.09);fc.rotation.x=.25;g.add(fc);
       const rc=new THREE.Mesh(new THREE.CylinderGeometry(r*1.25,r*1.25,.006,18),gmat('black'));rc.position.set(r*1.3+.01,y,z0-len/2-.08);rc.rotation.z=Math.PI/2;rc.rotation.y=-.3;g.add(rc);
@@ -1598,6 +1646,10 @@ function makeGun(type){
     for(const s of [-1,1]){B(.002,.005,.42,s*.0325,.047,.73,'orange');B(.002,.005,.42,s*.0325,-.022,.73,'orange');for(const z of [.53,.93])B(.002,.074,.005,s*.0325,.012,z,'orange');}
     C(.029,.029,.36,0,.012,1.12,'black',22);C(.031,.031,.02,0,.012,1.3,'dark',22);C(.008,.008,.003,0,.012,1.311,'rubber');
     scope(.28,.016,.022,.45,.1,'orange',false);
+    /* tier 2 extras: folding bipod deployed, laser module on the rail, cheek riser, sling swivels */
+    for(const s of [-1,1]){const l=new THREE.Mesh(new THREE.CylinderGeometry(.006,.005,.24,8),gmat('dark'));l.position.set(s*.03,-.13,.86);l.rotation.z=s*.28;l.rotation.x=-.25;g.add(l);S(.009,s*.064,-.245,.83,'rubber');}
+    B(.04,.025,.05,0,-.035,.9,'black');B(.028,.03,.07,-.045,.012,.92,'black');C(.007,.007,.004,-.045,.012,.957,'glow');
+    B(.03,.028,.1,0,.088,.13,'orange');B(.006,.02,.03,0,-.06,.05,'metal');B(.006,.02,.03,0,-.035,1.0,'metal');
   }else if(type==='heavy'){
     B(.05,.035,.03,0,-.03,.015,'rubber');B(.05,.13,.2,0,-.02,.12,'gunmetal');B(.04,.03,.12,0,.06,.14,'gunmetal');
     V(.008,.12,0,-.13,.12,'dark');B(.03,.01,.04,0,-.19,.12,'dark');
@@ -1611,6 +1663,10 @@ function makeGun(type){
     B(.064,.048,.12,0,.01,1.27,'dark');for(const z of [-.03,0,.03])B(.066,.012,.02,0,.01,1.27+z,'black');
     for(const s of [-1,1])C(.007,.007,.26,s*.026,-.045,.86,'dark');
     scope(.4,.021,.034,.45,.13,'black',true);
+    /* tier 3 extras: big bipod with feet, carry handle, laser rangefinder on the scope, oversized bolt knob, gold-anodised trim */
+    for(const s of [-1,1]){const l=new THREE.Mesh(new THREE.CylinderGeometry(.009,.008,.32,8),gmat('gunmetal'));l.position.set(s*.04,-.15,1.0);l.rotation.z=s*.32;l.rotation.x=-.3;g.add(l);B(.03,.01,.05,s*.09,-.3,.95,'rubber');}
+    B(.012,.03,.12,0,.1,.66,'black');B(.034,.026,.09,0,.19,.47,'dark');C(.009,.009,.004,0,.19,.517,'glass');
+    S(.016,-.07,.024,.35,'gunmetal');for(const z of [.3,.5])B(.074,.006,.01,0,.051,z,'orange');
   }else{   /* bolt: precision rifle on a light-grey chassis with a skeleton stock */
     B(.045,.14,.025,0,-.03,.012,'rubber');B(.04,.032,.25,0,.035,.14,'gray');B(.034,.028,.22,0,-.07,.13,'gray',-.22);B(.036,.03,.13,0,.064,.17,'gray');
     B(.05,.1,.08,0,-.005,.28,'gray');B(.032,.1,.045,0,-.088,.32,'rubber',.35);B(.008,.03,.06,0,-.05,.365,'dark');
@@ -1620,14 +1676,36 @@ function makeGun(type){
     C(.013,.016,.5,0,.012,1.0,'metal');B(.036,.03,.075,0,.012,1.285,'dark');for(const z of [-.018,.018])B(.038,.007,.014,0,.012,1.285+z,'black');
     for(const s of [-1,1])C(.006,.006,.22,s*.022,-.04,.86,'dark');
     scope(.36,.017,.026,.46,.1,'black',true);
+    B(.006,.02,.03,0,-.06,.05,'metal');   /* basic: a plain sling swivel */
   }
   return g;
 }
 const GUNS={
-  bolt:{name:'레인저 M7',kind:'정밀 볼트액션',v0:850,reload:1.6,recoil:.012,wind:1,loud:1,note:'탄속 850 · 장전 1.6초'},
-  supp:{name:'섀도우 S9',kind:'일체형 소음기',v0:720,reload:1.2,recoil:.008,wind:1.25,loud:.4,note:'조용함 · 장전 1.2초 · 바람에 약함'},
-  heavy:{name:'타이탄 50',kind:'대구경 대물',v0:960,reload:2.4,recoil:.022,wind:.55,loud:1.6,note:'탄속 960 · 바람에 강함 · 장전 2.4초'}};
+  /* three tiers, each better in every way: faster bullet, less wind drift, quicker reload */
+  bolt:{name:'레인저 M7',tier:1,kind:'1단계 · 기본 볼트액션',v0:800,reload:2,recoil:.013,wind:1.15,loud:1,note:'탄속 800 · 장전 2.0초 · 바람 영향 큼'},
+  supp:{name:'섀도우 S9',tier:2,kind:'2단계 · 소음기 정밀소총',v0:900,reload:1.4,recoil:.009,wind:.8,loud:.45,note:'탄속 900 · 장전 1.4초 · 조용함'},
+  heavy:{name:'타이탄 50',tier:3,kind:'3단계 · 대구경 대물',v0:1000,reload:.9,recoil:.015,wind:.5,loud:1.1,note:'탄속 1000 · 장전 0.9초 · 바람에 강함'}};
 const gun=()=>GUNS[opts.gun]||GUNS.bolt;
+/* ---- points and the market: kept in this browser ---- */
+let PTS=0,OWN={bolt:true,supp:false,heavy:false,ir:false,scope:false,vest:false,helmet:false};
+try{const d=JSON.parse(localStorage.getItem('sniperDuel.shop')||'null');if(d){PTS=Math.max(0,d.pts|0);Object.assign(OWN,d.own||{});OWN.bolt=true;}}catch(e){}
+function saveShop(){try{localStorage.setItem('sniperDuel.shop',JSON.stringify({pts:PTS,own:OWN}));}catch(e){}}
+const PART_PTS={head:200,chest:100,belly:100};   /* arms and legs 50 */
+function award(k){const p=PART_PTS[k]||50;S.score=(S.score||0)+p;PTS+=p;saveShop();const v=$('#scV');if(v)v.textContent=S.score;return p;}
+const SHOP=[
+  {k:'supp',sec:'총',name:'섀도우 S9',price:500,desc:'2단계 소음기 정밀소총. 일체형 소음기, 접이식 양각대, 레이저 모듈, 높인 뺨받침.',gun:true},
+  {k:'heavy',sec:'총',name:'타이탄 50',price:500,req:'supp',desc:'3단계 대구경 대물저격총. 3구 머즐 브레이크, 대형 양각대와 후방 외다리, 레이저 거리측정기.',gun:true},
+  {k:'ir',sec:'광학',name:'적외선 망원경 IR-7',price:500,desc:'망원경으로 보면 밤에도 화면이 밝아지고, 적의 체온이 하얗게 빛나요(열상).'},
+  {k:'scope',sec:'광학',name:'고배율 스코프 ATLAS HD',price:500,desc:'최대 배율이 2배가 돼요(장거리 x180). 대구경 대물렌즈, 녹색 조명 레티클.'},
+  {k:'vest',sec:'방어구',name:'강화 방탄조끼 IV',price:500,desc:'두꺼운 세라믹 판. 가슴에 4발까지 버텨요(5발째에 쓰러짐).'},
+  {k:'helmet',sec:'방어구',name:'특수 헬멧 VANGUARD',price:500,desc:'방탄 안면 가리개 일체형. 작전마다 헤드샷 2발까지 막아요.'}];
+function gearText(){const g=[];if(OWN.vest)g.push('조끼');if(OWN.helmet)g.push('헬멧'+(S.helmLeft||0));return g.join('·');}
+/* damage from an enemy round, after my armour */
+function hitDamage(hp){
+  if(hp[0]==='가슴'&&OWN.vest)return{d:20,note:' (강화 방탄조끼가 막았어요)'};
+  if(hp[0]==='얼굴'&&S.helmLeft>0){S.helmLeft--;const v=$('#gearV');if(v)v.textContent=gearText();return{d:0,note:' (특수 헬멧이 막았어요 · 남은 '+S.helmLeft+'번)'};}
+  return{d:hp[4],note:''};
+}
 /* ---- first-person view: my rifle and gloved hands in the lower right, drawn over the scene (own camera, own depth)
    while I'm up out of cover looking with the naked eye; it sinks out of view as I duck ---- */
 const vmScene=new THREE.Scene(),vmCam=new THREE.PerspectiveCamera(50,1,.01,10);
@@ -1640,7 +1718,7 @@ function buildVM(){
   const T=env?env.T:TIMES.dusk;
   vmScene.add(new THREE.HemisphereLight(T.hemiS,T.hemiG,T.hemiI*1.15));
   const dl=new THREE.DirectionalLight(T.sun,Math.max(.45,T.sunI));dl.position.set(-1.2,2,.8);vmScene.add(dl);
-  const g=new THREE.Group();g.add(makeGun(opts.gun));
+  const g=new THREE.Group();g.add(makeGun(opts.gun,OWN.scope));
   const sleeve=opts.hero==='f'?new THREE.MeshLambertMaterial({map:camoTex}):new THREE.MeshPhongMaterial({color:0x2e1f15,shininess:35,specular:0x2a2018});
   const glove=new THREE.MeshPhongMaterial({color:0x18191b,shininess:14,specular:0x222222}),V3=(x,y,z)=>new THREE.Vector3(x,y,z);
   const blob=(sx,sy,sz,x,y,z)=>{const o=new THREE.Mesh(new THREE.SphereGeometry(1,16,12),glove);o.scale.set(sx,sy,sz);o.position.set(x,y,z);g.add(o);};
@@ -1650,11 +1728,11 @@ function buildVM(){
   /* left hand cradling the handguard from below, fingers up the far side, thumb on the near side */
   blob(.042,.03,.058,0,-.036,.66);blob(.01,.026,.05,.036,-.012,.66);blob(.01,.02,.03,-.034,-.01,.645);
   g.add(cylBetween(V3(.01,-.06,.63),V3(.08,-.17,.55),.031,.035,glove));g.add(cylBetween(V3(.075,-.16,.56),V3(.27,-.46,.36),.042,.05,sleeve));
-  vmScene.add(g);vm={g,hero:opts.hero,gun:opts.gun};
+  vmScene.add(g);vm={g,hero:opts.hero,gun:opts.gun,hd:OWN.scope};
 }
 function updVM(){
   if(!S.running||S.cine||S.over||S.mode!=='eye')return false;
-  if(!vm||vm.hero!==opts.hero||vm.gun!==opts.gun)buildVM();
+  if(!vm||vm.hero!==opts.hero||vm.gun!==opts.gun||vm.hd!==OWN.scope)buildVM();
   const u=clamp((S.eyeY-eyeCover())/(eyeAim()-eyeCover()),0,1);if(u<.03)return false;
   const G=gun(),rl=S.reload>0?Math.sin(Math.PI*(1-S.reload/G.reload)):0,br=.006*Math.sin(TAU*S.breathPh)*S.breathAmp;
   vm.g.position.set(VM_POS[0],VM_POS[1]-.45*(1-u)-.03*rl,VM_POS[2]+S.recoil*6);
@@ -1670,7 +1748,7 @@ function makeHuman(space,layer,M){
   root.updateMatrixWorld(true);
   const rest=new Map();root.traverse(o=>{if(o.isBone)rest.set(o,o.quaternion.clone());});
   const d=(a,b)=>wp(a).distanceTo(wp(b));
-  const H={root,B,rest,space,pelRest:B.pelvis.position.clone(),la:[d(B.upperarm_l,B.lowerarm_l),d(B.lowerarm_l,B.hand_l)],ll:[d(B.thigh_l,B.calf_l),d(B.calf_l,B.foot_l)],rifle:M.hero?makeGun(opts.gun):makeRifle(),bino:makeBino()};
+  const H={root,B,rest,space,pelRest:B.pelvis.position.clone(),la:[d(B.upperarm_l,B.lowerarm_l),d(B.lowerarm_l,B.hand_l)],ll:[d(B.thigh_l,B.calf_l),d(B.calf_l,B.foot_l)],rifle:M.hero?makeGun(opts.gun,OWN.scope):makeRifle(),bino:makeBino()};
   space.add(H.rifle,H.bino);
   if(!M.hero)addGear(H);   /* enemy soldiers get helmet, vest and pack; heroes carry their own gear in the model */
   if(layer)[root,H.rifle,H.bino].forEach(g=>g.traverse(o=>o.layers.set(layer)));
@@ -1695,11 +1773,33 @@ function attachEnemy(e){
   poseHuman(e.H,1,e.pitch,0,e.seed,0);
   e.torso=wp(e.H.B.spine_02);e.head=wp(e.H.B.head).add(new THREE.Vector3(0,.1,0));
 }
+/* the armour I bought, worn by my sniper: a coyote plate carrier with pouches and shoulder straps, a ballistic helmet with
+   side rails, a night-vision mount and a smoked face shield */
+const VEST=new THREE.MeshPhongMaterial({color:0x8c7653,shininess:8}),VEST2=new THREE.MeshPhongMaterial({color:0x5e5038,shininess:6}),
+      HELM2=new THREE.MeshPhongMaterial({color:0x3e4136,shininess:22,specular:0x333333}),VISOR=new THREE.MeshPhongMaterial({color:0x101820,shininess:120,specular:0xffffff,transparent:true,opacity:.72});
+function heroGear(H){
+  if(!H||!H.B||!(OWN.vest||OWN.helmet))return;const B=H.B,sp=H.space;sp.updateMatrixWorld(true);H.root.updateMatrixWorld(true);H.gear=[];
+  const put=(bone,mesh,x,y,z,sx,sy,sz)=>{if(!bone)return;const p=sp.worldToLocal(wp(bone));mesh.position.set(p.x+x,p.y+y,p.z+z);if(sx)mesh.scale.set(sx,sy,sz);sp.add(mesh);mesh.updateMatrixWorld(true);bone.attach(mesh);mesh.layers.set(1);H.gear.push(mesh);};
+  const bx=(w,h,d,m)=>new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);
+  /* the plates sit on the chest and back of this model: measured from the skinned body's extent round the chest bone */
+  /* the chest is between the chest bone and the neck: measure the body's front and back there so the plates sit on it */
+  const c3=sp.worldToLocal(wp(B.spine_03)),cn=sp.worldToLocal(wp(B.neck_01||B.head)),CY=(cn.y-c3.y)*.42,CZ=(cn.z-c3.z)*.42;
+  let F0=.15,B0=-.15;{const cy=c3.y+CY,cz=c3.z+CZ;let mx=-1,mn=1;H.root.traverse(o=>{if(!o.isSkinnedMesh)return;const pa=o.geometry.attributes.position,v=new THREE.Vector3();for(let i=0;i<pa.count;i+=5){v.fromBufferAttribute(pa,i);if(o.boneTransform)o.boneTransform(i,v);o.localToWorld(v);const q=sp.worldToLocal(v);if(Math.abs(q.y-cy)<.07&&Math.abs(q.x-c3.x)<.08){mx=Math.max(mx,q.z-cz);mn=Math.min(mn,q.z-cz);}}});if(mx>0&&mx<.3)F0=mx+.025;if(mn<0&&mn>-.3)B0=mn-.025;H.gearDbg={F0,B0};}
+  const putC=(mesh,x,y,z)=>put(B.spine_03,mesh,x,y+.06+CY,z+CZ);   /* offsets from the chest centre */
+  if(OWN.vest){putC(bx(.34,.36,.05,VEST),0,-.06,F0);putC(bx(.34,.36,.05,VEST),0,-.06,B0);   /* front and back plates */
+    for(const s of [-1,1])putC(bx(.05,.2,F0-B0,VEST2),s*.18,-.14,(F0+B0)/2);   /* cummerbund */
+    for(const x of [-.11,0,.11])putC(bx(.09,.11,.05,VEST2),x,-.17,F0+.045);for(const s of [-1,1])putC(bx(.07,.04,F0-B0,VEST2),s*.11,.13,(F0+B0)/2);
+    for(let k=0;k<4;k++)putC(bx(.3,.008,.004,VEST2),0,-.12+k*.05,F0+.027);}
+  if(OWN.helmet){put(B.head,new THREE.Mesh(new THREE.SphereGeometry(.15,18,10,0,TAU,0,Math.PI*.55),HELM2),0,.095,-.01,1,.95,1.1);
+    for(const s of [-1,1])put(B.head,bx(.012,.03,.12,HELM2),s*.15,.08,0);put(B.head,bx(.05,.04,.03,VEST2),0,.17,.14);
+    put(B.head,new THREE.Mesh(new THREE.SphereGeometry(.16,18,8,-Math.PI*.42,Math.PI*.84,Math.PI*.42,Math.PI*.3),VISOR),0,.03,.02);}
+}
 function attachAvatar(){
   const hm=HEROES[opts.hero]&&HEROES[opts.hero].model;
   if(!avatar||!hm)return;
-  if(avatar.H){if(avatar.hero===opts.hero&&avatar.gun===opts.gun)return;avatar.space.remove(avatar.H.root,avatar.H.rifle,avatar.H.bino);avatar.H=null;}
-  avatar.H=makeHuman(avatar.space,1,hm);avatar.hero=opts.hero;avatar.gun=opts.gun;
+  const gk=''+OWN.vest+OWN.helmet+OWN.scope;
+  if(avatar.H){if(avatar.hero===opts.hero&&avatar.gun===opts.gun&&avatar.gk===gk)return;avatar.space.remove(avatar.H.root,avatar.H.rifle,avatar.H.bino);(avatar.H.gear||[]).forEach(m=>m.parent&&m.parent.remove(m));avatar.H=null;}
+  avatar.H=makeHuman(avatar.space,1,hm);avatar.hero=opts.hero;avatar.gun=opts.gun;avatar.gk=gk;heroGear(avatar.H);
   avatar.prims.forEach(p=>p.visible=!avatar.H);
 }
 function rotWorld(bone,axis,ang){
@@ -2030,10 +2130,10 @@ function endCine(){
   if(C.after){C.after();return;}
   if(!S.running)return;
   $('#hud').hidden=false;
-  if(C.kind==='kill'){toast('적 '+C.e.num+' '+C.part+' 명중 · 제거 · '+Math.round(C.dist)+'m');radio('제거 · 남은 '+enemies.filter(o=>o.alive).length,'kill',true);}
+  if(C.kind==='kill'){toast('적 '+C.e.num+' '+C.part+' 명중 · 제거 · '+Math.round(C.dist)+'m · +'+(C.pts||0)+'점');radio('제거 · 남은 '+enemies.filter(o=>o.alive).length,'kill',true);}
   else if(C.kind==='wound'){   /* not lethal: the enemy ducks out of sight and turns up elsewhere in its building */
     C.e.inner.rotation.set(0,0,0);
-    toast('적 '+C.e.num+' '+C.part+' 명중 · 치명상 아님 · 적이 숨어서 자리를 옮겨요');radio('부상 · 이동','wound',true,'적'+C.e.num+' '+C.part);
+    toast('적 '+C.e.num+' '+C.part+' 명중 · +'+(C.pts||0)+'점 · 치명상 아님 · 적이 숨어서 자리를 옮겨요');radio('부상 · 이동','wound',true,'적'+C.e.num+' '+C.part);
     later(.7,()=>enemyEvade(C.e,true));
   }else if(C.kind==='miss')markImpact(C.rec,C.rec.at);
 }
@@ -2098,7 +2198,7 @@ function drawCineOverlay(){
   c.fillText(head,x0,bh/2+6);
   const w0=c.measureText(head).width;
   c.font='600 15px '+FONT;c.fillStyle='#f3efe6';
-  const D=Math.round(C.D)+'m',hitInfo={death:(C.part?C.part+' ':'')+'명중 · '+D+' 거리에서',kill:C.part+' 명중 · 적 '+(C.e&&C.e.num)+' 제거 · '+D,wound:C.part+' 명중 · 적 '+(C.e&&C.e.num)+' 치명상 아님',miss:C.impact?'빗나감'+(C.note?' · '+C.note:''):'빗나감 · 탄이 멀리 날아갔어요'}[C.kind];
+  const D=Math.round(C.D)+'m',hitInfo={death:(C.part?C.part+' ':'')+'명중 · '+D+' 거리에서',kill:C.part+' 명중 · 적 '+(C.e&&C.e.num)+' 제거 · '+D+(C.pts?' · +'+C.pts+'점':''),wound:C.part+' 명중 · 적 '+(C.e&&C.e.num)+' 치명상 아님'+(C.pts?' · +'+C.pts+'점':''),miss:C.impact?'빗나감'+(C.note?' · '+C.note:''):'빗나감 · 탄이 멀리 날아갔어요'}[C.kind];
   const info=C.phase==='shooter'?'적 '+C.e.num+' · '+D+' 떨어진 '+(C.e.bld.lm?C.e.bld.name:'건물 '+(C.e.level>=2?'창문':'옥상'))+'에서 발사':C.phase==='muzzle'?'발사 · '+gun().name+' · 탄속 '+gun().v0+'m/s':C.phase==='scope'?(C.kind==='death'?'적 '+C.e.num+' 스코프 시점':'내 스코프 시점 · 시간 정지'):C.phase==='fly'?(C.kind==='death'?'슬로모션 · 나에게 날아오는 탄 · '+D:'시간 정지 · 슬로모션 · '+D):C.phase==='incoming'?'적 '+C.e.num+'의 건물에서 날아온 탄 · '+D:hitInfo;
   c.fillText(info,x0+w0+14,bh/2+6);
   if(C.kind!=='death'){c.textAlign='right';c.font='500 13px '+FONT;c.fillStyle='rgba(243,239,230,.7)';c.fillText('화면을 누르면 건너뛰기',W-16,H-bh/2+5);}
@@ -2159,9 +2259,10 @@ function shotCam(sh){
   const from=sh.pts[0],to=sh.at||sh.pts[sh.pts.length-1];
   if(sh.hit){
     const e=sh.hit.e,pt=sh.hit.part;
-    if(pt.k==='head'||pt.k==='chest'){kill(e,pt.k==='head',from,to,{path:sh.pts,part:pt.n,bone:pt.bone});return;}
+    const pts=award(pt.k);
+    if(pt.k==='head'||pt.k==='chest'){kill(e,pt.k==='head',from,to,{path:sh.pts,part:pt.n,bone:pt.bone,pts});return;}
     e.wounds++;S.hits++;
-    startCine('wound',{from,to,e,dist:e.dist,path:sh.pts,part:pt.n,bone:pt.bone});return;
+    startCine('wound',{from,to,e,dist:e.dist,path:sh.pts,part:pt.n,bone:pt.bone,pts});return;
   }
   startCine('miss',{from,to,e:sh.near?sh.near.e:null,dist:from.distanceTo(to),path:sh.pts,impact:!!sh.at,note:missNote(sh),rec:sh});
 }
@@ -2190,7 +2291,7 @@ function updBullets(dt){
       if(d<10&&(!b.near||d<b.near.d))b.near={e,d,off:q.sub(e.torso)};
     }
     if(!hitE&&(best<L||b.life>3))markImpact(b,best<L?p0.clone().addScaledVector(seg,best):null);
-    if(hitE){kill(hitE,head,b.start,p0.clone().addScaledVector(seg,best));drop(b.spr);bullets.splice(i,1);}
+    if(hitE){const pts=award(head?'head':'chest');kill(hitE,head,b.start,p0.clone().addScaledVector(seg,best),{pts});drop(b.spr);bullets.splice(i,1);}
     else if(best<L){puff(p0.clone().addScaledVector(seg,best),0xd2c6b0,.6,3.4,1.4);drop(b.spr);bullets.splice(i,1);}
     else if(b.life>3){drop(b.spr);bullets.splice(i,1);}
   }
@@ -2390,6 +2491,7 @@ function applyCamera(dt){
   camera.rotation.set(S.pitch+sp*sc+S.recoil+(Math.random()-.5)*S.shake,S.yaw+sy*sc+(Math.random()-.5)*S.shake,0);
 }
 function render(dt){
+  setIR(!!(OWN.ir&&S.running&&!S.cine&&!S.show&&S.mode==='bino'));
   poseAll(dt);
   if(S.cine){renderCine();return;}
   if(S.show){renderShow();return;}
@@ -2411,7 +2513,7 @@ function render(dt){
   renderer.render(scene,camera);
   if(updVM()){renderer.autoClear=false;renderer.clearDepth();renderer.render(vmScene,vmCam);renderer.autoClear=true;}
   renderPov();
-  drawOverlay();
+  drawOverlay();drawOptics();
 }
 function renderPov(){
   const P=S.pov;if(!S.running||!P)return;
@@ -2981,7 +3083,9 @@ function startGame(){
   audioInit();keepAwake();spotterReset();$('#monLines').innerHTML='';$('#mon').hidden=!(HP.on&&HP.comms&&HP.out==='text');$('#bodyHits').innerHTML='';$('#bodyRow').hidden=true;clearBlood();musicApply();buildWorld((Math.random()*1e9)|0);S=fresh();S.running=true;
   syncT();
   if(NEAR()){LIM.bino=[2,20];LIM.scope=[4,60];S.mags.bino=6;S.mags.scope=30;S.zero=100;}
-  else{LIM.bino=[2,30];LIM.scope=[4,90];}S.yaw=(Math.random()-.5)*1.2;updateFov();   /* start facing out over the parapet */
+  else{LIM.bino=[2,30];LIM.scope=[4,90];}if(OWN.scope)LIM.scope=[LIM.scope[0],LIM.scope[1]*2];   /* ATLAS HD: twice the magnification */
+  S.score=0;S.helmLeft=OWN.helmet?2:0;$('#scV').textContent='0';$('#gearV').textContent=gearText();setIR(false);
+  S.yaw=(Math.random()-.5)*1.2;updateFov();   /* start facing out over the parapet */
   $('#start').hidden=true;$('#end').hidden=true;$('#hud').hidden=false;syncHud();
   startShow();
 }
@@ -3002,12 +3106,14 @@ function endGame(win){
   if(win)radio('임무 완료','end',true);
   if(S.cine){S.cine=null;if(bulletMesh)scene.remove(bulletMesh);}
   const secs=Math.round(S.time),acc=S.shots?Math.round(S.hits/S.shots*100):0;
-  S.running=false;S.holding=false;S.mode='eye';updateFov();setAmb(0);
+  S.running=false;S.holding=false;S.mode='eye';updateFov();setAmb(0);setIR(false);
   $('#hud').hidden=true;$('#end').hidden=false;
+  $('#endPtsL').textContent='이번 작전 · 보유 '+PTS.toLocaleString()+'점';$('#endPts').textContent='+'+(S.score||0).toLocaleString()+'점';showPts();
+  if(win&&!window.__noShop)setTimeout(()=>{if(!$('#end').hidden)openMarket('레벨 '+lvNow+' 완료! 다음 작전 전에 장비를 사세요.');},900);   /* level up: the market opens */
   const lvNow=LEVEL;if(win){LEVEL++;saveLevel();}showLevel();
   $('#endT').textContent=win?'레벨 '+lvNow+' 완료':'전사 · 레벨 '+lvNow;
   $('#again').textContent=win?'레벨 '+LEVEL+' 시작':'레벨 '+LEVEL+' 다시 도전';
-  $('#endS').textContent=(NEAR()?'근거리 · ':'장거리 · ')+(win?'적 스나이퍼 '+enemies.length+'명을 모두 제거했어요. 다음은 적 '+levelRules(LEVEL).n+'명, 노출 '+levelRules(LEVEL).aim+'초면 조준당해요.':'적 스나이퍼에게 위치를 들켰어요.')+' '+city().name+' · '+{day:'낮',dusk:'석양',night:'밤'}[opts.time]+' · '+(WEATHER[opts.weather]||WEATHER.clear).name;
+  $('#endS').textContent=(NEAR()?'근거리 · ':'장거리 · ')+(win?'적 스나이퍼 '+enemies.length+'명을 모두 제거했어요. 다음은 적 '+levelRules(LEVEL).n+'명, 노출 '+levelRules(LEVEL).aim+'초면 조준당해요.':'적 스나이퍼에게 위치를 들켰어요.')+' '+city().name+' · '+{dusk:'석양',night:'밤'}[opts.time]+' · '+(WEATHER[opts.weather]||WEATHER.clear).name;
   const st=[[Math.floor(secs/60)+':'+String(secs%60).padStart(2,'0'),'작전 시간'],[S.hits+' / '+S.shots,'명중 / 발사'],[acc+'%','명중률'],[S.heads,'헤드샷'],[S.longest?Math.round(S.longest)+'m':'-','최장 거리'],[enemies.filter(e=>!e.alive).length+' / '+enemies.length,'제거']];
   $('#stats').innerHTML=st.map(([v,l])=>`<div><b>${v}</b><span>${l}</span></div>`).join('');
   /* best records, kept in this browser */
@@ -3031,13 +3137,122 @@ function showMenu(){setAmb(0);S.running=false;S.holding=false;S.mode='eye';updat
 
 function syncOpts(){document.querySelectorAll('.seg').forEach(seg=>seg.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(opts[seg.dataset.k]===b.dataset.v))));$('#gauge').checked=opts.gauge;
   document.querySelectorAll('.hero').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.h===opts.hero)));
-  document.querySelectorAll('.gun').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.g===opts.gun)));
+  if(!OWN[opts.gun])opts.gun='bolt';
+  document.querySelectorAll('.gun').forEach(b=>{const G=GUNS[b.dataset.g],lk=!OWN[b.dataset.g];b.setAttribute('aria-pressed',String(b.dataset.g===opts.gun));b.classList.toggle('lock',lk);
+    b.querySelector('small').innerHTML=G.kind+'<br>'+G.note+(lk?'<br><em>🔒 마켓 '+(SHOP.find(q=>q.k===b.dataset.g)||{price:500}).price+'점</em>':'');});
+  showPts();
   $('#start .sub').textContent=city().sub+' · 프로토타입 0.1';
   $('#rangeNote').textContent=NEAR()?'근거리: 적이 55~190m 안에 있어 스코프로 전신이 보여요. 대신 가까운 적일수록 조금 더 빨리 조준하고 쏴요(거리가 절반이면 25% 빨라요).':'장거리: 적이 200~800m 밖에 있어요. 조준·사격 시간은 레벨대로예요.';}
 document.querySelectorAll('.gun').forEach(b=>b.addEventListener('click',()=>{
+  if(!OWN[b.dataset.g]){openMarket('이 총은 마켓에서 살 수 있어요.');return;}
   opts.gun=b.dataset.g;try{localStorage.setItem('sniperDuel.gun',opts.gun);}catch(e){}
   syncOpts();attachAvatar();vm=null;
 }));
+function showPts(){const v=$('#ptsV');if(v)v.textContent=PTS.toLocaleString()+'점';}
+/* the market: six items at 500 points; what I can't afford yet is blurred, with how many points are still missing */
+let mkImg={};
+function gunImage(type,hd){
+  const key=type+(hd?'h':'');if(mkImg[key])return mkImg[key];
+  let r;try{r=new THREE.WebGLRenderer({antialias:true,alpha:true,preserveDrawingBuffer:true});}catch(e){return null;}
+  r.setPixelRatio(1);r.setSize(600,300);
+  const sc=new THREE.Scene();sc.add(new THREE.HemisphereLight(0xe8eef8,0x3a3530,1.05));const dl=new THREE.DirectionalLight(0xffffff,.9);dl.position.set(.5,1,2);sc.add(dl);const rl=new THREE.DirectionalLight(0xffc070,.5);rl.position.set(-1,.4,-1.5);sc.add(rl);
+  const cam=new THREE.PerspectiveCamera(22,2,.1,20);cam.position.set(.64,.1,1.5);cam.lookAt(.64,.02,0);
+  const g=makeGun(type,hd);g.rotation.set(0,Math.PI/2,.05);sc.add(g);r.render(sc,cam);
+  const c=document.createElement('canvas');c.width=600;c.height=300;c.getContext('2d').drawImage(r.domElement,0,0);r.dispose();try{r.forceContextLoss();}catch(e){}
+  return mkImg[key]=c;
+}
+/* item art drawn in 2D: infrared binoculars, the HD scope, the plate carrier, the helmet */
+function drawItem(c,k){
+  const x=c.getContext('2d'),W=c.width,H=c.height;x.clearRect(0,0,W,H);x.save();x.translate(W/2,H/2);
+  const grad=(y0,y1,a,b)=>{const g=x.createLinearGradient(0,y0,0,y1);g.addColorStop(0,a);g.addColorStop(1,b);return g;};
+  const rr=(px,py,w,h,r)=>{x.beginPath();if(x.roundRect)x.roundRect(px,py,w,h,r);else x.rect(px,py,w,h);};
+  if(k==='ir'){
+    for(const s of [-1,1]){x.save();x.translate(s*78,0);rr(-58,-62,116,124,26);x.fillStyle=grad(-62,62,'#3d434b','#14171b');x.fill();x.strokeStyle='rgba(255,255,255,.18)';x.lineWidth=2;x.stroke();
+      for(let i=0;i<5;i++){x.fillStyle='rgba(0,0,0,.35)';x.fillRect(-58,-40+i*18,116,5);}
+      x.beginPath();x.arc(0,8,40,0,TAU);x.fillStyle='#0b0d10';x.fill();const lg=x.createRadialGradient(-10,-4,4,0,8,36);lg.addColorStop(0,'#c8ffd8');lg.addColorStop(.35,'#38ff88');lg.addColorStop(1,'#04361a');x.beginPath();x.arc(0,8,34,0,TAU);x.fillStyle=lg;x.fill();
+      x.shadowColor='#3dff8a';x.shadowBlur=24;x.beginPath();x.arc(0,8,34,0,TAU);x.strokeStyle='rgba(120,255,170,.8)';x.lineWidth=2;x.stroke();x.restore();}
+    rr(-26,-30,52,44,10);x.fillStyle='#22262b';x.fill();x.fillStyle='#ff6a1a';x.font='900 22px system-ui';x.textAlign='center';x.fillText('IR',0,0);
+  }else if(k==='scope'){
+    x.rotate(-.06);rr(-230,-24,460,48,24);x.fillStyle=grad(-24,24,'#4a5058','#0f1114');x.fill();
+    x.beginPath();x.moveTo(140,-26);x.lineTo(230,-58);x.lineTo(230,58);x.lineTo(140,26);x.closePath();x.fillStyle=grad(-58,58,'#3c4249','#0d0f12');x.fill();
+    x.beginPath();x.ellipse(232,0,14,58,0,0,TAU);const lg=x.createRadialGradient(228,-14,4,232,0,58);lg.addColorStop(0,'#a8e0ff');lg.addColorStop(.4,'#2e6ea8');lg.addColorStop(1,'#061626');x.fillStyle=lg;x.fill();
+    x.beginPath();x.moveTo(-150,-24);x.lineTo(-230,-40);x.lineTo(-230,40);x.lineTo(-150,24);x.closePath();x.fillStyle=grad(-40,40,'#40464d','#101215');x.fill();
+    rr(-30,-74,60,50,8);x.fillStyle=grad(-74,-24,'#2b3036','#121417');x.fill();for(let i=0;i<9;i++){x.fillStyle='rgba(255,255,255,.12)';x.fillRect(-28+i*6.5,-72,2,46);}
+    x.shadowColor='#3dff8a';x.shadowBlur=18;rr(-34,-80,68,8,4);x.fillStyle='#3dff8a';x.fill();x.shadowBlur=0;
+    rr(-90,-14,40,28,6);x.fillStyle='#ff6a1a';x.fill();x.fillStyle='#fff';x.font='800 15px system-ui';x.textAlign='left';x.fillText('ATLAS HD',-130,52);
+    x.fillStyle='#ffb020';x.font='900 26px system-ui';x.fillText('x2',150,-70);
+  }else if(k==='vest'){
+    x.fillStyle=grad(-120,120,'#a68d63','#5e4e34');x.beginPath();x.moveTo(-100,-90);x.lineTo(-60,-120);x.lineTo(-30,-120);x.quadraticCurveTo(0,-80,30,-120);x.lineTo(60,-120);x.lineTo(100,-90);x.lineTo(110,90);x.quadraticCurveTo(0,120,-110,90);x.closePath();x.fill();
+    x.strokeStyle='rgba(0,0,0,.35)';x.lineWidth=3;x.stroke();
+    x.fillStyle='rgba(0,0,0,.22)';for(let i=0;i<6;i++)x.fillRect(-92,-40+i*16,184,6);
+    for(const px of [-72,-24,24]){rr(px,30,48,56,6);x.fillStyle=grad(30,86,'#94805a','#5a4a32');x.fill();x.strokeStyle='rgba(0,0,0,.4)';x.lineWidth=2;x.stroke();rr(px+4,30,40,12,4);x.fillStyle='rgba(0,0,0,.25)';x.fill();}
+    rr(-34,-70,68,40,6);x.fillStyle='#22262b';x.fill();x.fillStyle='#ffb020';x.font='900 24px system-ui';x.textAlign='center';x.fillText('IV',0,-41);
+  }else if(k==='helmet'){
+    x.translate(0,20);const hg=x.createRadialGradient(-40,-90,10,0,-30,150);hg.addColorStop(0,'#6d7262');hg.addColorStop(1,'#1e201b');
+    x.beginPath();x.moveTo(-130,20);x.quadraticCurveTo(-140,-120,0,-128);x.quadraticCurveTo(140,-120,130,20);x.lineTo(96,20);x.lineTo(88,-6);x.lineTo(-88,-6);x.lineTo(-96,20);x.closePath();x.fillStyle=hg;x.fill();
+    x.fillStyle='#2b2e27';for(const s of [-1,1])rr(s*118-8,-40,16,46,4),x.fill();
+    rr(-20,-124,40,26,6);x.fillStyle='#14161a';x.fill();rr(-10,-140,20,18,4);x.fillStyle='#2b2e27';x.fill();
+    x.beginPath();x.moveTo(-92,-8);x.quadraticCurveTo(0,-26,92,-8);x.quadraticCurveTo(100,70,0,92);x.quadraticCurveTo(-100,70,-92,-8);const vg=x.createLinearGradient(-90,-20,80,90);vg.addColorStop(0,'rgba(120,160,200,.85)');vg.addColorStop(.45,'rgba(20,32,44,.9)');vg.addColorStop(1,'rgba(6,10,14,.95)');x.fillStyle=vg;x.fill();
+    x.strokeStyle='rgba(255,255,255,.35)';x.lineWidth=2;x.stroke();x.beginPath();x.moveTo(-60,4);x.quadraticCurveTo(-30,-4,-10,30);x.strokeStyle='rgba(255,255,255,.55)';x.lineWidth=4;x.stroke();
+  }
+  x.restore();
+}
+let mkFrom=null;
+function openMarket(msg){
+  mkFrom=!$('#end').hidden?'end':'start';$('#start').hidden=true;$('#end').hidden=true;$('#market').hidden=false;
+  if(msg)$('#mkSub').textContent=msg;else $('#mkSub').textContent='작전에서 모은 포인트로 장비를 사요. 산 장비는 다음 작전부터 계속 써요.';
+  renderMarket();
+}
+function renderMarket(){
+  $('#mkPts').textContent=PTS.toLocaleString()+'점';
+  const grid=$('#mkGrid');grid.innerHTML='';let sec='';
+  const all=[{k:'bolt',sec:'총',name:'레인저 M7',price:0,desc:'1단계 기본 볼트액션. 처음부터 가지고 있어요.',gun:true}].concat(SHOP);
+  for(const it of all){
+    if(it.sec!==sec){sec=it.sec;const h=document.createElement('div');h.className='mkSec';h.textContent=sec;grid.append(h);}
+    const own=!!OWN[it.k],req=it.req&&!OWN[it.req],poor=!own&&!req&&PTS<it.price,d=document.createElement('div');
+    d.className='mk'+(own?' own':'')+(req?' req':'')+(poor?' poor':'');
+    const cv2=document.createElement('canvas');cv2.width=600;cv2.height=300;d.append(cv2);
+    if(it.gun){const im=gunImage(it.k,OWN.scope);if(im)cv2.getContext('2d').drawImage(im,0,0);}else drawItem(cv2,it.k);
+    const G=GUNS[it.k];
+    const stat=G?'<div class="mkS">'+[['탄속',(G.v0-700)/320],['장전',(2.4-G.reload)/1.6],['바람',(1.3-G.wind)/.85]].map(([n,v])=>`<span>${n}</span><i><u style="width:${Math.round(clamp(v,.08,1)*100)}%"></u></i>`).join('')+'</div>':'';
+    d.insertAdjacentHTML('beforeend',`<div class="mkB"><b>${it.name}</b><small>${it.desc}</small>${stat}</div>`);
+    const f=document.createElement('div');f.className='mkF';
+    f.innerHTML=`<span class="tag">${own?'보유':it.price.toLocaleString()+'점'}</span>`;
+    const btn=document.createElement('button');
+    if(own&&it.gun){btn.textContent=opts.gun===it.k?'장착 중':'장착';btn.className=opts.gun===it.k?'on':'';btn.onclick=()=>{opts.gun=it.k;try{localStorage.setItem('sniperDuel.gun',opts.gun);}catch(e){}syncOpts();attachAvatar();vm=null;renderMarket();};}
+    else if(own){btn.textContent='적용 중';btn.className='on';}
+    else{btn.textContent='구매';btn.onclick=()=>buy(it);}
+    f.append(btn);d.append(f);
+    const L=document.createElement('div');L.className='mkL';L.textContent=req?'🔒 '+(SHOP.find(q=>q.k===it.req)||{}).name+' 먼저 구매':'🔒 '+(it.price-PTS).toLocaleString()+'점 더 필요';d.append(L);
+    grid.append(d);
+  }
+}
+function buy(it){
+  if(OWN[it.k]||PTS<it.price||(it.req&&!OWN[it.req]))return;
+  PTS-=it.price;OWN[it.k]=true;saveShop();
+  if(it.gun){opts.gun=it.k;try{localStorage.setItem('sniperDuel.gun',opts.gun);}catch(e){}}
+  attachAvatar();vm=null;mkImg={};syncOpts();renderMarket();showPts();
+  const e=$('#endPtsL');if(e)e.textContent='이번 작전 · 보유 '+PTS.toLocaleString()+'점';
+  toast(it.name+' 구매 완료'+(it.gun?' · 장착했어요':''));
+}
+$('#mkClose').addEventListener('click',()=>{$('#market').hidden=true;$((mkFrom==='end')?'#end':'#start').hidden=false;syncOpts();});
+$('#shopOpen').addEventListener('click',()=>openMarket());
+$('#shopOpen2').addEventListener('click',()=>openMarket());
+/* infrared binoculars: the view turns bright and grey, enemy bodies glow white-hot */
+let irOn=false;const IRM=new Map();
+function setIR(on){
+  if(on===irOn)return;irOn=on;cv.style.filter=on?'grayscale(1) brightness(2.1) contrast(1.35)':'';
+  for(const e of enemies)e.inner.traverse(o=>{if(!o.material)return;for(const m of [].concat(o.material)){if(!m.emissive)continue;
+    if(on){if(!IRM.has(m))IRM.set(m,[m.emissive.getHex(),m.emissiveIntensity]);m.emissive.setHex(0xffffff);m.emissiveIntensity=.85;}
+    else if(IRM.has(m)){const [h,i]=IRM.get(m);m.emissive.setHex(h);m.emissiveIntensity=i;}}});
+  if(!on)IRM.clear();
+}
+function drawOptics(){
+  const c=g2;
+  if(irOn){c.save();c.setTransform(DPR,0,0,DPR,0,0);c.fillStyle='rgba(120,255,170,.9)';c.font='800 13px "Noto Sans KR",system-ui';c.textAlign='center';c.fillText('IR-7 열상 · 적 체온 표시',W/2,H*.18);c.restore();}
+  if(OWN.scope&&S.mode==='scope'&&S.running&&!S.cine){c.save();c.setTransform(DPR,0,0,DPR,0,0);c.shadowColor='#3dff8a';c.shadowBlur=8;c.fillStyle='#4dff95';c.beginPath();c.arc(W/2,H/2,2.4,0,TAU);c.fill();
+    c.shadowBlur=0;c.font='700 12px system-ui';c.textAlign='center';c.fillStyle='rgba(120,255,170,.85)';c.fillText('ATLAS HD · 최대 x'+LIM.scope[1],W/2,H/2+Math.min(W,H)*.4);c.restore();}
+}
 /* card pictures: each rifle rendered once in profile by a small throwaway renderer */
 function drawGunCards(){
   let r;try{r=new THREE.WebGLRenderer({antialias:true,alpha:true,preserveDrawingBuffer:true});}catch(e){return;}
@@ -3158,7 +3373,7 @@ function boot(data){
   try{drawGunCards();}catch(e){}
 }
 document.addEventListener('visibilitychange',()=>{if(document.hidden)return;if(S.running)keepAwake();else checkUpdate();});
-window.__sd={parVisible:()=>!!(parMesh&&parMesh.visible),endShow,fitFall,fallAt,fallPts,wallPush,startShow,setLevel:n=>{LEVEL=n;saveLevel();showLevel();},getLevel:()=>LEVEL,rules:()=>({SAFE_T,FIRE_T,ENEMY_N}),covers:()=>COVERS,rinfo:()=>({calls:renderer.info.render.calls,tris:renderer.info.render.triangles}),signs:()=>SIGNS,signPos,concL,missPlan,markBodyMiss,sndGrunt,syncT,endGame,enemyEvade,fire,traceShot,enemyParts,shotCam,enemySpots,relocate,castRay,par,GX,GZ,rangeNow,getBX:()=>BX,camera,enemies,getS:()=>S,LIM,eSafe,eFire,setMag,setMode,kill,playerHit,model:()=>!!MODEL,HIT_PARTS,HP,radio,musicApply,curMusic:()=>MS&&MS.tr.n,openSheet,closeSheet,isPaused:()=>paused,spotter,VM_POS,VM_ROT,heroModel:k=>!!(HEROES[k]&&HEROES[k].model),avatar:()=>avatar,opts};
+window.__sd={shop:()=>({PTS,OWN}),setPts:n=>{PTS=n;saveShop();showPts();},setOwn:o=>{Object.assign(OWN,o);saveShop();attachAvatar();vm=null;syncOpts();},openMarket,award,hitDamage,isIR:()=>irOn,parVisible:()=>!!(parMesh&&parMesh.visible),endShow,fitFall,fallAt,fallPts,wallPush,startShow,setLevel:n=>{LEVEL=n;saveLevel();showLevel();},getLevel:()=>LEVEL,rules:()=>({SAFE_T,FIRE_T,ENEMY_N}),covers:()=>COVERS,rinfo:()=>({calls:renderer.info.render.calls,tris:renderer.info.render.triangles}),signs:()=>SIGNS,signPos,concL,missPlan,markBodyMiss,sndGrunt,syncT,endGame,enemyEvade,fire,traceShot,enemyParts,shotCam,enemySpots,relocate,castRay,par,GX,GZ,rangeNow,getBX:()=>BX,camera,enemies,getS:()=>S,LIM,eSafe,eFire,setMag,setMode,kill,playerHit,model:()=>!!MODEL,HIT_PARTS,HP,radio,musicApply,curMusic:()=>MS&&MS.tr.n,openSheet,closeSheet,isPaused:()=>paused,spotter,VM_POS,VM_ROT,heroModel:k=>!!(HEROES[k]&&HEROES[k].model),avatar:()=>avatar,opts};
 const hot=window.claude&&window.claude.hot;
 if(hot&&hot.snapshot)hot.snapshot(()=>({opts}));
 if(hot&&hot.ready)hot.ready(boot);else boot(hot&&hot.data||{});
