@@ -23,7 +23,6 @@
 <link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon-180.png">
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
 <title>스나이퍼 듀얼 뉴욕</title>
-
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
 <style>
@@ -70,6 +69,11 @@ html,body{height:100%;margin:0;background:#0b0d10;color:var(--ink);overflow:hidd
 #modes .b[data-m][aria-pressed=true]{background:var(--acc);color:#14110a;border-color:var(--acc)}
 #modes .b:disabled{opacity:.35}
 #modes .b{font-size:13px}
+/* bought optics: their own on/off buttons above the lens buttons */
+#optCtl{display:flex;gap:8px}#optCtl[hidden]{display:none}
+.ob{width:52px;height:52px;font-size:12.5px}.ob small{font-size:10px}
+.ob[aria-pressed=true]{background:#17703f;border-color:#4dff95;color:#fff;box-shadow:0 0 10px rgba(77,255,149,.45)}.ob[aria-pressed=true] small{color:#c9ffe0}
+.ob:disabled{opacity:.35}
 #zoom{position:fixed;left:calc(max(140px,50vw - 62vmin - 32px) + env(safe-area-inset-left,0px));top:calc(12px + env(safe-area-inset-top,0px));bottom:calc(86px + env(safe-area-inset-bottom,0px));width:68px;pointer-events:auto;touch-action:none;cursor:ns-resize}
 #ztrack{position:absolute;left:25px;top:14px;bottom:14px;width:18px;border-radius:9px;background:rgba(10,12,16,.62);border:1px solid rgba(255,176,32,.6);overflow:hidden}
 #zfill{position:absolute;left:0;right:0;bottom:0;background:rgba(255,176,32,.38)}
@@ -121,6 +125,8 @@ h1,h2{font:700 clamp(34px,6vw,48px)/1.05 "Noto Sans KR",system-ui;letter-spacing
 #market .panel{width:min(760px,100%)}
 .mkHead{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin-bottom:4px}
 .mkHead b{font:800 22px "Noto Sans KR",system-ui;color:var(--acc)}
+.mkMinus{position:absolute;right:0;top:100%;font:800 18px "Noto Sans KR",system-ui;color:#ff5a4a;animation:mkm 1.6s ease-out forwards;pointer-events:none;white-space:nowrap}
+@keyframes mkm{0%{opacity:0;transform:translateY(-6px)}15%{opacity:1}100%{opacity:0;transform:translateY(22px)}}
 .mkGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px;margin:12px 0 16px}
 .mkSec{grid-column:1/-1;font:700 13px "Noto Sans KR",system-ui;color:var(--dim);letter-spacing:.06em;margin-top:4px}
 .mk{position:relative;display:flex;flex-direction:column;border:1.5px solid var(--line);border-radius:14px;overflow:hidden;background:radial-gradient(120% 90% at 50% 0%,#2c323b,#121418)}
@@ -255,6 +261,7 @@ h1,h2{font:700 clamp(34px,6vw,48px)/1.05 "Noto Sans KR",system-ui;letter-spacing
   <div id="zoom" hidden><div id="ztrack"><i id="zfill"></i></div><div id="zknob"><b id="zval">x8</b></div></div>
   <button id="menuBtn" class="pill">메뉴</button>
   <div id="leftCtl">
+    <div id="optCtl" hidden><button id="irBtn" class="b ob" aria-pressed="false" hidden>열상<br><small>IR-7</small></button><button id="hdBtn" class="b ob" aria-pressed="false" hidden>HD<br><small id="hdV">x2</small></button></div>
     <div id="modes">
       <button class="b" data-m="bino">망원경</button>
       <button class="b" data-m="scope">스코프</button>
@@ -393,7 +400,7 @@ function syncT(){const live=enemies.filter(e=>e.alive);if(live.length){SAFE_T=Ma
 try{const c=localStorage.getItem('sniperDuel.city');if(c==='nyc'||c==='seoul'||c==='dubai'||c==='london')opts.city=c;}catch(e){}
 try{const h=localStorage.getItem('sniperDuel.hero');if(h==='m'||h==='f')opts.hero=h;const gn=localStorage.getItem('sniperDuel.gun');if(gn==='bolt'||gn==='supp'||gn==='heavy')opts.gun=gn;}catch(e){}
 /* auto-update: on the hosted copy, compare this build stamp with the file on the server and reload to the newest one */
-const BUILD='20261206-230947';
+const BUILD='20261207-004502';
 const checkUpdate=()=>{if(!/\.github\.io$/.test(location.hostname)||BUILD.indexOf('__')===0)return;
  fetch(location.pathname+'?_='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(t=>{const m=t.match(/const BUILD='([^']+)'/);if(!m||m[1]===BUILD||m[1].indexOf('__')===0)return;
   try{if(sessionStorage.getItem('sd_upd')===m[1])return;sessionStorage.setItem('sd_upd',m[1]);}catch(e){}location.replace(location.pathname+'?v='+m[1]);}).catch(()=>{});};
@@ -1804,8 +1811,8 @@ function award(k){const p=PART_PTS[k]||50;S.score=(S.score||0)+p;PTS+=p;saveShop
 const SHOP=[
   {k:'supp',sec:'총',name:'섀도우 S9',price:500,desc:'2단계 소음기 정밀소총. 일체형 소음기, 접이식 양각대, 레이저 모듈, 높인 뺨받침.',gun:true},
   {k:'heavy',sec:'총',name:'타이탄 50',price:500,req:'supp',desc:'3단계 대구경 대물저격총. 3구 머즐 브레이크, 대형 양각대와 후방 외다리, 레이저 거리측정기.',gun:true},
-  {k:'ir',sec:'광학',name:'적외선 망원경 IR-7',price:500,desc:'망원경으로 보면 밤에도 화면이 밝아지고, 적의 체온이 하얗게 빛나요(열상).'},
-  {k:'scope',sec:'광학',name:'고배율 스코프 ATLAS HD',price:500,desc:'최대 배율이 2배가 돼요(장거리 x180). 대구경 대물렌즈, 녹색 조명 레티클.'},
+  {k:'ir',sec:'광학',name:'적외선 망원경 IR-7',price:500,desc:'작전 중 [열상] 버튼으로 켜고 꺼요. 망원경·스코프로 보면 밤에도 밝아지고, 적의 체온이 하얗게 빛나요.'},
+  {k:'scope',sec:'광학',name:'고배율 스코프 ATLAS HD',price:500,desc:'작전 중 [HD] 버튼을 누르면 스코프 최대 배율이 2배(장거리 x180), 녹색 조명 레티클이 켜져요.'},
   {k:'vest',sec:'방어구',name:'강화 방탄조끼 IV',price:500,desc:'두꺼운 세라믹 판. 가슴에 4발까지 버텨요(5발째에 쓰러짐).'},
   {k:'helmet',sec:'방어구',name:'특수 헬멧 VANGUARD',price:500,desc:'방탄 안면 가리개 일체형. 작전마다 헤드샷 2발까지 막아요.'}];
 function gearText(){const g=[];if(OWN.vest)g.push('조끼');if(OWN.helmet)g.push('헬멧'+(S.helmLeft||0));return g.join('·');}
@@ -1886,8 +1893,50 @@ function attachEnemy(e){
    side rails, a night-vision mount and a smoked face shield */
 const VEST=new THREE.MeshPhongMaterial({color:0x8c7653,shininess:8}),VEST2=new THREE.MeshPhongMaterial({color:0x5e5038,shininess:6}),
       HELM2=new THREE.MeshPhongMaterial({color:0x3e4136,shininess:22,specular:0x333333}),VISOR=new THREE.MeshPhongMaterial({color:0x101820,shininess:120,specular:0xffffff,transparent:true,opacity:.72});
+/* a skin-tight shell cut from one of the character's own skinned meshes: the picked triangles, pushed out along the (welded)
+   surface normal by off(v) metres and bound to the same skeleton, so it bends with the body like real clothing.
+   pick(v) and off(v) see the vertex in the rest pose: {x,y,z} in metres (facing +z, the person's left at +x) and its main bone */
+function shellFrom(src,pick,off,mat,col,name){
+  const g=src.geometry;if(!g.index||!g.attributes.skinIndex)return null;
+  const pa=g.attributes.position,n=pa.count,ix=g.index.array,R=new Float32Array(n*3),V=new THREE.Vector3(),W=new THREE.Vector4(),Q=new THREE.Vector4(),vs=new Array(n);
+  for(let i=0;i<n;i++){V.fromBufferAttribute(pa,i).applyMatrix4(src.bindMatrix);R[i*3]=V.x;R[i*3+1]=V.y;R[i*3+2]=V.z;
+    W.fromBufferAttribute(g.attributes.skinWeight,i);Q.fromBufferAttribute(g.attributes.skinIndex,i);let bi=0,bw=-1;for(let k=0;k<4;k++){const w=W.getComponent(k);if(w>bw){bw=w;bi=Q.getComponent(k);}}
+    vs[i]={i,x:V.x,y:V.y,z:V.z,bone:src.skeleton.bones[bi].name};}
+  /* normals welded across UV seams (same position = same normal), so the shell has no cracks */
+  const key=i=>Math.round(R[i*3]*4000)+'_'+Math.round(R[i*3+1]*4000)+'_'+Math.round(R[i*3+2]*4000),acc=new Map(),K=new Array(n);
+  for(let i=0;i<n;i++)K[i]=key(i);
+  for(let t=0;t<ix.length;t+=3){const a=ix[t]*3,b=ix[t+1]*3,c=ix[t+2]*3;
+    const ux=R[b]-R[a],uy=R[b+1]-R[a+1],uz=R[b+2]-R[a+2],wx=R[c]-R[a],wy=R[c+1]-R[a+1],wz=R[c+2]-R[a+2],nx=uy*wz-uz*wy,ny=uz*wx-ux*wz,nz=ux*wy-uy*wx;
+    for(const v of [ix[t],ix[t+1],ix[t+2]]){const s=acc.get(K[v]);if(s){s[0]+=nx;s[1]+=ny;s[2]+=nz;}else acc.set(K[v],[nx,ny,nz]);}}
+  const keep=[];for(let t=0;t<ix.length;t+=3)if(pick(vs[ix[t]])&&pick(vs[ix[t+1]])&&pick(vs[ix[t+2]]))keep.push(ix[t],ix[t+1],ix[t+2]);
+  if(!keep.length)return null;
+  const map=new Map(),pos=[],si=[],sw=[],cl=[],idx=[],inv=src.bindMatrix.clone().invert();
+  for(const v of keep){let j=map.get(v);if(j===undefined){j=map.size;map.set(v,j);const s=acc.get(K[v]),l=Math.hypot(s[0],s[1],s[2])||1,o=off(vs[v]);
+      V.set(R[v*3]+s[0]/l*o,R[v*3+1]+s[1]/l*o,R[v*3+2]+s[2]/l*o).applyMatrix4(inv);pos.push(V.x,V.y,V.z);
+      W.fromBufferAttribute(g.attributes.skinWeight,v);Q.fromBufferAttribute(g.attributes.skinIndex,v);const ws=(W.x+W.y+W.z+W.w)||1;   /* weights may be stored as normalized integers: make them sum to 1 */
+      for(let k=0;k<4;k++){si.push(Q.getComponent(k));sw.push(W.getComponent(k)/ws);}
+      if(col){const c=col(vs[v]);cl.push(c.r,c.g,c.b);}}
+    idx.push(j);}
+  const ng=new THREE.BufferGeometry();ng.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));
+  ng.setAttribute('skinIndex',new THREE.Uint16BufferAttribute(si,4));ng.setAttribute('skinWeight',new THREE.Float32BufferAttribute(sw,4));
+  if(col)ng.setAttribute('color',new THREE.Float32BufferAttribute(cl,3));ng.setIndex(idx);ng.computeVertexNormals();
+  const m=new THREE.SkinnedMesh(ng,mat);m.name=name||'gearShell';m.frustumCulled=false;
+  m.position.copy(src.position);m.quaternion.copy(src.quaternion);m.scale.copy(src.scale);src.parent.add(m);m.bind(src.skeleton,src.bindMatrix);m.layers.mask=src.layers.mask;m.userData.cut=keep;
+  return m;
+}
+const BUZZ=new THREE.MeshLambertMaterial({vertexColors:true,skinning:true}),VESTS=new THREE.MeshPhongMaterial({vertexColors:true,skinning:true,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-4,shininess:6,specular:0x1a1712});
 function heroGear(H){
-  if(!H||!H.B||!(OWN.vest||OWN.helmet))return;const B=H.B,sp=H.space;sp.updateMatrixWorld(true);H.root.updateMatrixWorld(true);H.gear=[];
+  if(!H||!H.B)return;const B=H.B,sp=H.space;sp.updateMatrixWorld(true);H.root.updateMatrixWorld(true);H.gear=[];
+  /* no headgear unless the helmet was bought: Kane's built-in cap comes off, and a short buzz cut covers the scalp it hid */
+  const sk=[];H.root.traverse(o=>{if(/^hero_(cap|brim)/i.test(o.name))o.visible=false;if(o.isSkinnedMesh)sk.push(o);});
+  const body=sk.find(o=>/^Human$/.test(o.name))||sk.find(o=>/body/i.test(o.material&&o.material.name||'')),I=spotInfo(H);
+  const hasHair=sk.some(o=>/ponytail|long|bob|braid/i.test(o.name));
+  if(body&&I&&!hasHair){const E=I.E;
+    const hairY=z=>E.y+(z>.04?.052:z>-.035?.018+(z+.035)/.075*.034:-.045+(z+.09)/.055*.063);   /* hairline: high on the brow, over the ears, low at the nape */
+    const dz=v=>v.z-(E.z-.1);   /* depth from the middle of the head */
+    const m=shellFrom(body,v=>(v.bone==='head'||v.bone==='neck_01')&&v.y>hairY(dz(v))-(Math.abs(v.x-E.x)>.055&&dz(v)>-.04?.045:0)&&!(Math.abs(v.x-E.x)>.06&&dz(v)>-.02&&v.y<E.y+.008),v=>.0035,BUZZ,
+      v=>{const k=.11+.05*((Math.sin(v.x*900)*Math.sin(v.z*800+v.y*700)+1)/2);return{r:k*1.05,g:k*.86,b:k*.7};},'buzzCut');
+    if(m){H.gear.push(m);sk.forEach(o=>{if(/short0/i.test(o.name))o.visible=false;});}}   /* the old cut-off hair pieces under the cap go: the buzz cut replaces them */
   const put=(bone,mesh,x,y,z,sx,sy,sz)=>{if(!bone)return;const p=sp.worldToLocal(wp(bone));mesh.position.set(p.x+x,p.y+y,p.z+z);if(sx)mesh.scale.set(sx,sy,sz);sp.add(mesh);mesh.updateMatrixWorld(true);bone.attach(mesh);mesh.layers.set(1);H.gear.push(mesh);};
   const bx=(w,h,d,m)=>new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);
   /* the plates sit on the chest and back of this model: measured from the skinned body's extent round the chest bone */
@@ -1895,10 +1944,26 @@ function heroGear(H){
   const c3=sp.worldToLocal(wp(B.spine_03)),cn=sp.worldToLocal(wp(B.neck_01||B.head)),CY=(cn.y-c3.y)*.42,CZ=(cn.z-c3.z)*.42;
   let F0=.15,B0=-.15;{const cy=c3.y+CY,cz=c3.z+CZ;let mx=-1,mn=1;H.root.traverse(o=>{if(!o.isSkinnedMesh)return;const pa=o.geometry.attributes.position,v=new THREE.Vector3();for(let i=0;i<pa.count;i+=5){v.fromBufferAttribute(pa,i);if(o.boneTransform)o.boneTransform(i,v);o.localToWorld(v);const q=sp.worldToLocal(v);if(Math.abs(q.y-cy)<.07&&Math.abs(q.x-c3.x)<.08){mx=Math.max(mx,q.z-cz);mn=Math.min(mn,q.z-cz);}}});if(mx>0&&mx<.3)F0=mx+.025;if(mn<0&&mn>-.3)B0=mn-.025;H.gearDbg={F0,B0};}
   const putC=(mesh,x,y,z)=>put(B.spine_03,mesh,x,y+.06+CY,z+CZ);   /* offsets from the chest centre */
-  if(OWN.vest){putC(bx(.34,.36,.05,VEST),0,-.06,F0);putC(bx(.34,.36,.05,VEST),0,-.06,B0);   /* front and back plates */
-    for(const s of [-1,1])putC(bx(.05,.2,F0-B0,VEST2),s*.18,-.14,(F0+B0)/2);   /* cummerbund */
-    for(const x of [-.11,0,.11])putC(bx(.09,.11,.05,VEST2),x,-.17,F0+.045);for(const s of [-1,1])putC(bx(.07,.04,F0-B0,VEST2),s*.11,.13,(F0+B0)/2);
-    for(let k=0;k<4;k++)putC(bx(.3,.008,.004,VEST2),0,-.12+k*.05,F0+.027);}
+  /* the plate carrier is cut from the outermost torso clothing itself and worn over it: tight to the chest, waist and back,
+     shoulder straps up to the collar, armholes left open, plates a little thicker front and back, three low magazine pouches
+     and horizontal webbing on the front */
+  const cloth=sk.find(o=>/suit|shirt|jacket|top|uniform/i.test(o.name))||body;
+  if(OWN.vest&&cloth&&I){const bp=I.bp,top=(bp.neck_01||bp.head).y-.035,low=bp.spine_01.y+.01,arm=Math.abs((bp.upperarm_l||bp.clavicle_l).x)-.045;
+    const pl=v=>Math.abs(v.x)<.125&&v.y<top-.05,                                    /* plate area (front or back) */
+          pouch=v=>v.z>0&&v.y>low+.025&&v.y<low+.115&&[-.07,0,.07].some(c=>Math.abs(v.x-c)<.03),
+          strap=v=>Math.abs(v.x)>.065&&Math.abs(v.x)<.125;
+    const m=shellFrom(cloth,v=>!/arm|hand|thigh|calf|foot|head|neck|finger|thumb|index|middle|ring|pinky/i.test(v.bone)&&v.y>low&&Math.abs(v.x)<arm&&(v.y<top-.02||(strap(v)&&v.y<top+.045)),
+      v=>pouch(v)?.038:pl(v)?.024:.016,VESTS,
+      v=>{let r=.55,g=.46,b=.33;if(!pl(v)){r*=.82;g*=.82;b*=.82;}                     /* coyote; cummerbund a shade darker */
+        if(pouch(v)){const t=Math.abs(v.y-(low+.11))<.012;r*=t?.7:.95;g*=t?.7:.95;b*=t?.7:.95;}   /* pouch flaps */
+        else if(pl(v)&&v.z>0&&v.y<top-.08&&((v.y-low)*100%3.6)<.9){r*=.62;g*=.62;b*=.62;}     /* webbing rows */
+        if(Math.abs(Math.abs(v.x)-.125)<.007&&v.y<top-.05){r*=.6;g*=.6;b*=.6;}               /* plate edge binding */
+        return{r,g,b};},'vestShell');
+    if(m){H.gear.push(m);
+      /* the shirt under the carrier is cut away on this character (its own copy of the index), so no fold of cloth pokes through */
+      const g=cloth.geometry,ix=g.index.array,cut=new Set();for(let t=0;t<m.userData.cut.length;t+=3)cut.add(m.userData.cut[t]+'_'+m.userData.cut[t+1]+'_'+m.userData.cut[t+2]);
+      const rest=[];for(let t=0;t<ix.length;t+=3)if(!cut.has(ix[t]+'_'+ix[t+1]+'_'+ix[t+2]))rest.push(ix[t],ix[t+1],ix[t+2]);
+      const ng=new THREE.BufferGeometry();for(const k in g.attributes)ng.setAttribute(k,g.attributes[k]);ng.setIndex(rest);cloth.geometry=ng;}}
   /* the helmet is fitted to this model's head: its width, depth and crown measured from the skinned vertices above the head bone,
      the shell 1 cm off the scalp all round */
   if(OWN.helmet){const hb=sp.worldToLocal(wp(B.head));let x0=9,x1=-9,z0=9,z1=-9,y1=-9;
@@ -2343,7 +2408,7 @@ function fire(){
 /* ---- precise hit spots: a bullet is tested against the posed character mesh itself, triangle by triangle, and the struck point is
    carried back to the model's rest pose (standing, facing +z, metres, its left at +x), where it is named to the centimetre ---- */
 const SPOT_INFO=new Map();
-const spotMeshes=H=>{const ms=[];H.root.traverse(o=>{if(o.isSkinnedMesh&&o.geometry.index&&!/eyelash|eyebrow/i.test(o.name))ms.push(o);});return ms;};
+const spotMeshes=H=>{const ms=[];H.root.traverse(o=>{if(o.isSkinnedMesh&&o.geometry.index&&!/eyelash|eyebrow|Shell|buzzCut/i.test(o.name))ms.push(o);});return ms;};
 function spotInfo(H){
   if(!H)return null;const ms=spotMeshes(H);if(!ms.length)return null;
   const key=ms.map(m=>m.geometry.uuid).join();let I=SPOT_INFO.get(key);if(I)return I;
@@ -2778,7 +2843,7 @@ function applyCamera(dt){
   camera.rotation.set(S.pitch+sp*sc+S.recoil+(Math.random()-.5)*S.shake,S.yaw+sy*sc+(Math.random()-.5)*S.shake,0);
 }
 function render(dt){
-  setIR(!!(OWN.ir&&S.running&&!S.cine&&!S.show&&S.mode==='bino'));
+  setIR(!!(OWN.ir&&S.irOn&&S.running&&!S.cine&&!S.show&&S.mode!=='eye'));   /* only while its button is on, through either lens */
   poseAll(dt);
   if(S.cine){renderCine();return;}
   if(S.show){renderShow();return;}
@@ -3101,6 +3166,7 @@ function syncHud(){
     $('#zknob').style.top=(14+(1-f)*th)+'px';$('#zfill').style.height=(f*100)+'%';$('#zval').textContent='x'+Math.round(S.mags[S.mode]);}
   $('#coverBtn').setAttribute('aria-pressed',String(S.cover));  for(const mb of document.querySelectorAll('.mv')){const d=mb.dataset.d;mb.classList.toggle('on',!!S.move&&S.move.dir===d);mb.style.setProperty('--c',(S.moveCD/MOVE_CD).toFixed(3));mb.disabled=!!S.move||!moveTarget(d);}
   drawRoofMap();
+  {const ir=$('#irBtn'),hd=$('#hdBtn');ir.hidden=!OWN.ir;hd.hidden=!OWN.scope;$('#optCtl').hidden=!(OWN.ir||OWN.scope);ir.setAttribute('aria-pressed',String(!!S.irOn));hd.setAttribute('aria-pressed',String(!!S.hdOn));ir.disabled=hd.disabled=!!S.cover;}
   document.querySelectorAll('#modes button[data-m]').forEach(x=>{x.setAttribute('aria-pressed',String(x.dataset.m===S.mode));x.disabled=S.cover&&x.dataset.m!=='eye';});
 }
 function toast(msg){const t=$('#toast');t.textContent=msg;t.classList.remove('show');void t.offsetWidth;t.classList.add('show');}
@@ -3386,7 +3452,7 @@ function startGame(){
   audioInit();keepAwake();spotterReset();$('#monLines').innerHTML='';$('#mon').hidden=!(HP.on&&HP.comms&&HP.out==='text');$('#bodyHits').innerHTML='';$('#bodyRow').hidden=true;clearBlood();musicApply();buildWorld((Math.random()*1e9)|0);S=fresh();S.running=true;
   syncT();
   if(NEAR()){LIM.bino=[2,20];LIM.scope=[4,60];S.mags.bino=6;S.mags.scope=30;S.zero=100;}
-  else{LIM.bino=[2,30];LIM.scope=[4,90];}if(OWN.scope)LIM.scope=[LIM.scope[0],LIM.scope[1]*2];   /* ATLAS HD: twice the magnification */
+  else{LIM.bino=[2,30];LIM.scope=[4,90];}S.scopeMax=LIM.scope[1];S.irOn=false;S.hdOn=false;$('#hdV').textContent='x'+S.scopeMax*2;   /* the bought optics start off: their buttons turn them on */
   S.score=0;S.helmLeft=OWN.helmet?2:0;$('#scV').textContent='0';$('#gearV').textContent=gearText();setIR(false);
   S.yaw=(Math.random()-.5)*1.2;updateFov();   /* start facing out over the parapet */
   $('#start').hidden=true;$('#end').hidden=true;$('#hud').hidden=false;syncHud();
@@ -3432,7 +3498,7 @@ function endGame(win){
   const secs=Math.round(S.time),acc=S.shots?Math.round(S.hits/S.shots*100):0;
   S.running=false;S.holding=false;S.mode='eye';updateFov();setAmb(0);setIR(false);
   $('#hud').hidden=true;$('#end').hidden=false;
-  $('#endPtsL').textContent='이번 작전 · 보유 '+PTS.toLocaleString()+'점';$('#endPts').textContent='+'+(S.score||0).toLocaleString()+'점';showPts();
+  showEndPts();showPts();
   if(win&&!window.__noShop)setTimeout(()=>{if(!$('#end').hidden)openMarket('레벨 '+lvNow+' 완료! 다음 작전 전에 장비를 사세요.');},900);   /* level up: the market opens */
   const lvNow=LEVEL;if(win){LEVEL++;saveLevel();}showLevel();
   $('#endT').textContent=win?'레벨 '+lvNow+' 완료':'전사 · 레벨 '+lvNow;
@@ -3793,12 +3859,16 @@ function renderMarket(){
     grid.append(d);
   }
 }
+/* the end screen leads with the points I hold (what the market spends); this operation's earnings sit under it */
+function showEndPts(){const l=$('#endPtsL'),v=$('#endPts');if(l)l.textContent='보유 포인트 · 이번 작전 +'+(S.score||0).toLocaleString()+'점';if(v)v.textContent=PTS.toLocaleString()+'점';}
+/* a purchase shows the points leaving: a red "-500점" floats off the balance */
+function mkSpent(n){const h=$('#mkPts');if(!h)return;const f=document.createElement('span');f.className='mkMinus';f.textContent='-'+n.toLocaleString()+'점';h.parentNode.style.position='relative';h.parentNode.append(f);setTimeout(()=>f.remove(),1700);}
 function buy(it){
   if(OWN[it.k]||PTS<it.price||(it.req&&!OWN[it.req]))return;
   PTS-=it.price;OWN[it.k]=true;saveShop();
   if(it.gun){opts.gun=it.k;try{localStorage.setItem('sniperDuel.gun',opts.gun);}catch(e){}}
   attachAvatar();vm=null;mkImg={};syncOpts();renderMarket();showPts();
-  const e=$('#endPtsL');if(e)e.textContent='이번 작전 · 보유 '+PTS.toLocaleString()+'점';
+  showEndPts();mkSpent(it.price);
   toast(it.name+' 구매 완료'+(it.gun?' · 장착했어요':''));
 }
 $('#mkClose').addEventListener('click',()=>{$('#market').hidden=true;$((mkFrom==='end')?'#end':'#start').hidden=false;syncOpts();});
@@ -3816,7 +3886,7 @@ function setIR(on){
 function drawOptics(){
   const c=g2;
   if(irOn){c.save();c.setTransform(DPR,0,0,DPR,0,0);c.fillStyle='rgba(120,255,170,.9)';c.font='800 13px "Noto Sans KR",system-ui';c.textAlign='center';c.fillText('IR-7 열상 · 적 체온 표시',W/2,H*.18);c.restore();}
-  if(OWN.scope&&S.mode==='scope'&&S.running&&!S.cine){c.save();c.setTransform(DPR,0,0,DPR,0,0);c.shadowColor='#3dff8a';c.shadowBlur=8;c.fillStyle='#4dff95';c.beginPath();c.arc(W/2,H/2,2.4,0,TAU);c.fill();
+  if(OWN.scope&&S.hdOn&&S.mode==='scope'&&S.running&&!S.cine){c.save();c.setTransform(DPR,0,0,DPR,0,0);c.shadowColor='#3dff8a';c.shadowBlur=8;c.fillStyle='#4dff95';c.beginPath();c.arc(W/2,H/2,2.4,0,TAU);c.fill();
     c.shadowBlur=0;c.font='700 12px system-ui';c.textAlign='center';c.fillStyle='rgba(120,255,170,.85)';c.fillText('ATLAS HD · 최대 x'+LIM.scope[1],W/2,H/2+Math.min(W,H)*.4);c.restore();}
 }
 /* start-screen gun buttons: the same 2D art as the market */
@@ -3861,6 +3931,14 @@ $('#coTest').addEventListener('click',()=>radio('2시 조준','test',true,'교�
 addEventListener('pointerdown',()=>{if(HP.on&&HP.music&&!MS)musicApply();},true);   /* browsers only start sound after a tap */
 document.addEventListener('visibilitychange',()=>{if(!ac)return;try{if(document.hidden){ac.suspend();speechSynthesis.cancel();}else ac.resume();}catch(e){}});
 document.querySelectorAll('#modes button[data-m]').forEach(b=>b.addEventListener('pointerdown',e=>{e.preventDefault();setMode(S.mode===b.dataset.m?'eye':b.dataset.m);}));
+/* IR-7 thermal: on/off; turning it on with the naked eye raises the binoculars */
+$('#irBtn').addEventListener('pointerdown',e=>{e.preventDefault();if(!S.running||S.over||S.cover||!OWN.ir)return;S.irOn=!S.irOn;
+  if(S.irOn&&S.mode==='eye')setMode('bino');toast(S.irOn?'IR-7 열상 켜짐 · 적의 체온이 하얗게 보여요':'IR-7 열상 꺼짐');});
+/* ATLAS HD: on doubles the scope's top magnification (and the current zoom); off brings it back */
+function setHD(on){S.hdOn=on;LIM.scope=[LIM.scope[0],(S.scopeMax||LIM.scope[1])*(on?2:1)];
+  if(on){if(S.mode!=='scope')setMode('scope');S.mags.scope=Math.min(S.mags.scope*2,LIM.scope[1]);}else S.mags.scope=Math.min(S.mags.scope,LIM.scope[1]);updateFov();}
+$('#hdBtn').addEventListener('pointerdown',e=>{e.preventDefault();if(!S.running||S.over||S.cover||!OWN.scope)return;setHD(!S.hdOn);
+  toast(S.hdOn?'ATLAS HD 켜짐 · 최대 x'+LIM.scope[1]:'ATLAS HD 꺼짐 · 최대 x'+LIM.scope[1]);});
 $('#coverBtn').addEventListener('pointerdown',e=>{e.preventDefault();setCover(!S.cover);});
 document.querySelectorAll('.mv').forEach(b=>b.addEventListener('pointerdown',e=>{e.preventDefault();relocate(b.dataset.d);}));
 $('#measure').addEventListener('pointerdown',e=>{e.preventDefault();measure();});
@@ -3930,7 +4008,7 @@ function boot(data){
   try{drawGunCards();}catch(e){}
 }
 document.addEventListener('visibilitychange',()=>{if(document.hidden)return;if(S.running)keepAwake();else checkUpdate();});
-window.__sd={ret:()=>RET.L,shop:()=>({PTS,OWN}),setPts:n=>{PTS=n;saveShop();showPts();},setOwn:o=>{Object.assign(OWN,o);saveShop();attachAvatar();vm=null;syncOpts();},openMarket,award,hitDamage,isIR:()=>irOn,parVisible:()=>!!(parMesh&&parMesh.visible),endShow,fitFall,fallAt,fallPts,wallPush,startShow,setLevel:n=>{LEVEL=n;saveLevel();showLevel();},getLevel:()=>LEVEL,resetShop,rules:()=>({SAFE_T,FIRE_T,ENEMY_N}),covers:()=>COVERS,rinfo:()=>({calls:renderer.info.render.calls,tris:renderer.info.render.triangles}),signs:()=>SIGNS,signPos,concL,missPlan,markBodyMiss,sndGrunt,syncT,endGame,enemyEvade,fire,traceShot,enemyParts,shotCam,enemySpots,relocate,castRay,par,GX,GZ,rangeNow,getBX:()=>BX,camera,enemies,getS:()=>S,LIM,eSafe,eFire,setMag,setMode,kill,playerHit,model:()=>!!MODEL,HIT_PARTS,HP,radio,musicApply,curMusic:()=>MS&&MS.tr.n,openSheet,closeSheet,isPaused:()=>paused,spotter,VM_POS,VM_ROT,heroModel:k=>!!(HEROES[k]&&HEROES[k].model),avatar:()=>avatar,opts};
+window.__sd={ret:()=>RET.L,renderer,scene,shop:()=>({PTS,OWN}),setPts:n=>{PTS=n;saveShop();showPts();},setOwn:o=>{Object.assign(OWN,o);saveShop();attachAvatar();vm=null;syncOpts();},openMarket,award,hitDamage,isIR:()=>irOn,parVisible:()=>!!(parMesh&&parMesh.visible),endShow,fitFall,fallAt,fallPts,wallPush,startShow,setLevel:n=>{LEVEL=n;saveLevel();showLevel();},getLevel:()=>LEVEL,resetShop,rules:()=>({SAFE_T,FIRE_T,ENEMY_N}),covers:()=>COVERS,rinfo:()=>({calls:renderer.info.render.calls,tris:renderer.info.render.triangles}),signs:()=>SIGNS,signPos,concL,missPlan,markBodyMiss,sndGrunt,syncT,endGame,enemyEvade,fire,traceShot,enemyParts,shotCam,enemySpots,relocate,castRay,par,GX,GZ,rangeNow,getBX:()=>BX,camera,enemies,getS:()=>S,LIM,eSafe,eFire,setMag,setMode,kill,playerHit,model:()=>!!MODEL,HIT_PARTS,HP,radio,musicApply,curMusic:()=>MS&&MS.tr.n,openSheet,closeSheet,isPaused:()=>paused,spotter,VM_POS,VM_ROT,heroModel:k=>!!(HEROES[k]&&HEROES[k].model),avatar:()=>avatar,opts};
 const hot=window.claude&&window.claude.hot;
 if(hot&&hot.snapshot)hot.snapshot(()=>({opts}));
 if(hot&&hot.ready)hot.ready(boot);else boot(hot&&hot.data||{});
