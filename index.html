@@ -23,7 +23,6 @@
 <link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon-180.png">
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
 <title>스나이퍼 듀얼 뉴욕</title>
-
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
 <style>
@@ -165,6 +164,13 @@ h1,h2{font:700 clamp(34px,6vw,48px)/1.05 "Noto Sans KR",system-ui;letter-spacing
 .stats div{background:rgba(255,255,255,.06);border-radius:10px;padding:10px 12px}
 .stats b{display:block;font:700 28px/1.1 "Barlow Condensed",system-ui}
 .stats span{color:var(--dim);font-size:13px}
+#end.wide .panel{width:min(760px,100%)}
+.tgts{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:10px;margin:4px 0 18px}.tgts[hidden]{display:none}
+.tgts h3{grid-column:1/-1;font-size:17px;margin:0}.tgts h3 small{font-weight:500;color:var(--dim);font-size:12px;margin-left:6px}
+.tg{background:rgba(10,12,16,.78);border:1px solid rgba(255,255,255,.08);border-radius:12px;padding:8px}.tg.me{border-color:rgba(42,111,214,.55)}
+.tgH{display:flex;justify-content:space-between;align-items:baseline;margin:0 2px 6px}.tgH b{font-size:15px}.tgH span{font-size:12px;color:var(--dim)}
+.tg canvas{display:block;border-radius:8px}.tg ol{list-style:none;margin:8px 0 0;padding:0;font-size:12.5px;line-height:1.35}.tg li{display:flex;gap:7px;margin:5px 2px}
+.tg li i{flex:none;font-style:normal;width:17px;height:17px;border-radius:50%;color:#fff;font:800 11px/17px system-ui;text-align:center}.tg li small{color:var(--dim)}.tg li.none{color:var(--dim)}
 #toMenu{width:100%;margin-top:10px}
 #rotate{position:fixed;inset:0;z-index:5;display:grid;place-items:center;padding:24px;background:rgba(7,9,12,.92);text-align:center}
 #rotate div{display:grid;justify-items:center;gap:10px;max-width:300px}
@@ -342,6 +348,7 @@ h1,h2{font:700 clamp(34px,6vw,48px)/1.05 "Noto Sans KR",system-ui;letter-spacing
     <h2 id="endT">임무 완료</h2>
     <p class="sub" id="endS"></p>
     <div class="stats" id="stats"></div>
+    <div class="tgts" id="tgts" hidden></div>
     <div class="pts"><div><span id="endPtsL">이번 작전</span><br><b id="endPts">+0점</b></div><button id="shopOpen2" class="pill" style="pointer-events:auto">마켓</button></div>
     <p class="best" id="endBest"></p>
     <button id="again" class="go">다시 하기</button>
@@ -381,7 +388,7 @@ function syncT(){const live=enemies.filter(e=>e.alive);if(live.length){SAFE_T=Ma
 try{const c=localStorage.getItem('sniperDuel.city');if(c==='nyc'||c==='seoul'||c==='dubai'||c==='london')opts.city=c;}catch(e){}
 try{const h=localStorage.getItem('sniperDuel.hero');if(h==='m'||h==='f')opts.hero=h;const gn=localStorage.getItem('sniperDuel.gun');if(gn==='bolt'||gn==='supp'||gn==='heavy')opts.gun=gn;}catch(e){}
 /* auto-update: on the hosted copy, compare this build stamp with the file on the server and reload to the newest one */
-const BUILD='20261206-151819';
+const BUILD='20261206-182128';
 const checkUpdate=()=>{if(!/\.github\.io$/.test(location.hostname)||BUILD.indexOf('__')===0)return;
  fetch(location.pathname+'?_='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(t=>{const m=t.match(/const BUILD='([^']+)'/);if(!m||m[1]===BUILD||m[1].indexOf('__')===0)return;
   try{if(sessionStorage.getItem('sd_upd')===m[1])return;sessionStorage.setItem('sd_upd',m[1]);}catch(e){}location.replace(location.pathname+'?v='+m[1]);}).catch(()=>{});};
@@ -1568,7 +1575,7 @@ function threat(e){S.threats.push({b:e.brg,life:2.5});}
 /* [name, figure x, figure y, chance, damage, bone, offset from my chest (right, up)]: the chest plate stops a round, so two chest hits kill; one to the face kills */
 const HIT_PARTS=[['가슴',20,19,.42,50,'spine_03',0,0],['얼굴',20,6.5,.1,100,'head',0,.36],['배',20,28,.14,50,'spine_01',0,-.22],['왼쪽 어깨',14,15,.1,50,'upperarm_l',-.18,.12],['오른쪽 어깨',26,15,.1,50,'upperarm_r',.18,.12],['왼팔',8.5,23,.07,50,'lowerarm_l',-.3,-.06],['오른팔',31.5,23,.07,50,'lowerarm_r',.3,-.06]];
 function pickHitPart(){let r=Math.random();for(const q of HIT_PARTS){if((r-=q[3])<=0)return q;}return HIT_PARTS[0];}
-const partPoint=p=>chest().add(new THREE.Vector3(p[6],p[7],0));
+const partPoint=p=>p.pt?p.pt.clone():chest().add(new THREE.Vector3(p[6],p[7],0));
 const bloodMat=new THREE.MeshBasicMaterial({color:0x6e0a06}),bloodG=new THREE.SphereGeometry(1,10,8);
 /* a little blood where it went in, stuck to that bone of my figure (seen in the replays) */
 function bleedOn(p,from){
@@ -1603,11 +1610,22 @@ function markBodyMiss(f,e){bodyDot(f[0],f[1],2.2,true,e);}
 const buzz=p=>{try{navigator.vibrate&&navigator.vibrate(p);}catch(e){}};
 function clearBlood(){if(avatar&&avatar.blood){avatar.blood.forEach(m=>{if(m.parent)m.parent.remove(m);});avatar.blood=[];}}
 function markBodyHit(p,e){bodyDot(p[1]+R(-1.5,1.5),p[2]+R(-1.5,1.5),2.4,false,e);return p[0];}
+/* where an enemy round really struck my figure: aimed near the chosen part, traced against my posed body to the centimetre */
+function spotOnMe(e,hp){
+  const A=avatar&&avatar.H;if(!A)return hp;const PS=poseSpots(A);if(!PS)return hp;const from=e.flash.position,base=chest().add(new THREE.Vector3(hp[6],hp[7],0));
+  for(let k=0;k<12;k++){const aim=base.clone().add(new THREE.Vector3(R(-.06,.06),R(-.06,.06),R(-.06,.06))),d=aim.clone().sub(from),L=d.length()+1.5;d.normalize();
+    const h=rayPose(PS,from,d,L);if(!h)continue;
+    const nm=h.k==='head'?'얼굴':/^목/.test(h.n)?'목':h.k==='chest'?'가슴':h.k==='belly'?'배':h.n;
+    const q=[nm,clamp(20-h.rx*34,3,37),clamp(19-(h.ry-(PS.I.E.y-.37))*34,1,58),0,h.k==='head'||nm==='목'?100:50,h.bone,0,0];q.pt=h.at;q.spot=h;return q;}
+  return hp;
+}
 function playerHit(e,hp){
-  hp=hp||pickHitPart();const dm=hitDamage(hp);S.hp=Math.max(0,S.hp-dm.d);buzz(S.hp<=0?[220,70,420]:[110,45,190]);sndGrunt(S.hp<=0);const part=markBodyHit(hp,e);bleedOn(hp,e.flash.position);S.grace=2.5;S.expo=Math.max(0,S.expo-3);S.bpm=Math.min(185,S.bpm+30);S.shake=.03;S.flash=.9;threat(e);sndCrack();sndImpact(.7);
+  hp=spotOnMe(e,hp||pickHitPart());const dm=hitDamage(hp);S.hp=Math.max(0,S.hp-dm.d);buzz(S.hp<=0?[220,70,420]:[110,45,190]);sndGrunt(S.hp<=0);const part=markBodyHit(hp,e);bleedOn(hp,e.flash.position);S.grace=2.5;S.expo=Math.max(0,S.expo-3);S.bpm=Math.min(185,S.bpm+30);S.shake=.03;S.flash=.9;threat(e);sndCrack();sndImpact(.7);
   const s=puff(partPoint(hp),0xa3261b,.15,1.1,.9);s.layers.set(1);
   if(avatar)avatar.hitT=.6;
-  if(S.hp<=0){S.over=true;radio('응답하라','down',true,part+' 피격');startCine('death',{from:e.flash.position.clone(),to:partPoint(hp),e,dist:e.dist,part});}else{toast('피격 · '+part+(dm.note||(part==='가슴'?' (방탄판이 막았어요)':''))+' · 바로 엄폐하세요');radio(part+' 피격 · '+clockOf(e),'hit',true);}
+  const sp=hp.spot,nm=sp?sp.n:part,note=dm.note||(part==='가슴'?' (방탄판이 막았어요)':'');
+  logHit(null,sp,{by:e.num,t:S.time,note:S.hp<=0?'치명상 · 전사':(note.replace(/^ \(|\)$/g,'')||'부상')+' (-'+dm.d+')',fallback:part});
+  if(S.hp<=0){S.over=true;radio('응답하라','down',true,nm+' 피격');startCine('death',{from:e.flash.position.clone(),to:partPoint(hp),e,dist:e.dist,part:nm,spot:sp});}else{toast('피격 · '+nm+(sp?' · '+sp.d:'')+note+' · 바로 엄폐하세요');radio(nm+' 피격 · '+clockOf(e),'hit',true);}
 }
 function nearMiss(e,pt,noPuff){
   if(!pt||S.cover){pt=missPoint(e,S.cover);noPuff=false;}
@@ -2218,10 +2236,11 @@ function endCine(){
   if(C.after){C.after();return;}
   if(!S.running)return;
   $('#hud').hidden=false;
-  if(C.kind==='kill'){toast('적 '+C.e.num+' '+C.part+' 명중 · 제거 · '+Math.round(C.dist)+'m · +'+(C.pts||0)+'점');radio('제거 · 남은 '+enemies.filter(o=>o.alive).length,'kill',true);}
+  const cmD=C.spot?' · '+C.spot.d:'';
+  if(C.kind==='kill'){toast('적 '+C.e.num+' '+C.part+' 명중'+cmD+' · 제거 · '+Math.round(C.dist)+'m · +'+(C.pts||0)+'점');radio('제거 · 남은 '+enemies.filter(o=>o.alive).length,'kill',true);}
   else if(C.kind==='wound'){   /* not lethal: the enemy ducks out of sight and turns up elsewhere in its building */
     C.e.inner.rotation.set(0,0,0);
-    toast('적 '+C.e.num+' '+C.part+' 명중 · +'+(C.pts||0)+'점 · 치명상 아님 · 적이 숨어서 자리를 옮겨요');radio('부상 · 이동','wound',true,'적'+C.e.num+' '+C.part);
+    toast('적 '+C.e.num+' '+C.part+' 명중'+cmD+' · +'+(C.pts||0)+'점 · 치명상 아님 · 적이 숨어서 자리를 옮겨요');radio('부상 · 이동','wound',true,'적'+C.e.num+' '+C.part);
     later(.7,()=>enemyEvade(C.e,true));
   }else if(C.kind==='miss')markImpact(C.rec,C.rec.at);
 }
@@ -2235,6 +2254,12 @@ function enemyHitXY(C){
   return[20,19];
 }
 function drawHitFig(c,C){
+  const I=C.spot&&C.e&&C.e.H&&spotInfo(C.e.H);
+  if(I){const w=Math.round(Math.min(150,H*.36)),x=W-SAR-18-w,y=Math.round(H/2-w/2-14);
+    if(!C.miniCv){C.miniCv=document.createElement('canvas');}drawMini(C.miniCv,I,Object.assign({c:C.kind==='kill'?'#d8231a':'#e98a00'},C.spot),'e');
+    c.save();c.fillStyle='rgba(8,10,14,.72)';c.beginPath();c.roundRect?c.roundRect(x-8,y-8,w+16,w+56,10):c.rect(x-8,y-8,w+16,w+56);c.fill();c.drawImage(C.miniCv,x,y,w,w);
+    c.textAlign='center';c.textBaseline='alphabetic';c.fillStyle=C.kind==='kill'?'#ff6a5c':'#ffb020';c.font='700 14px '+FONT;c.fillText(C.part+(C.kind==='kill'?' · 치명상':' · 치명상 아님'),x+w/2,y+w+19);
+    c.fillStyle='#f3efe6';c.font='600 11px '+FONT;const t=C.spot.d.split(' · ');c.fillText(t[0],x+w/2,y+w+34);if(t[1])c.fillText(t[1],x+w/2,y+w+47);c.restore();return;}
   const s=Math.min(1.9,H/140),w=40*s,h=60*s,x=W-SAR-18-w,y=H/2-h/2-6;
   c.save();c.fillStyle='rgba(8,10,14,.6)';c.beginPath();c.roundRect?c.roundRect(x-10,y-10,w+20,h+34,10):c.rect(x-10,y-10,w+20,h+34);c.fill();
   c.translate(x,y);c.scale(s,s);c.fillStyle='rgba(255,255,255,.24)';c.strokeStyle='rgba(255,255,255,.55)';c.lineWidth=.8;
@@ -2286,7 +2311,7 @@ function drawCineOverlay(){
   c.fillText(head,x0,bh/2+6);
   const w0=c.measureText(head).width;
   c.font='600 15px '+FONT;c.fillStyle='#f3efe6';
-  const D=Math.round(C.D)+'m',hitInfo={death:(C.part?C.part+' ':'')+'명중 · '+D+' 거리에서',kill:C.part+' 명중 · 적 '+(C.e&&C.e.num)+' 제거 · '+D+(C.pts?' · +'+C.pts+'점':''),wound:C.part+' 명중 · 적 '+(C.e&&C.e.num)+' 치명상 아님'+(C.pts?' · +'+C.pts+'점':''),miss:C.impact?'빗나감'+(C.note?' · '+C.note:''):'빗나감 · 탄이 멀리 날아갔어요'}[C.kind];
+  const D=Math.round(C.D)+'m',hitInfo={death:(C.part?C.part+' ':'')+'명중'+(C.spot?' ('+C.spot.d+')':'')+' · '+D+' 거리에서',kill:C.part+' 명중'+(C.spot?' ('+C.spot.d+')':'')+' · 적 '+(C.e&&C.e.num)+' 제거 · '+D+(C.pts?' · +'+C.pts+'점':''),wound:C.part+' 명중'+(C.spot?' ('+C.spot.d+')':'')+' · 적 '+(C.e&&C.e.num)+' 치명상 아님'+(C.pts?' · +'+C.pts+'점':''),miss:C.impact?'빗나감'+(C.note?' · '+C.note:''):'빗나감 · 탄이 멀리 날아갔어요'}[C.kind];
   const info=C.phase==='shooter'?'적 '+C.e.num+' · '+D+' 떨어진 '+(C.e.bld.lm?C.e.bld.name:'건물 '+(C.e.level>=2?'창문':'옥상'))+'에서 발사':C.phase==='muzzle'?'발사 · '+gun().name+' · 탄속 '+gun().v0+'m/s':C.phase==='scope'?(C.kind==='death'?'적 '+C.e.num+' 스코프 시점':'내 스코프 시점 · 시간 정지'):C.phase==='fly'?(C.kind==='death'?'슬로모션 · 나에게 날아오는 탄 · '+D:'시간 정지 · 슬로모션 · '+D):C.phase==='incoming'?'적 '+C.e.num+'의 건물에서 날아온 탄 · '+D:hitInfo;
   c.fillText(info,x0+w0+14,bh/2+6);
   if(C.kind!=='death'){c.textAlign='right';c.font='500 13px '+FONT;c.fillStyle='rgba(243,239,230,.7)';c.fillText('화면을 누르면 건너뛰기',W-16,H-bh/2+5);}
@@ -2305,7 +2330,165 @@ function fire(){
   S.recoil+=G.recoil;S.bpm+=3;sndShot(0,G.loud);buzz(G.loud>1.2?80:G.loud<.7?28:45);
   shotCam(shot);
 }
-/* hit zones from the posed skeleton: head and chest are lethal, belly, arms and legs only wound */
+/* ---- precise hit spots: a bullet is tested against the posed character mesh itself, triangle by triangle, and the struck point is
+   carried back to the model's rest pose (standing, facing +z, metres, its left at +x), where it is named to the centimetre ---- */
+const SPOT_INFO=new Map();
+const spotMeshes=H=>{const ms=[];H.root.traverse(o=>{if(o.isSkinnedMesh&&o.geometry.index&&!/eyelash|eyebrow/i.test(o.name))ms.push(o);});return ms;};
+function spotInfo(H){
+  if(!H)return null;const ms=spotMeshes(H);if(!ms.length)return null;
+  const key=ms.map(m=>m.geometry.uuid).join();let I=SPOT_INFO.get(key);if(I)return I;
+  const sk=ms[0].skeleton,bp={};sk.bones.forEach((b,i)=>{bp[b.name]=new THREE.Vector3().setFromMatrixPosition(sk.boneInverses[i].clone().invert());});
+  const V=new THREE.Vector3(),W=new THREE.Vector4(),Q=new THREE.Vector4();
+  I={bp,meshes:[],tris:[],s:1};
+  let eL=[0,0,0,0],eR=[0,0,0,0],crown=0,chin=9;
+  for(const m of ms){const g=m.geometry,pa=g.attributes.position,n=pa.count,R=new Float32Array(n*3),dom=new Array(n);
+    for(let i=0;i<n;i++){V.fromBufferAttribute(pa,i).applyMatrix4(m.bindMatrix);R[i*3]=V.x;R[i*3+1]=V.y;R[i*3+2]=V.z;
+      W.fromBufferAttribute(g.attributes.skinWeight,i);Q.fromBufferAttribute(g.attributes.skinIndex,i);let bi=0,bw=-1;for(let k=0;k<4;k++){const w=W.getComponent(k);if(w>bw){bw=w;bi=Q.getComponent(k);}}
+      dom[i]=m.skeleton.bones[bi].name;}
+    const body=/^Human$/.test(m.name)||/body/i.test(m.material&&m.material.name||'');
+    if(/low-poly/i.test(m.name))for(let i=0;i<n;i++){const T=R[i*3]>0?eL:eR;T[0]+=R[i*3];T[1]+=R[i*3+1];T[2]+=R[i*3+2];T[3]++;}
+    if(body)for(let i=0;i<n;i++){if(dom[i]==='head'){crown=Math.max(crown,R[i*3+1]);if(Math.abs(R[i*3])<.02&&R[i*3+2]>.06)chin=Math.min(chin,R[i*3+1]);}}
+    I.meshes.push({m,R,dom,eye:/low-poly/i.test(m.name),hair:/hair|short|ponytail|bob|long/i.test(m.name)});
+    const ix=g.index.array;for(let t=0;t<ix.length;t+=3){const a=ix[t],b=ix[t+1],c=ix[t+2];
+      const ax=R[a*3],ay=R[a*3+1],az=R[a*3+2],bx=R[b*3]-ax,by=R[b*3+1]-ay,bz=R[b*3+2]-az,cx=R[c*3]-ax,cy=R[c*3+1]-ay,cz=R[c*3+2]-az;
+      let nx=by*cz-bz*cy,ny=bz*cx-bx*cz,nz=bx*cy-by*cx;const l=Math.hypot(nx,ny,nz)||1;nx/=l;ny/=l;nz/=l;
+      I.tris.push([ax,ay,R[b*3],R[b*3+1],R[c*3],R[c*3+1],(az+R[b*3+2]+R[c*3+2])/3,nx,ny,nz,I.meshes.length-1]);}}
+  const E=eL[3]&&eR[3]?new THREE.Vector3((eL[0]/eL[3]+eR[0]/eR[3])/2,(eL[1]/eL[3]+eR[1]/eR[3])/2,(eL[2]/eL[3]+eR[2]/eR[3])/2):bp.head.clone().add(new THREE.Vector3(0,.04,.09));
+  I.E=E;I.eh=eL[3]?Math.abs(eL[0]/eL[3]-E.x):.031;I.crown=crown||E.y+.11;I.chin=chin<9?chin:E.y-.12;
+  I.top=Math.max(I.crown,...I.meshes.filter(q=>q.hair).map(q=>{let y=0;for(let i=1;i<q.R.length;i+=3)y=Math.max(y,q.R[i]);return y;}));
+  I.sternum=new THREE.Vector3(0,bp.spine_03.y+.12,0);I.navel=new THREE.Vector3(0,bp.spine_01.y,0);
+  I.tris.sort((a,b)=>a[6]-b[6]);
+  SPOT_INFO.set(key,I);return I;
+}
+/* the posed world position of every vertex of the character, right now */
+function poseSpots(H){
+  const I=spotInfo(H);if(!I)return null;H.root.updateMatrixWorld(true);
+  const W4=new THREE.Vector4(),Q4=new THREE.Vector4(),out=[];
+  for(const q of I.meshes){const m=q.m,g=m.geometry,pa=g.attributes.position,n=pa.count,P=new Float32Array(n*3),sk=m.skeleton;
+    const pre=new THREE.Matrix4().multiplyMatrices(m.matrixWorld,m.bindMatrixInverse),T=new THREE.Matrix4();
+    const Ms=sk.bones.map((b,i)=>T.multiplyMatrices(pre,b.matrixWorld).multiply(sk.boneInverses[i]).multiply(m.bindMatrix).elements.slice());
+    for(let i=0;i<n;i++){const x=pa.getX(i),y=pa.getY(i),z=pa.getZ(i);W4.fromBufferAttribute(g.attributes.skinWeight,i);Q4.fromBufferAttribute(g.attributes.skinIndex,i);
+      let X=0,Y=0,Z=0,S=0;for(let k=0;k<4;k++){const w=W4.getComponent(k);if(!w)continue;const e=Ms[Q4.getComponent(k)];S+=w;
+        X+=w*(e[0]*x+e[4]*y+e[8]*z+e[12]);Y+=w*(e[1]*x+e[5]*y+e[9]*z+e[13]);Z+=w*(e[2]*x+e[6]*y+e[10]*z+e[14]);}
+      S=S||1;P[i*3]=X/S;P[i*3+1]=Y/S;P[i*3+2]=Z/S;}
+    out.push(P);}
+  /* the model's scale in the world, from the head (rigid): posed edge lengths over rest edge lengths */
+  let a=0,b=0;I.meshes.forEach((q,j)=>{const P=out[j],ix=q.m.geometry.index.array;for(let t=0;t<ix.length&&t<6000;t+=3){const i=ix[t],k=ix[t+1];if(q.dom[i]!=='head')continue;
+    a+=Math.hypot(P[i*3]-P[k*3],P[i*3+1]-P[k*3+1],P[i*3+2]-P[k*3+2]);b+=Math.hypot(q.R[i*3]-q.R[k*3],q.R[i*3+1]-q.R[k*3+1],q.R[i*3+2]-q.R[k*3+2]);}});
+  if(b>0)I.s=a/b;
+  return{I,P:out};
+}
+/* nearest triangle hit by the segment o + d*t, 0<=t<=L (d unit), or null; returns the rest-pose point */
+function rayPose(PS,o,d,L){
+  if(!PS)return null;const {I,P}=PS;let best=L,hit=null;
+  const ox=o.x,oy=o.y,oz=o.z,dx=d.x,dy=d.y,dz=d.z;
+  I.meshes.forEach((q,j)=>{const W=P[j],ix=q.m.geometry.index.array;
+    for(let t=0;t<ix.length;t+=3){const a=ix[t]*3,b=ix[t+1]*3,c=ix[t+2]*3;
+      const e1x=W[b]-W[a],e1y=W[b+1]-W[a+1],e1z=W[b+2]-W[a+2],e2x=W[c]-W[a],e2y=W[c+1]-W[a+1],e2z=W[c+2]-W[a+2];
+      const px=dy*e2z-dz*e2y,py=dz*e2x-dx*e2z,pz=dx*e2y-dy*e2x,det=e1x*px+e1y*py+e1z*pz;if(det>-1e-12&&det<1e-12)continue;
+      const inv=1/det,sx=ox-W[a],sy=oy-W[a+1],sz=oz-W[a+2],u=(sx*px+sy*py+sz*pz)*inv;if(u<0||u>1)continue;
+      const qx=sy*e1z-sz*e1y,qy=sz*e1x-sx*e1z,qz=sx*e1y-sy*e1x,v=(dx*qx+dy*qy+dz*qz)*inv;if(v<0||u+v>1)continue;
+      const tt=(e2x*qx+e2y*qy+e2z*qz)*inv;if(tt<0||tt>=best)continue;best=tt;hit={j,a:a/3,b:b/3,c:c/3,u,v};}});
+  if(!hit)return null;
+  const q=I.meshes[hit.j],R=q.R,w=1-hit.u-hit.v,r=new THREE.Vector3();
+  for(const [i,k] of [[hit.a,w],[hit.b,hit.u],[hit.c,hit.v]])r.add(new THREE.Vector3(R[i*3],R[i*3+1],R[i*3+2]).multiplyScalar(k));
+  const bn=[[hit.a,w],[hit.b,hit.u],[hit.c,hit.v]].sort((x,y)=>y[1]-x[1])[0][0];
+  const at=o.clone().addScaledVector(d,best);
+  return Object.assign(nameSpot(I,r,q.dom[bn],q),{t:best,at,r,bone:q.dom[bn]});
+}
+/* name a rest-pose point: which part, which side (the person's own left and right), and how far from a landmark, in whole centimetres */
+function nameSpot(I,r,bone,q){
+  const cm=v=>Math.round(Math.abs(v)*I.s*100),bp=I.bp,E=I.E,side=r.x>=0?'왼쪽 ':'오른쪽 ';
+  const off=(ref,dx,dy)=>{const h=cm(dx),v=cm(dy),p=[];if(h)p.push((dx>0?'왼쪽 ':'오른쪽 ')+h+'cm');if(v)p.push((dy>0?'위 ':'아래 ')+v+'cm');return p.length?ref+'에서 '+p.join(' · '):ref+' 정중앙';};
+  const along=(ref,a)=>ref+'에서 '+cm(r.clone().sub(bp[a]).length())+'cm';
+  let k,n,d,back=false;
+  if(bone==='head'||(bone==='neck_01'&&r.y>I.chin)||q&&q.hair||q&&q.eye){
+    k='head';const dx=r.x-E.x,dy=r.y-E.y,dz=r.z-E.z,ax=Math.abs(dx),sd=dx>=0?'왼쪽 ':'오른쪽 ';
+    if(dz<-.1){n='뒤통수';back=true;}
+    else if(dy>.085||(dz<-.06&&dy>.05))n='정수리';
+    else if(ax>.058&&dz<-.03)n=sd+(dy>.01?'관자놀이':dy>-.05?'귀':'턱선');
+    else if(Math.hypot(ax-I.eh,dy)<.015)n=sd+'눈';
+    else if(dy>.028)n='이마';
+    else if(dy>.012)n=ax<.012?'미간':sd+'눈썹';
+    else if(dy>-.012)n=ax<.014?'콧등':ax>I.eh+.02?sd+'관자놀이':sd+'눈가';
+    else if(dy>-.05)n=ax<.017?'코':sd+'뺨';
+    else if(dy>-.08)n=ax<.027?'입':sd+'뺨';
+    else n='턱';
+    d=dz<-.1?off('뒤통수 중앙',dx,dy-.03):off('미간',dx,dy);
+  }else if(bone==='neck_01'){k='chest';back=r.z<bp.neck_01.z-.03;n=back?'목 뒤':'목';d=off('목 중앙',r.x,r.y-bp.neck_01.y);}
+  else if(/spine_0[23]|clavicle/.test(bone)){k='chest';back=r.z<bp[bone].z-.02;
+    const ax=Math.abs(r.x);n=back?(ax>.12?side+'날개뼈':'등 위쪽'):r.y>bp.clavicle_l.y-.035?(ax>.12?side+'어깨':side+'쇄골'):ax<.035?'가슴 중앙':side+'가슴';
+    d=off('가슴 중앙',r.x,r.y-I.sternum.y);}
+  else if(/spine_01|pelvis/.test(bone)){k='belly';back=r.z<bp[bone].z-.02;const ax=Math.abs(r.x);
+    n=back?'허리':ax>.12?side+'옆구리':r.y>I.navel.y+.03?'윗배':r.y>bp.pelvis.y-.04?'아랫배':side+'골반';d=off('배꼽',r.x,r.y-I.navel.y);}
+  else{const L=/_l$/.test(bone)?'왼':'오른',M=[[/upperarm/,'쪽 위팔','어깨','upperarm'],[/lowerarm/,'쪽 아래팔','팔꿈치','lowerarm'],[/hand|thumb|index|middle|ring|pinky/,'손','손목','hand'],
+      [/thigh/,'쪽 허벅지','고관절','thigh'],[/calf/,'쪽 종아리','무릎','calf'],[/foot|ball/,'발','발목','foot']].find(z=>z[0].test(bone))||[0,'쪽 팔','어깨','upperarm'];
+    k=/thigh|calf|foot|ball/.test(bone)?'leg':'arm';n=L+M[1];d=along(M[2],M[3]+(L==='왼'?'_l':'_r'));back=false;}
+  return{k,n,d,back,rx:r.x,ry:r.y,rz:r.z};
+}
+/* ---- the target sheets: the rest-pose figure seen from the front, its hits marked, with the head enlarged on a 1 cm grid ---- */
+const FIG_IMG=new Map();
+function figImage(I,x0,y0,x1,y1,pxm,key){
+  const k=key+'|'+pxm;if(FIG_IMG.has(k))return FIG_IMG.get(k);
+  const c=document.createElement('canvas');c.width=Math.ceil((x1-x0)*pxm);c.height=Math.ceil((y1-y0)*pxm);const x=c.getContext('2d');
+  const Lx=-.35,Ly=.55,Lz=.76;
+  for(const t of I.tris){if(t[9]<-.05)continue;const q=I.meshes[t[10]];if(q.eye)continue;
+    const l=Math.max(0,t[7]*Lx+t[8]*Ly+t[9]*Lz),g=Math.round(38+l*70+(q.hair?-14:0));x.fillStyle=`rgb(${g},${g+3},${g+8})`;x.strokeStyle=x.fillStyle;x.lineWidth=.6;
+    x.beginPath();x.moveTo((t[0]-x0)*pxm,(y1-t[1])*pxm);x.lineTo((t[2]-x0)*pxm,(y1-t[3])*pxm);x.lineTo((t[4]-x0)*pxm,(y1-t[5])*pxm);x.closePath();x.fill();x.stroke();}
+  FIG_IMG.set(k,c);return c;
+}
+/* a 1 cm grid over the figure (every 5 cm stronger): light lines over the dark figure, brown ones over the paper */
+function cmGrid(x,x0,x1,y0,y1,tx,ty){
+  for(const [a,b] of [['rgba(255,255,255,.1)','rgba(255,255,255,.22)'],['rgba(90,70,40,.1)','rgba(90,70,40,.22)']]){
+    for(let c=Math.ceil(x0*100);c<=x1*100;c++){const X=tx(c/100);x.strokeStyle=c%5?a:b;x.lineWidth=c%5?.5:.8;x.beginPath();x.moveTo(X,ty(y1));x.lineTo(X,ty(y0));x.stroke();}
+    for(let c=Math.ceil(y0*100);c<=y1*100;c++){const Y=ty(c/100);x.strokeStyle=c%5?a:b;x.lineWidth=c%5?.5:.8;x.beginPath();x.moveTo(tx(x0),Y);x.lineTo(tx(x1),Y);x.stroke();}}
+}
+function gridTag(x,X,Y){x.font='700 9px '+FONT;x.textAlign='right';x.textBaseline='alphabetic';const w=x.measureText('1칸 = 1cm').width;x.fillStyle='rgba(233,225,203,.92)';x.fillRect(X-w-6,Y-12,w+6,12);x.fillStyle='#5a4628';x.fillText('1칸 = 1cm',X-3,Y-3);}
+/* the small sheet shown during play: the part that was struck, enlarged on a 1 cm grid, with its hole */
+function drawMini(cv,I,h,key){
+  const dpr=Math.min(2,window.devicePixelRatio||1),Wc=150,Hc=150;cv.width=Wc*dpr;cv.height=Hc*dpr;const x=cv.getContext('2d');x.setTransform(dpr,0,0,dpr,0,0);
+  const hd=h.k==='head',half=hd?.12:.16,cx=hd?I.E.x:h.rx,cy=hd?(I.chin+I.top)/2-.01:h.ry,x0=cx-half,x1=cx+half,y0=cy-half,y1=cy+half,m=Wc/(x1-x0);
+  const tx=v=>(v-x0)*m,ty=v=>(y1-v)*m;
+  x.fillStyle='#e9e1cb';x.fillRect(0,0,Wc,Hc);
+  const full=figImage(I,-.62,-.02,.62,I.top+.03,m*dpr,key+'f');x.drawImage(full,(-.62-x0)*m,(y1-I.top-.03)*m,1.24*m,(I.top+.05)*m);
+  cmGrid(x,x0,x1,y0,y1,tx,ty);
+  const X=tx(h.rx),Y=ty(h.ry),p=.6+.4*Math.sin(performance.now()/120);
+  x.strokeStyle=`rgba(216,35,26,${p})`;x.lineWidth=2;x.beginPath();x.arc(X,Y,9,0,TAU);x.stroke();
+  x.fillStyle=h.c||'#d8231a';x.beginPath();x.arc(X,Y,4.2,0,TAU);x.fill();x.fillStyle='#120c08';x.beginPath();x.arc(X,Y,2,0,TAU);x.fill();x.strokeStyle='#fff';x.lineWidth=.8;x.beginPath();x.arc(X,Y,4.2,0,TAU);x.stroke();
+  gridTag(x,Wc-3,Hc-3);
+}
+/* one person's sheet: the whole figure on the left (front view: their left is on the right), the head enlarged on the right with a 1 cm grid */
+function drawTarget(cv,I,hits,key){
+  const dpr=Math.min(2,window.devicePixelRatio||1),Wc=300,Hc=232;cv.width=Wc*dpr;cv.height=Hc*dpr;cv.style.width='100%';cv.style.aspectRatio=Wc+'/'+Hc;
+  const x=cv.getContext('2d');x.setTransform(dpr,0,0,dpr,0,0);
+  x.fillStyle='#e9e1cb';x.fillRect(0,0,Wc,Hc);
+  /* whole body */
+  const bx0=-.62,bx1=.62,by0=-.02,by1=I.top+.03,bm=Math.min(128/(bx1-bx0),(Hc-16)/(by1-by0)),ox=8,oy=8;
+  const sx=v=>ox+(v-bx0)*bm,sy=v=>oy+(by1-v)*bm;
+  x.save();x.strokeStyle='rgba(120,100,70,.35)';x.lineWidth=1;for(const rr of [.1,.2,.3,.4]){x.beginPath();x.arc(sx(0),sy(I.sternum.y),rr*bm,0,TAU);x.stroke();}x.restore();
+  x.drawImage(figImage(I,bx0,by0,bx1,by1,bm*dpr,key+'b'),ox,oy,(bx1-bx0)*bm,(by1-by0)*bm);
+  x.save();x.strokeStyle='rgba(255,255,255,.28)';x.lineWidth=.8;for(const rr of [.05,.1,.15]){x.beginPath();x.arc(sx(0),sy(I.sternum.y),rr*bm,0,TAU);x.stroke();}x.restore();
+  /* the head, 1 cm grid */
+  const hx0=I.E.x-.115,hx1=I.E.x+.115,hy0=I.chin-.035,hy1=I.top+.012,hm=Math.min((Wc-150)/(hx1-hx0),(Hc-16)/(hy1-hy0)),HX=146+((Wc-150)-(hx1-hx0)*hm)/2,HY=8;
+  const tx=v=>HX+(v-hx0)*hm,ty=v=>HY+(hy1-v)*hm;
+  x.save();x.beginPath();x.rect(HX,HY,(hx1-hx0)*hm,(hy1-hy0)*hm);x.clip();x.fillStyle='#f1ead6';x.fill();
+  x.drawImage(figImage(I,hx0,hy0,hx1,hy1,hm*dpr,key+'h'),HX,HY,(hx1-hx0)*hm,(hy1-hy0)*hm);
+  cmGrid(x,hx0,hx1,hy0,hy1,tx,ty);
+  x.strokeStyle='rgba(255,255,255,.3)';x.lineWidth=.8;for(const rr of [.02,.04,.06,.08]){x.beginPath();x.arc(tx(I.E.x),ty(I.E.y),rr*hm,0,TAU);x.stroke();}
+  x.restore();x.strokeStyle='rgba(90,70,40,.55)';x.lineWidth=1;x.strokeRect(HX,HY,(hx1-hx0)*hm,(hy1-hy0)*hm);
+  gridTag(x,HX+(hx1-hx0)*hm-3,HY+(hy1-hy0)*hm-3);
+  /* zoom lines from the small head to the enlarged one */
+  x.strokeStyle='rgba(90,70,40,.35)';x.setLineDash([2,2]);x.beginPath();x.moveTo(sx(hx1),sy(hy1));x.lineTo(HX,HY);x.moveTo(sx(hx1),sy(hy0));x.lineTo(HX,HY+(hy1-hy0)*hm);x.stroke();x.setLineDash([]);
+  x.strokeRect(sx(hx0),sy(hy1),(hx1-hx0)*bm,(hy1-hy0)*bm);
+  /* the holes */
+  const hole=(X,Y,r,h,i)=>{const col=h.c||'#d8231a';
+    if(h.back){x.setLineDash([2,1.6]);x.strokeStyle=col;x.lineWidth=1.6;x.beginPath();x.arc(X,Y,r+1,0,TAU);x.stroke();x.setLineDash([]);}
+    else{x.fillStyle=col;x.beginPath();x.arc(X,Y,r+1.4,0,TAU);x.fill();x.fillStyle='#120c08';x.beginPath();x.arc(X,Y,r*.55,0,TAU);x.fill();x.strokeStyle='#fff';x.lineWidth=.8;x.beginPath();x.arc(X,Y,r+1.4,0,TAU);x.stroke();}
+    x.font='800 10px '+FONT;x.textAlign='left';x.lineWidth=3;x.strokeStyle='rgba(255,255,255,.9)';x.strokeText(i,X+r+2,Y-r);x.fillStyle=col;x.fillText(i,X+r+2,Y-r);};
+  hits.forEach((h,i)=>{hole(sx(h.rx),sy(h.ry),2,h,i+1);if(h.k==='head')hole(tx(h.rx),ty(h.ry),3.2,h,i+1);});
+}
+
+/* hit zones from the posed skeleton (used only until the character model has loaded): head and chest are lethal, belly, arms and legs only wound */
 function enemyParts(e){
   if(!e.H){const legs=e.g.localToWorld(new THREE.Vector3(0,.21,-.1));
     return[{k:'head',n:'머리',a:e.head,b:e.head,r:.15,bone:e.inner},{k:'chest',n:'가슴',a:e.torso,b:e.torso,r:.3,bone:e.inner},{k:'leg',n:'다리',a:legs,b:legs,r:.24,bone:e.inner}];}
@@ -2334,7 +2517,11 @@ function traceShot(start,v,right){
     const p0=p.clone();v.addScaledVector(acc,dt);p.addScaledVector(v,dt);life+=dt;
     const seg=p.clone().sub(p0),L=seg.length();seg.divideScalar(L);
     let best=castRay(p0.x,p0.y,p0.z,seg.x,seg.y,seg.z,L),hit=null;
-    for(const q of tg)for(const pt of q.parts){const t=segCaps(p0,seg,L,pt.a,pt.b,pt.r);if(t>=0&&t<best){best=t;hit={e:q.e,part:pt};}}
+    for(const q of tg){
+      if(q.e.H){const k=clamp(q.e.torso.clone().sub(p0).dot(seg),0,L);if(p0.clone().addScaledVector(seg,k).distanceTo(q.e.torso)>1.6)continue;
+        if(!q.PS)q.PS=poseSpots(q.e.H);const h=rayPose(q.PS,p0,seg,best);
+        if(h&&h.t<best){best=h.t;hit={e:q.e,part:{k:h.k,n:h.n,bone:q.e.H.B[h.bone]||q.e.H.B.spine_03},spot:h};}continue;}
+      for(const pt of q.parts){const t=segCaps(p0,seg,L,pt.a,pt.b,pt.r);if(t>=0&&t<best){best=t;hit={e:q.e,part:pt};}}}
     for(const q of tg){const e=q.e,k=clamp(e.torso.clone().sub(p0).dot(seg),0,L),c=p0.clone().addScaledVector(seg,k),d=c.distanceTo(e.torso);
       if(d<10&&(!near||d<near.d))near={e,d,off:c.sub(e.torso)};}
     if(hit||best<L){const at=p0.clone().addScaledVector(seg,best);pts.push(at);return{pts,hit,at,near,right};}
@@ -2347,10 +2534,11 @@ function shotCam(sh){
   const from=sh.pts[0],to=sh.at||sh.pts[sh.pts.length-1];
   if(sh.hit){
     const e=sh.hit.e,pt=sh.hit.part;
-    const pts=award(pt.k);
-    if(pt.k==='head'||pt.k==='chest'){kill(e,pt.k==='head',from,to,{path:sh.pts,part:pt.n,bone:pt.bone,pts});return;}
+    const pts=award(pt.k),lethal=pt.k==='head'||pt.k==='chest';
+    logHit(e,sh.hit.spot,{n:S.shots,dist:e.dist,lethal,pts});
+    if(lethal){kill(e,pt.k==='head',from,to,{path:sh.pts,part:pt.n,bone:pt.bone,pts,spot:sh.hit.spot});return;}
     e.wounds++;S.hits++;
-    startCine('wound',{from,to,e,dist:e.dist,path:sh.pts,part:pt.n,bone:pt.bone,pts});return;
+    startCine('wound',{from,to,e,dist:e.dist,path:sh.pts,part:pt.n,bone:pt.bone,pts,spot:sh.hit.spot});return;
   }
   startCine('miss',{from,to,e:sh.near?sh.near.e:null,dist:from.distanceTo(to),path:sh.pts,impact:!!sh.at,note:missNote(sh),rec:sh});
 }
@@ -3205,6 +3393,27 @@ function showLevel(){
   const first=LEVEL<=1;document.querySelectorAll('[data-k=weather] button').forEach(b=>b.disabled=!first);
   $('#wxNote').hidden=first;
 }
+/* every hit this level, for the target sheets: who was struck (an enemy, or me when e is null) and exactly where */
+function logHit(e,spot,o){(S.tlog=S.tlog||[]).push(Object.assign({e,spot},o));}
+function showSheets(win){
+  const box=$('#tgts');if(!box)return;box.innerHTML='';const L=S.tlog||[];
+  const people=enemies.map(e=>({t:'적 '+e.num,st:!e.alive?'제거':e.wounds?'부상 · 생존':'생존',I:e.H&&spotInfo(e.H),key:'e',hits:L.filter(h=>h.e===e)}));
+  const me={t:'나 · '+((HEROES[opts.hero]||{}).name||'저격수'),st:(win?'생존':'전사')+' · 피격 '+L.filter(h=>!h.e).length+'발',I:avatar&&avatar.H&&spotInfo(avatar.H),key:'a'+opts.hero,hits:L.filter(h=>!h.e),me:true};
+  people.push(me);
+  box.insertAdjacentHTML('beforeend','<h3>탄착 기록 <small>인물별 표적지 · 1cm 단위</small></h3>');
+  const tm=t=>Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0');
+  for(const P of people){const c=document.createElement('div');c.className='tg'+(P.me?' me':'');
+    c.innerHTML='<div class="tgH"><b>'+P.t+'</b><span>'+P.st+'</span></div>';
+    const hs=P.hits.map(h=>Object.assign({c:P.me?'#2a6fd6':h.lethal?'#d8231a':'#e98a00'},h.spot||{}));
+    if(P.I){const cv=document.createElement('canvas');c.append(cv);drawTarget(cv,P.I,hs.filter(h=>h.rx!=null),P.key);}
+    const ol=document.createElement('ol');
+    P.hits.forEach((h,i)=>{const sp=h.spot,li=document.createElement('li');
+      const meta=P.me?'적 '+h.by+' 사격 · '+tm(h.t)+' · '+h.note:'내 '+h.n+'발째 · '+Math.round(h.dist)+'m · '+(h.lethal?'치명상':'부상')+' · +'+h.pts+'점';
+      li.innerHTML='<i style="background:'+hs[i].c+'">'+(i+1)+'</i><div><b>'+(sp?sp.n+(sp.back?' (뒤)':''):h.fallback||'몸')+'</b>'+(sp?' · '+sp.d:'')+'<br><small>'+meta+'</small></div>';ol.append(li);});
+    if(!P.hits.length)ol.innerHTML='<li class="none">'+(P.me?'한 발도 안 맞았어요':'맞힌 탄이 없어요')+'</li>';
+    c.append(ol);box.append(c);}
+  box.hidden=false;$('#end').classList.add('wide');
+}
 function endGame(win){
   if(!S.running)return;
   if(win)radio('임무 완료','end',true);
@@ -3220,6 +3429,7 @@ function endGame(win){
   $('#endS').textContent=(NEAR()?'근거리 · ':'장거리 · ')+(win?'적 스나이퍼 '+enemies.length+'명을 모두 제거했어요. 다음은 적 '+levelRules(LEVEL).n+'명, 노출 '+levelRules(LEVEL).aim+'초면 조준당해요.':'적 스나이퍼에게 위치를 들켰어요.')+' '+city().name+' · '+{dusk:'석양',night:'밤'}[opts.time]+' · '+(WEATHER[opts.weather]||WEATHER.clear).name;
   const st=[[Math.floor(secs/60)+':'+String(secs%60).padStart(2,'0'),'작전 시간'],[S.hits+' / '+S.shots,'명중 / 발사'],[acc+'%','명중률'],[S.heads,'헤드샷'],[S.longest?Math.round(S.longest)+'m':'-','최장 거리'],[enemies.filter(e=>!e.alive).length+' / '+enemies.length,'제거']];
   $('#stats').innerHTML=st.map(([v,l])=>`<div><b>${v}</b><span>${l}</span></div>`).join('');
+  try{showSheets(win);}catch(err){console.warn(err);}
   /* best records, kept in this browser */
   const B=loadBest(),news=[];
   if(win&&(B.fastest==null||secs<B.fastest)){B.fastest=secs;news.push('최단 작전');}
