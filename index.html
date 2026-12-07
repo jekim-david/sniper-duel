@@ -289,6 +289,7 @@ h1,h2{font:700 clamp(34px,6vw,48px)/1.05 "Noto Sans KR",system-ui;letter-spacing
       <div id="hpBody">
         <div class="sub2">
           <label class="sw"><span><b>음악 모드</b><small id="nowPlay">꺼짐</small></span><input type="checkbox" id="muOn"></label>
+          <p class="note" style="margin:2px 0 8px;font-size:12px;opacity:.75">음악을 켜면 도시 소리(차·경적·사이렌·헬기)는 꺼지고, 끄면 다시 들려요.</p>
           <div class="gseg" id="genre"><button data-g="classic">클래식</button><button data-g="tense">긴장감</button><button data-g="calm">잔잔한</button></div>
           <div id="tracks"></div>
           <div class="mctl"><button id="muPrev">이전</button><button id="muPlay">재생</button><button id="muNext">다음</button><input type="range" id="muVol" min="0" max="100" aria-label="음악 볼륨"></div>
@@ -398,7 +399,7 @@ function syncT(){const live=enemies.filter(e=>e.alive);if(live.length){SAFE_T=Ma
 try{const c=localStorage.getItem('sniperDuel.city');if(c==='nyc'||c==='seoul'||c==='dubai'||c==='london')opts.city=c;}catch(e){}
 try{const h=localStorage.getItem('sniperDuel.hero');if(h==='m'||h==='f')opts.hero=h;const gn=localStorage.getItem('sniperDuel.gun');if(gn==='bolt'||gn==='supp'||gn==='heavy')opts.gun=gn;}catch(e){}
 /* auto-update: on the hosted copy, compare this build stamp with the file on the server and reload to the newest one */
-const BUILD='20261207-140033';
+const BUILD='20261207-171108';
 const checkUpdate=()=>{if(!/\.github\.io$/.test(location.hostname)||BUILD.indexOf('__')===0)return;
  fetch(location.pathname+'?_='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(t=>{const m=t.match(/const BUILD='([^']+)'/);if(!m||m[1]===BUILD||m[1].indexOf('__')===0)return;
   try{if(sessionStorage.getItem('sd_upd')===m[1])return;sessionStorage.setItem('sd_upd',m[1]);}catch(e){}location.replace(location.pathname+'?v='+m[1]);}).catch(()=>{});};
@@ -1101,6 +1102,133 @@ function streetGlow(CY){
         if(ok){if(!run)run=[a-Sg/2,a+Sg/2];else run[1]=a+Sg/2;}else flush();}
       flush();}});
 }
+/* city life: traffic on the street grid (white headlights coming toward me, red tail lights going away, stopping at some crossings),
+   police cars / ambulances / fire engines with flashing lights and their sirens, aircraft and helicopters crossing far off,
+   a police helicopter circling with its searchlight on the streets, searchlights swinging over the sky; and the city's sound */
+let CL=null,CLA=null;const RM=(a,b)=>a+Math.random()*(b-a);   /* its own dice: the seeded city layout stays the same */
+function beamGeo(r0,r1,fade){const g=new THREE.CylinderGeometry(r1,r0,1,20,6,true);g.translate(0,.5,0);const p=g.attributes.position,c=[];
+  for(let i=0;i<p.count;i++){const k=Math.pow(1-p.getY(i),fade);c.push(k,k,k);}g.setAttribute('color',new THREE.Float32BufferAttribute(c,3));return g;}
+function beamMesh(r0,r1,fade,col,op){const m=new THREE.MeshBasicMaterial({color:col,vertexColors:true,transparent:true,opacity:op,blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide});m.userData.own=true;
+  const o=new THREE.Mesh(beamGeo(r0,r1,fade),m);o.frustumCulled=false;scene.add(o);return o;}
+function lightSet(n,size,att,fog){const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(new Float32Array(n*3),3));g.setAttribute('color',new THREE.BufferAttribute(new Float32Array(n*3),3));
+  const m=new THREE.PointsMaterial({map:puffTex,size,sizeAttenuation:att,vertexColors:true,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,fog});m.userData.own=true;
+  const o=new THREE.Points(g,m);o.frustumCulled=false;o.userData.own=true;scene.add(o);return o;}
+function cityLife(CY){
+  if(CL)for(const v of CL.em)if(v.snd)v.snd.stop();
+  /* a road is a straight run: from (ox,oz) along (ux,uz) for L metres at height y, lanes w either side of the middle */
+  const Sg=64,runs=[],road=(x0,z0,x1,z1,y,w,v,per)=>{const L=Math.hypot(x1-x0,z1-z0);runs.push({ox:x0,oz:z0,ux:(x1-x0)/L,uz:(z1-z0)/L,L,y,w,v:v||1,per:per||75});};
+  for(const ax of [0,1])for(let k=-25;k<=25;k++){const line=k*Sg+Sg/2;let run=null;
+    const flush=()=>{if(run&&run[1]-run[0]>120){if(ax)road(line,run[0],line,run[1],1.1,3.5);else road(run[0],line,run[1],line,1.1,3.5);}run=null;};
+    for(let q=-26;q<=26;q++){const a=q*Sg,x=ax?line:a,z=ax?a:line,r=Math.hypot(x,z),ok=r<1600&&r>60&&!CY.skip(ax?line-32:a,ax?a:line-32)&&!CY.skip(ax?line+32:a,ax?a:line+32);
+      if(ok){if(!run)run=[a-Sg/2,a+Sg/2];else run[1]=a+Sg/2;}else flush();}
+    flush();}
+  /* the roads seen in the open, so their traffic shows from my roof: expressways along the river, the bridges, the embankments, the riverside drives */
+  const grid=runs.length;runs.forEach(u=>u.stops=true);   /* city streets have lights at the crossings */
+  if(opts.city==='seoul'){road(-1700,-137,1700,-137,.75,5.5,2,40);road(-1700,-564,1700,-564,.75,5.5,2,40);road(-330,-565,-330,-135,15.6,4,1.6,45);road(300,-565,300,-135,13.4,4,1.6,45);}
+  else if(opts.city==='london'){road(LON.bridgeX,LON.near+20,LON.bridgeX,LON.far-20,14.6,4,1.2,40);road(-1500,LON.near+9,1500,LON.near+9,.8,3.5,1.3,45);road(-1500,LON.far-9,1500,LON.far-9,.8,3.5,1.3,45);}
+  else for(const [wx,wz,ww,wd] of CY.water){if(wd>ww)for(const s of [-1,1]){const x=wx+s*(ww/2+9);if(Math.abs(x)<2000)road(x,-1700,x,1700,.8,4,2,40);}else for(const s of [-1,1]){const z=wz+s*(wd/2+9);if(Math.abs(z)<2000)road(-1700,z,1700,z,.8,4,2,40);}}
+  let cars=[],open=[];
+  runs.forEach((u,ri)=>{const n=Math.max(1,Math.round(u.L/u.per));for(const lane of [-1,1])for(let i=0;i<n;i++)(ri<grid?cars:open).push({u,lane,s:Math.random()*u.L,v:RM(7,15)*u.v,stop:0});});
+  for(let i=cars.length-1;i>0;i--){const j=(Math.random()*(i+1))|0;[cars[i],cars[j]]=[cars[j],cars[i]];}
+  cars=open.concat(cars.slice(0,Math.max(0,800-open.length)));
+  const night=opts.time==='night',sky=[];
+  for(let i=0;i<3;i++){const a=RM(-1.3,1.3)+(i-1)*.3,r=RM(700,1500);sky.push({o:beamMesh(2.5,80,1.1,0xfff1d8,night?.1:.07),x:Math.sin(a)*r,z:-Math.cos(a)*r,a0:a+RM(-.4,.4),w1:RM(.09,.16),w2:RM(.05,.1),p1:RM(0,TAU),p2:RM(0,TAU)});}
+  const ha=RM(-.9,.9),hr=RM(350,650);
+  CL={runs,cars,t:0,sky,em:[],air:[],emT:RM(6,14),airT:RM(2,6),hornT:RM(2,5),
+    car:lightSet(cars.length,2.4,true,true),emP:lightSet(4,4,true,true),spot:lightSet(1,40,true,true),airP:lightSet(20,3,false,false),
+    heli:{cx:Math.sin(ha)*hr,cz:-Math.cos(ha)*hr,R:RM(160,260),alt:RM(240,310),ph:RM(0,TAU),beam:beamMesh(.35,11,.55,0xfff4dc,night?.2:.14)}};
+}
+const _cv=new THREE.Vector3(),_cf=new THREE.Vector3();
+function cityPan(x,z){camera.getWorldDirection(_cf);const cp=camera.position,dx=x-cp.x,dz=z-cp.z,d=Math.hypot(dx,dz)||1,h=Math.hypot(_cf.x,_cf.z)||1;return clamp((-_cf.z*dx+_cf.x*dz)/(d*h)*.85,-.85,.85);}
+function mkPan(){try{if(ac.createStereoPanner)return ac.createStereoPanner();}catch(e){}const g=ac.createGain();g.pan={value:0,setTargetAtTime(){}};return g;}
+function loopNoise(type,freq,q,rate,out){const s=ac.createBufferSource(),f=ac.createBiquadFilter();s.buffer=noiseBuf;s.loop=true;s.playbackRate.value=rate||1;f.type=type;f.frequency.value=freq;f.Q.value=q||.7;s.connect(f);f.connect(out);s.start();return s;}
+/* the city's sound runs through one bus: silent with the headphone music on, while paused, and outside a mission */
+function cityAudio(){
+  if(CLA||!ac||!noiseBuf)return CLA;
+  try{const bus=ac.createGain();bus.gain.value=0;bus.connect(ac.destination);
+    const bed=ac.createGain();bed.gain.value=.05;bed.connect(bus);loopNoise('lowpass',210,.7,1,bed);   /* the low roar of traffic */
+    const hiss=ac.createGain();hiss.gain.value=.01;hiss.connect(bus);loopNoise('bandpass',1100,.6,.7,hiss);   /* tyres */
+    const hp=mkPan(),hv=ac.createGain(),hm=ac.createGain(),lfo=ac.createOscillator(),lg=ac.createGain();hv.gain.value=0;hm.gain.value=.5;   /* rotor thump: noise beaten at the blade rate */
+    lfo.type='square';lfo.frequency.value=11;lg.gain.value=.5;lfo.connect(lg);lg.connect(hm.gain);lfo.start();loopNoise('lowpass',300,1,1,hm);hm.connect(hv);hv.connect(hp);hp.connect(bus);
+    const pp=mkPan(),pv=ac.createGain();pv.gain.value=0;loopNoise('lowpass',170,.8,.6,pv);pv.connect(pp);pp.connect(bus);   /* a jet's far rumble */
+    CLA={bus,hv,hp,pv,pp};}catch(e){CLA=null;}
+  return CLA;
+}
+function cityHorn(x,z){const A=cityAudio();if(!A)return;try{const d=Math.hypot(x-camera.position.x,z-camera.position.z),gain=.035*clamp(220/d,.12,1),t0=ac.currentTime+.02,f1=RM(370,470),p=mkPan();p.pan.value=cityPan(x,z);p.connect(A.bus);
+  const f=ac.createBiquadFilter();f.type='lowpass';f.frequency.value=1500;f.connect(p);
+  const honks=Math.random()<.4?2:Math.random()<.15?3:1;let t=t0;
+  for(let h=0;h<honks;h++){const dur=honks>1?RM(.12,.22):RM(.3,.9),g=ac.createGain();g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(gain,t+.015);g.gain.setValueAtTime(gain,t+dur-.03);g.gain.exponentialRampToValueAtTime(.0001,t+dur);g.connect(f);
+    for(const fr of [f1,f1*1.26]){const o=ac.createOscillator();o.type='square';o.frequency.value=fr;o.connect(g);o.start(t);o.stop(t+dur+.05);}t+=dur+RM(.08,.16);}}catch(e){}}
+/* sirens: police wail or yelp, the ambulance's hi-lo, the fire engine's slow wail with blasts of its air horn */
+function sirenStart(kind){const A=cityAudio();if(!A)return null;
+  try{const o=ac.createOscillator(),lfo=ac.createOscillator(),lg=ac.createGain(),f=ac.createBiquadFilter(),g=ac.createGain(),p=mkPan();
+    const yelp=Math.random()<.35;
+    if(kind==='police'){o.type='square';o.frequency.value=yelp?1000:980;lfo.type=yelp?'sawtooth':'triangle';lfo.frequency.value=yelp?3.3:.24;lg.gain.value=yelp?380:370;}
+    else if(kind==='ambulance'){o.type='square';o.frequency.value=850;lfo.type='square';lfo.frequency.value=.72;lg.gain.value=115;}
+    else{o.type='sawtooth';o.frequency.value=720;lfo.type='triangle';lfo.frequency.value=.15;lg.gain.value=330;}
+    f.type='lowpass';f.frequency.value=2100;g.gain.value=0;lfo.connect(lg);lg.connect(o.frequency);o.connect(f);f.connect(g);g.connect(p);p.connect(A.bus);o.start();lfo.start();
+    return{o,g,p,horn(gain){try{const t=ac.currentTime+.02,hg=ac.createGain(),dur=RM(.6,1.3);hg.gain.setValueAtTime(.0001,t);hg.gain.exponentialRampToValueAtTime(gain,t+.04);hg.gain.setValueAtTime(gain,t+dur-.1);hg.gain.exponentialRampToValueAtTime(.0001,t+dur);hg.connect(f);
+        for(const fr of [196,247,294]){const q=ac.createOscillator();q.type='sawtooth';q.frequency.value=fr;q.connect(hg);q.start(t);q.stop(t+dur+.05);}}catch(e){}},
+      stop(){try{g.gain.setTargetAtTime(0,ac.currentTime,.3);o.stop(ac.currentTime+1.5);lfo.stop(ac.currentTime+1.5);}catch(e){}}};}catch(e){return null;}}
+const EMC={police:[[1,.08,.06],[.15,.35,1]],ambulance:[[1,.1,.08],[1,1,1]],fire:[[1,.12,.05],[1,.6,.2]]};
+function updCity(dt){
+  if(!CL)return;const t=(CL.t+=dt),cp=camera.position,k=Math.max(1,Math.tan(30*D2R)/Math.tan(camera.fov*D2R/2));
+  const wdt=S.cine?dt*.08:dt;   /* the world all but stops for a kill cam */
+  /* traffic */
+  {const P=CL.car.geometry.attributes.position.array,C=CL.car.geometry.attributes.color.array;
+   for(let i=0;i<CL.cars.length;i++){const c=CL.cars[i],u=c.u,L=u.L;
+     if(c.stop>0)c.stop-=wdt;else{const s0=c.s;c.s+=c.lane*c.v*wdt;if(c.s>L)c.s-=L;else if(c.s<0)c.s+=L;if(u.stops&&Math.floor(s0/64)!==Math.floor(c.s/64)&&Math.random()<.12)c.stop=RM(2,7);}
+     const x=u.ox+u.ux*c.s-u.uz*c.lane*u.w,z=u.oz+u.uz*c.s+u.ux*c.lane*u.w;P[i*3]=x;P[i*3+1]=u.y;P[i*3+2]=z;
+     if((u.ux*(cp.x-x)+u.uz*(cp.z-z))*c.lane>0){C[i*3]=1;C[i*3+1]=.93;C[i*3+2]=.78;}else{const b=c.stop>0?1:.7;C[i*3]=.95*b;C[i*3+1]=.07*b;C[i*3+2]=.04*b;}}
+   CL.car.geometry.attributes.position.needsUpdate=CL.car.geometry.attributes.color.needsUpdate=true;CL.car.material.size=3.4*k;}
+  /* emergency vehicles: one every 20-45 s on a street within ~650 m, lights flashing, siren panned and Doppler-shifted */
+  if((CL.emT-=dt)<=0&&CL.em.length<2){CL.emT=RM(20,45);
+    /* a nearby street, or an open road in view (the riverside expressway, a bridge) */
+    const near=CL.runs.filter(u=>u.L>=250&&Math.hypot(Math.max(0,Math.abs(u.ox+u.ux*u.L/2-cp.x)-u.L/2*Math.abs(u.ux)),Math.max(0,Math.abs(u.oz+u.uz*u.L/2-cp.z)-u.L/2*Math.abs(u.uz)))<(u.stops?450:700));
+    if(near.length){const u=near[(Math.random()*near.length)|0],lane=Math.random()<.5?1:-1,kind=['police','police','ambulance','fire'][(Math.random()*4)|0];
+      const long=u.L>900;   /* on a long road start ~450 m before the point nearest me, so the siren comes and goes */
+      let s=lane>0?0:u.L;if(long){const sn=clamp((cp.x-u.ox)*u.ux+(cp.z-u.oz)*u.uz,0,u.L);s=clamp(sn-lane*450,0,u.L);}
+      CL.em.push({u,lane,s,s0:s,v:RM(17,23),kind,snd:sirenStart(kind),hornT:RM(1,4)});}}
+  {const P=CL.emP.geometry.attributes.position.array,C=CL.emP.geometry.attributes.color.array;C.fill(0);
+   for(let i=CL.em.length-1;i>=0;i--){const v=CL.em[i],u=v.u,L=u.L;v.s+=v.lane*v.v*wdt;
+     if(v.s<0||v.s>L||Math.abs(v.s-v.s0)>950){if(v.snd)v.snd.stop();CL.em.splice(i,1);continue;}
+     const x=u.ox+u.ux*v.s-u.uz*v.lane*u.w,z=u.oz+u.uz*v.s+u.ux*v.lane*u.w;
+     if(v.snd){const d=Math.max(30,Math.hypot(x-cp.x,z-cp.z,u.y-cp.y)),vx=u.ux*v.lane*v.v,vz=u.uz*v.lane*v.v,vr=(vx*(cp.x-x)+vz*(cp.z-z))/d;
+       try{v.snd.g.gain.setTargetAtTime(.07*clamp(150/d,.06,1),ac.currentTime,.1);v.snd.p.pan.setTargetAtTime(cityPan(x,z),ac.currentTime,.1);v.snd.o.detune.setTargetAtTime(1200*Math.log2(343/(343-clamp(vr,-60,60))),ac.currentTime,.1);}catch(e){}
+       if(v.kind==='fire'&&(v.hornT-=dt)<=0){v.hornT=RM(3,7);v.snd.horn(.06*clamp(150/d,.06,1));}}
+     const j=i*2,on=Math.floor((t*(v.kind==='ambulance'?3:4.5))+i)%2,cs=EMC[v.kind];
+     for(let s=0;s<2;s++){const lit=(s===on),q=cs[s],ox=-u.uz*(s?.8:-.8),oz=u.ux*(s?.8:-.8);P[(j+s)*3]=x+ox;P[(j+s)*3+1]=u.y+1;P[(j+s)*3+2]=z+oz;if(lit){C[(j+s)*3]=q[0];C[(j+s)*3+1]=q[1];C[(j+s)*3+2]=q[2];}}}
+   CL.emP.geometry.attributes.position.needsUpdate=CL.emP.geometry.attributes.color.needsUpdate=true;CL.emP.material.size=4*k;}
+  /* aircraft and helicopters crossing far off: red and green wing lights, a red beacon and a white strobe */
+  if((CL.airT-=dt)<=0&&CL.air.length<4){CL.airT=RM(10,26);const heli=Math.random()<.35,a=RM(0,TAU),dx=Math.cos(a),dz=Math.sin(a),D=heli?RM(700,1700):RM(1600,3200),half=heli?2400:4200,v=heli?RM(35,50):RM(65,85);
+    CL.air.push({heli,dx,dz,x0:-dz*D-dx*half,z0:dx*D-dz*half,y:heli?RM(220,380):RM(450,950),v,s:0,life:2*half/v,ph:RM(0,2)});}
+  const P=CL.airP.geometry.attributes.position.array,C=CL.airP.geometry.attributes.color.array;C.fill(0);
+  const put=(n,x,y,z,r,g,b)=>{P[n*3]=x;P[n*3+1]=y;P[n*3+2]=z;C[n*3]=r;C[n*3+1]=g;C[n*3+2]=b;};
+  let jet=1e9,jx=0,jz=0;
+  for(let i=CL.air.length-1;i>=0;i--){const c=CL.air[i];c.s+=wdt;if(c.s>c.life){CL.air.splice(i,1);continue;}}
+  CL.air.forEach((c,i)=>{const x=c.x0+c.dx*c.v*c.s,z=c.z0+c.dz*c.v*c.s,w=c.heli?3:14,nx=-c.dz*w,nz=c.dx*w,tt=t+c.ph,n=i*4;
+    put(n,x+nx,c.y,z+nz,1,.1,.08);put(n+1,x-nx,c.y,z-nz,.1,1,.3);
+    if(tt%1.2<.16)put(n+2,x,c.y+1.5,z,1,.15,.1);
+    const st=tt%1.5;if(st<.06||(st>.18&&st<.24))put(n+3,x,c.y-1,z,1,1,1);
+    if(!c.heli){const d=Math.hypot(x-cp.x,c.y-cp.y,z-cp.z);if(d<jet){jet=d;jx=x;jz=z;}}});
+  /* the police helicopter circling with its searchlight sweeping the streets */
+  const H=CL.heli;H.ph+=wdt*22/H.R;const hx=H.cx+Math.cos(H.ph)*H.R,hz=H.cz+Math.sin(H.ph)*H.R,hy=H.alt+Math.sin(t*.3)*6;H.x=hx;H.y=hy;H.z=hz;
+  put(16,hx,hy+1,hz,1,.12,.1);if(t%1<.12)put(17,hx,hy+1.6,hz,1,.15,.1);{const st=t%1.3;if(st<.05||(st>.15&&st<.2))put(18,hx,hy-1,hz,1,1,1);}
+  put(19,hx-Math.sin(H.ph)*3,hy,hz+Math.cos(H.ph)*3,.1,1,.3);
+  CL.airP.geometry.attributes.position.needsUpdate=CL.airP.geometry.attributes.color.needsUpdate=true;CL.airP.material.size=3*Math.sqrt(k)*renderer.getPixelRatio();
+  {const tx=hx-Math.sin(H.ph)*40+Math.sin(t*.37)*55,tz=hz+Math.cos(H.ph)*40+Math.cos(t*.29)*55;_cv.set(tx-hx,.5-hy,tz-hz);const L=_cv.length();_cv.divideScalar(L);
+   H.beam.position.set(hx,hy-1.5,hz);H.beam.quaternion.setFromUnitVectors(THREE.Object3D.DefaultUp,_cv);H.beam.scale.set(1,L,1);
+   const sp=CL.spot.geometry.attributes;sp.position.array.set([tx,1.5,tz]);sp.color.array.set([.55,.52,.45]);sp.position.needsUpdate=sp.color.needsUpdate=true;}
+  /* searchlights swinging across the sky */
+  for(const b of CL.sky){const tilt=.3+.22*Math.sin(t*b.w1+b.p1),az=b.a0+.55*Math.sin(t*b.w2+b.p2);
+    _cv.set(Math.sin(az)*Math.sin(tilt),Math.cos(tilt),-Math.cos(az)*Math.sin(tilt));b.o.position.set(b.x,0,b.z);b.o.quaternion.setFromUnitVectors(THREE.Object3D.DefaultUp,_cv);b.o.scale.set(1,1900,1);}
+  /* sound */
+  const A=ac&&S.running?cityAudio():CLA;if(!A)return;
+  try{const on=S.running&&!paused&&!(HP.on&&HP.music);A.bus.gain.setTargetAtTime(on?(S.cine?.35:.9):0,ac.currentTime,.25);
+    const hd=Math.hypot(hx-cp.x,hy-cp.y,hz-cp.z);A.hv.gain.setTargetAtTime(.08*clamp(260/hd,0,1),ac.currentTime,.2);A.hp.pan.setTargetAtTime(cityPan(hx,hz),ac.currentTime,.2);
+    A.pv.gain.setTargetAtTime(jet<1e9?.045*Math.pow(clamp(1500/jet,0,1),1.5):0,ac.currentTime,.4);A.pp.pan.setTargetAtTime(jet<1e9?cityPan(jx,jz):0,ac.currentTime,.4);
+    if(on&&(CL.hornT-=dt)<=0){CL.hornT=RM(2.5,9);const c=CL.cars[(Math.random()*CL.cars.length)|0];if(c){const u=c.u,x=u.ox+u.ux*c.s,z=u.oz+u.uz*c.s;if(Math.hypot(x-cp.x,z-cp.z)<900)cityHorn(x,z);}}}catch(e){}
+}
 /* a band of clouds round the horizon, coloured for the city's evening (pink and violet over New York, white over London...) */
 function cloudBand(CY,time){
   const sp=((CY.clouds||{})[time])||(time==='day'?{base:'#e8ecf2',hi:'#ffffff',n:10,a:.5}:time==='dusk'?{base:'#8a6a7a',hi:'#ffb080',n:10,a:.55}:{base:'#1a2038',hi:'#3a4470',n:8,a:.6});if(!sp.n)return;
@@ -1189,6 +1317,7 @@ function buildWorld(seed){
     const m=new THREE.Mesh(geo,cityMat);scene.add(m);return m;};
   dressCity(opts.time);
   if(opts.time!=='day')streetGlow(CY);
+  cityLife(CY);
   mesh();
   for(const k in GS){const g=GS[k];if(!g.p.length)continue;const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(g.p,3));geo.setAttribute('normal',new THREE.Float32BufferAttribute(g.n,3));
     geo.setAttribute('uv',new THREE.Float32BufferAttribute(g.u,2));geo.setAttribute('color',new THREE.Float32BufferAttribute(g.c,3));scene.add(new THREE.Mesh(geo,CITYM[k]));}GS=null;
@@ -4006,7 +4135,7 @@ function frame(now){
   /* portrait during a mission: pause and ask to rotate */
   const portrait=H>W;$('#rotate').hidden=!(S.running&&portrait);
   if(S.running){if(paused){}else if(S.cine)updCine(dt);else if(S.show)updShow(dt);else if(!portrait)update(S.dodge?dt*S.dodge.ts:dt);}else S.yaw+=dt*.035;
-  updSigns(dt);render(dt);
+  updSigns(dt);try{updCity(dt);}catch(e){console.warn(e);}render(dt);
 }
 function boot(data){
   if(data&&data.opts)Object.assign(opts,data.opts);
@@ -4016,7 +4145,7 @@ function boot(data){
   try{drawGunCards();}catch(e){}
 }
 document.addEventListener('visibilitychange',()=>{if(document.hidden)return;if(S.running)keepAwake();else checkUpdate();});
-window.__sd={ret:()=>RET.L,renderer,scene,enemyFire,ebullets,shop:()=>({PTS,OWN}),setPts:n=>{PTS=n;saveShop();showPts();},setOwn:o=>{Object.assign(OWN,o);saveShop();attachAvatar();vm=null;syncOpts();},openMarket,award,hitDamage,isIR:()=>irOn,parVisible:()=>!!(parMesh&&parMesh.visible),endShow,fitFall,fallAt,fallPts,wallPush,startShow,setLevel:n=>{LEVEL=n;saveLevel();showLevel();},getLevel:()=>LEVEL,resetShop,rules:()=>({SAFE_T,FIRE_T,ENEMY_N}),covers:()=>COVERS,rinfo:()=>({calls:renderer.info.render.calls,tris:renderer.info.render.triangles}),signs:()=>SIGNS,signPos,concL,missPlan,markBodyMiss,sndGrunt,syncT,endGame,enemyEvade,fire,traceShot,enemyParts,shotCam,enemySpots,relocate,castRay,par,GX,GZ,rangeNow,getBX:()=>BX,camera,enemies,getS:()=>S,LIM,eSafe,eFire,setMag,setMode,kill,playerHit,model:()=>!!MODEL,HIT_PARTS,HP,radio,musicApply,curMusic:()=>MS&&MS.tr.n,openSheet,closeSheet,isPaused:()=>paused,spotter,VM_POS,VM_ROT,heroModel:k=>!!(HEROES[k]&&HEROES[k].model),avatar:()=>avatar,opts};
+window.__sd={ret:()=>RET.L,renderer,scene,enemyFire,ebullets,city:()=>CL&&Object.assign(CL,{heliPos:()=>({x:CL.heli.x,y:CL.heli.y,z:CL.heli.z}),bus:()=>CLA?CLA.bus.gain.value:null}),shop:()=>({PTS,OWN}),setPts:n=>{PTS=n;saveShop();showPts();},setOwn:o=>{Object.assign(OWN,o);saveShop();attachAvatar();vm=null;syncOpts();},openMarket,award,hitDamage,isIR:()=>irOn,parVisible:()=>!!(parMesh&&parMesh.visible),endShow,fitFall,fallAt,fallPts,wallPush,startShow,setLevel:n=>{LEVEL=n;saveLevel();showLevel();},getLevel:()=>LEVEL,resetShop,rules:()=>({SAFE_T,FIRE_T,ENEMY_N}),covers:()=>COVERS,rinfo:()=>({calls:renderer.info.render.calls,tris:renderer.info.render.triangles}),signs:()=>SIGNS,signPos,concL,missPlan,markBodyMiss,sndGrunt,syncT,endGame,enemyEvade,fire,traceShot,enemyParts,shotCam,enemySpots,relocate,castRay,par,GX,GZ,rangeNow,getBX:()=>BX,camera,enemies,getS:()=>S,LIM,eSafe,eFire,setMag,setMode,kill,playerHit,model:()=>!!MODEL,HIT_PARTS,HP,radio,musicApply,curMusic:()=>MS&&MS.tr.n,openSheet,closeSheet,isPaused:()=>paused,spotter,VM_POS,VM_ROT,heroModel:k=>!!(HEROES[k]&&HEROES[k].model),avatar:()=>avatar,opts};
 const hot=window.claude&&window.claude.hot;
 if(hot&&hot.snapshot)hot.snapshot(()=>({opts}));
 if(hot&&hot.ready)hot.ready(boot);else boot(hot&&hot.data||{});
