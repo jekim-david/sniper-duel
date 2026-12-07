@@ -69,10 +69,9 @@ html,body{height:100%;margin:0;background:#0b0d10;color:var(--ink);overflow:hidd
 #modes .b[data-m][aria-pressed=true]{background:var(--acc);color:#14110a;border-color:var(--acc)}
 #modes .b:disabled{opacity:.35}
 #modes .b{font-size:13px}
-/* bought optics: their own on/off buttons above the lens buttons */
-#optCtl{display:flex;gap:8px}#optCtl[hidden]{display:none}
-.ob{width:52px;height:52px;font-size:12.5px}.ob small{font-size:10px}
-.ob[aria-pressed=true]{background:#17703f;border-color:#4dff95;color:#fff;box-shadow:0 0 10px rgba(77,255,149,.45)}.ob[aria-pressed=true] small{color:#c9ffe0}
+/* bought optics live on the lens buttons: tap again to switch them on (green), once more back to the naked eye */
+#modes .b[data-m] small{display:block;font-size:10px;font-weight:600;opacity:.8;margin-top:1px}
+#modes .b[data-m].hot{background:#17703f;border-color:#4dff95;color:#fff;box-shadow:0 0 10px rgba(77,255,149,.45)}#modes .b[data-m].hot small{color:#c9ffe0;opacity:1}
 .ob:disabled{opacity:.35}
 #zoom{position:fixed;left:calc(max(140px,50vw - 62vmin - 32px) + env(safe-area-inset-left,0px));top:calc(12px + env(safe-area-inset-top,0px));bottom:calc(86px + env(safe-area-inset-bottom,0px));width:68px;pointer-events:auto;touch-action:none;cursor:ns-resize}
 #ztrack{position:absolute;left:25px;top:14px;bottom:14px;width:18px;border-radius:9px;background:rgba(10,12,16,.62);border:1px solid rgba(255,176,32,.6);overflow:hidden}
@@ -261,7 +260,6 @@ h1,h2{font:700 clamp(34px,6vw,48px)/1.05 "Noto Sans KR",system-ui;letter-spacing
   <div id="zoom" hidden><div id="ztrack"><i id="zfill"></i></div><div id="zknob"><b id="zval">x8</b></div></div>
   <button id="menuBtn" class="pill">메뉴</button>
   <div id="leftCtl">
-    <div id="optCtl" hidden><button id="irBtn" class="b ob" aria-pressed="false" hidden>열상<br><small>IR-7</small></button><button id="hdBtn" class="b ob" aria-pressed="false" hidden>HD<br><small id="hdV">x2</small></button></div>
     <div id="modes">
       <button class="b" data-m="bino">망원경</button>
       <button class="b" data-m="scope">스코프</button>
@@ -400,7 +398,7 @@ function syncT(){const live=enemies.filter(e=>e.alive);if(live.length){SAFE_T=Ma
 try{const c=localStorage.getItem('sniperDuel.city');if(c==='nyc'||c==='seoul'||c==='dubai'||c==='london')opts.city=c;}catch(e){}
 try{const h=localStorage.getItem('sniperDuel.hero');if(h==='m'||h==='f')opts.hero=h;const gn=localStorage.getItem('sniperDuel.gun');if(gn==='bolt'||gn==='supp'||gn==='heavy')opts.gun=gn;}catch(e){}
 /* auto-update: on the hosted copy, compare this build stamp with the file on the server and reload to the newest one */
-const BUILD='20261207-004502';
+const BUILD='20261207-140033';
 const checkUpdate=()=>{if(!/\.github\.io$/.test(location.hostname)||BUILD.indexOf('__')===0)return;
  fetch(location.pathname+'?_='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(t=>{const m=t.match(/const BUILD='([^']+)'/);if(!m||m[1]===BUILD||m[1].indexOf('__')===0)return;
   try{if(sessionStorage.getItem('sd_upd')===m[1])return;sessionStorage.setItem('sd_upd',m[1]);}catch(e){}location.replace(location.pathname+'?v='+m[1]);}).catch(()=>{});};
@@ -1560,7 +1558,8 @@ function enemyFire(e){
   const p=clamp((.15+(S.expo-eFire(e))*.12)*e.type.acc/.5,.1,.8),hit=!S.cover&&Math.random()<p;
   const hp=hit?pickHitPart():null,mp=hit||S.cover?null:missPlan(e),to=hit?partPoint(hp):mp?mp.to:missPoint(e,true),fly=e.dist/V0;
   const spr=makeSprite(0xffe2b0,true);spr.position.copy(e.flash.position);
-  ebullets.push({spr,from:e.flash.position.clone(),to,t:0,dur:fly});
+  const R={e,hit,mp,done:false};   /* what this round will do; a hit still in the air when another round strikes me is turned into a miss (playerHit) */
+  ebullets.push({spr,from:e.flash.position.clone(),to,t:0,dur:fly,R});
   startPov(e,hit,fly,to);
   /* saw the muzzle flash through the binoculars or scope: exactly DODGE_REAL seconds of real time to take cover
      (a short flight is slowed to fill it; a longer one is decided at that moment and the bullet flies on) */
@@ -1570,9 +1569,10 @@ function enemyFire(e){
     if(!S.running||S.over||vid!==S.vid)return;   /* shots cancelled by a kill cam never land */
     const cov=dT?(coverAt!==null?coverAt:S.cover):S.cover;
     if(dT&&cov)toast('회피 성공! 적 '+e.num+'의 탄을 피했어요');
-    if(hit&&!cov&&S.grace<=0)playerHit(e,hp);
+    R.done=true;
+    if(R.hit&&!cov&&S.grace<=0)playerHit(e,hp);
     else if(cov)nearMiss(e,null);
-    else{const m=mp||missPlan(e);markBodyMiss(m.fig,e);nearMiss(e,m.to,!m.surf);}   /* passed close by: marked around my figure */
+    else{const m=R.mp||missPlan(e);markBodyMiss(m.fig,e);nearMiss(e,m.to,!m.surf);}   /* passed close by: marked around my figure */
   });
   later(e.dist/343,()=>{if(vid===S.vid)panned(e,()=>sndShot(e.dist));});
 }
@@ -1638,6 +1638,9 @@ function playerHit(e,hp){
   hp=spotOnMe(e,hp||pickHitPart());const dm=hitDamage(hp);S.hp=Math.max(0,S.hp-dm.d);buzz(S.hp<=0?[220,70,420]:[110,45,190]);sndGrunt(S.hp<=0);const part=markBodyHit(hp,e);bleedOn(hp,e.flash.position);S.grace=2.5;S.expo=Math.max(0,S.expo-3);S.bpm=Math.min(185,S.bpm+30);S.shake=.03;S.flash=.9;threat(e);sndCrack();sndImpact(.7);
   const s=puff(partPoint(hp),0xa3261b,.15,1.1,.9);s.layers.set(1);
   if(avatar)avatar.hitT=.6;
+  /* the moment after a hit is safe (S.grace): any other round still flying at my body now passes beside it instead,
+     so no bullet is ever seen going into me without being counted in the report */
+  for(const b of ebullets){const r=b.R;if(!r||!r.hit||r.done)continue;r.hit=false;r.mp=missPlan(r.e);b.to=r.mp.to;if(S.pov&&S.pov.e===r.e){S.pov.hit=false;S.pov.to=b.to;}}
   const sp=hp.spot,nm=sp?sp.n:part,note=dm.note||(part==='가슴'?' (방탄판이 막았어요)':'');
   logHit(null,sp,{by:e.num,t:S.time,fatal:S.hp<=0,note:S.hp<=0?'치명상 · 전사':(note.replace(/^ \(|\)$/g,'')||'부상')+' (-'+dm.d+')',fallback:part});
   if(S.hp<=0){S.over=true;radio('응답하라','down',true,nm+' 피격');startCine('death',{from:e.flash.position.clone(),to:partPoint(hp),e,dist:e.dist,part:nm,spot:sp});}else{toast('피격 · '+nm+(sp?' · '+sp.d:'')+note+' · 바로 엄폐하세요');radio(nm+' 피격 · '+clockOf(e),'hit',true);}
@@ -1811,8 +1814,8 @@ function award(k){const p=PART_PTS[k]||50;S.score=(S.score||0)+p;PTS+=p;saveShop
 const SHOP=[
   {k:'supp',sec:'총',name:'섀도우 S9',price:500,desc:'2단계 소음기 정밀소총. 일체형 소음기, 접이식 양각대, 레이저 모듈, 높인 뺨받침.',gun:true},
   {k:'heavy',sec:'총',name:'타이탄 50',price:500,req:'supp',desc:'3단계 대구경 대물저격총. 3구 머즐 브레이크, 대형 양각대와 후방 외다리, 레이저 거리측정기.',gun:true},
-  {k:'ir',sec:'광학',name:'적외선 망원경 IR-7',price:500,desc:'작전 중 [열상] 버튼으로 켜고 꺼요. 망원경·스코프로 보면 밤에도 밝아지고, 적의 체온이 하얗게 빛나요.'},
-  {k:'scope',sec:'광학',name:'고배율 스코프 ATLAS HD',price:500,desc:'작전 중 [HD] 버튼을 누르면 스코프 최대 배율이 2배(장거리 x180), 녹색 조명 레티클이 켜져요.'},
+  {k:'ir',sec:'광학',name:'적외선 망원경 IR-7',price:500,desc:'작전 중 [망원경] 버튼을 한 번 더 누르면 열상으로 바뀌어요. 밤에도 밝아지고, 적의 체온이 하얗게 빛나요.'},
+  {k:'scope',sec:'광학',name:'고배율 스코프 ATLAS HD',price:500,desc:'작전 중 [스코프] 버튼을 한 번 더 누르면 HD로 바뀌어 스코프 최대 배율이 2배(장거리 x180), 녹색 조명 레티클이 켜져요.'},
   {k:'vest',sec:'방어구',name:'강화 방탄조끼 IV',price:500,desc:'두꺼운 세라믹 판. 가슴에 4발까지 버텨요(5발째에 쓰러짐).'},
   {k:'helmet',sec:'방어구',name:'특수 헬멧 VANGUARD',price:500,desc:'방탄 안면 가리개 일체형. 작전마다 헤드샷 2발까지 막아요.'}];
 function gearText(){const g=[];if(OWN.vest)g.push('조끼');if(OWN.helmet)g.push('헬멧'+(S.helmLeft||0));return g.join('·');}
@@ -2843,7 +2846,7 @@ function applyCamera(dt){
   camera.rotation.set(S.pitch+sp*sc+S.recoil+(Math.random()-.5)*S.shake,S.yaw+sy*sc+(Math.random()-.5)*S.shake,0);
 }
 function render(dt){
-  setIR(!!(OWN.ir&&S.irOn&&S.running&&!S.cine&&!S.show&&S.mode!=='eye'));   /* only while its button is on, through either lens */
+  setIR(!!(OWN.ir&&S.irOn&&S.running&&!S.cine&&!S.show&&S.mode==='bino'));   /* only while the binocular button is on its thermal step */
   poseAll(dt);
   if(S.cine){renderCine();return;}
   if(S.show){renderShow();return;}
@@ -3166,7 +3169,12 @@ function syncHud(){
     $('#zknob').style.top=(14+(1-f)*th)+'px';$('#zfill').style.height=(f*100)+'%';$('#zval').textContent='x'+Math.round(S.mags[S.mode]);}
   $('#coverBtn').setAttribute('aria-pressed',String(S.cover));  for(const mb of document.querySelectorAll('.mv')){const d=mb.dataset.d;mb.classList.toggle('on',!!S.move&&S.move.dir===d);mb.style.setProperty('--c',(S.moveCD/MOVE_CD).toFixed(3));mb.disabled=!!S.move||!moveTarget(d);}
   drawRoofMap();
-  {const ir=$('#irBtn'),hd=$('#hdBtn');ir.hidden=!OWN.ir;hd.hidden=!OWN.scope;$('#optCtl').hidden=!(OWN.ir||OWN.scope);ir.setAttribute('aria-pressed',String(!!S.irOn));hd.setAttribute('aria-pressed',String(!!S.hdOn));ir.disabled=hd.disabled=!!S.cover;}
+  /* leaving a lens switches its bought optic off; the button shows what the next tap does */
+  if(S.mode!=='bino')S.irOn=false;if(S.mode!=='scope'&&S.hdOn)setHD(false);
+  document.querySelectorAll('#modes button[data-m]').forEach(x=>{const m=x.dataset.m,hot=m==='bino'?!!S.irOn:m==='scope'?!!S.hdOn:false,
+      sub=m==='bino'&&OWN.ir?(S.irOn?'열상 켜짐':S.mode==='bino'?'▸ 열상':'열상'):m==='scope'&&OWN.scope?(S.hdOn?'HD x'+LIM.scope[1]:S.mode==='scope'?'▸ HD':'HD'):'',
+      key=hot+'|'+sub;if(x.dataset.k===key)return;x.dataset.k=key;x.classList.toggle('hot',hot);
+      x.innerHTML=(m==='bino'?'망원경':m==='scope'?'스코프':x.textContent)+(sub?'<small>'+sub+'</small>':'');});
   document.querySelectorAll('#modes button[data-m]').forEach(x=>{x.setAttribute('aria-pressed',String(x.dataset.m===S.mode));x.disabled=S.cover&&x.dataset.m!=='eye';});
 }
 function toast(msg){const t=$('#toast');t.textContent=msg;t.classList.remove('show');void t.offsetWidth;t.classList.add('show');}
@@ -3452,7 +3460,7 @@ function startGame(){
   audioInit();keepAwake();spotterReset();$('#monLines').innerHTML='';$('#mon').hidden=!(HP.on&&HP.comms&&HP.out==='text');$('#bodyHits').innerHTML='';$('#bodyRow').hidden=true;clearBlood();musicApply();buildWorld((Math.random()*1e9)|0);S=fresh();S.running=true;
   syncT();
   if(NEAR()){LIM.bino=[2,20];LIM.scope=[4,60];S.mags.bino=6;S.mags.scope=30;S.zero=100;}
-  else{LIM.bino=[2,30];LIM.scope=[4,90];}S.scopeMax=LIM.scope[1];S.irOn=false;S.hdOn=false;$('#hdV').textContent='x'+S.scopeMax*2;   /* the bought optics start off: their buttons turn them on */
+  else{LIM.bino=[2,30];LIM.scope=[4,90];}S.scopeMax=LIM.scope[1];S.irOn=false;S.hdOn=false;   /* the bought optics start off: a second tap on the lens button turns them on */
   S.score=0;S.helmLeft=OWN.helmet?2:0;$('#scV').textContent='0';$('#gearV').textContent=gearText();setIR(false);
   S.yaw=(Math.random()-.5)*1.2;updateFov();   /* start facing out over the parapet */
   $('#start').hidden=true;$('#end').hidden=true;$('#hud').hidden=false;syncHud();
@@ -3930,15 +3938,15 @@ $('#coVoiceSel').addEventListener('change',e=>{HP.voiceName=e.target.value;saveH
 $('#coTest').addEventListener('click',()=>radio('2시 조준','test',true,'교신 테스트 · 적1 2시 옥상 420m'));
 addEventListener('pointerdown',()=>{if(HP.on&&HP.music&&!MS)musicApply();},true);   /* browsers only start sound after a tap */
 document.addEventListener('visibilitychange',()=>{if(!ac)return;try{if(document.hidden){ac.suspend();speechSynthesis.cancel();}else ac.resume();}catch(e){}});
-document.querySelectorAll('#modes button[data-m]').forEach(b=>b.addEventListener('pointerdown',e=>{e.preventDefault();setMode(S.mode===b.dataset.m?'eye':b.dataset.m);}));
-/* IR-7 thermal: on/off; turning it on with the naked eye raises the binoculars */
-$('#irBtn').addEventListener('pointerdown',e=>{e.preventDefault();if(!S.running||S.over||S.cover||!OWN.ir)return;S.irOn=!S.irOn;
-  if(S.irOn&&S.mode==='eye')setMode('bino');toast(S.irOn?'IR-7 열상 켜짐 · 적의 체온이 하얗게 보여요':'IR-7 열상 꺼짐');});
+/* one button per lens: eye -> lens -> lens with its bought optic (IR-7 thermal / ATLAS HD) -> eye */
+document.querySelectorAll('#modes button[data-m]').forEach(b=>b.addEventListener('pointerdown',e=>{e.preventDefault();const m=b.dataset.m;
+  if(S.mode!==m){setMode(m);return;}
+  if(m==='bino'&&OWN.ir&&!S.irOn&&S.running&&!S.over){S.irOn=true;toast('IR-7 열상 켜짐 · 적의 체온이 하얗게 보여요 · 한 번 더 누르면 맨눈');return;}
+  if(m==='scope'&&OWN.scope&&!S.hdOn&&S.running&&!S.over){setHD(true);toast('ATLAS HD 켜짐 · 최대 x'+LIM.scope[1]+' · 한 번 더 누르면 맨눈');return;}
+  setMode('eye');}));
 /* ATLAS HD: on doubles the scope's top magnification (and the current zoom); off brings it back */
 function setHD(on){S.hdOn=on;LIM.scope=[LIM.scope[0],(S.scopeMax||LIM.scope[1])*(on?2:1)];
   if(on){if(S.mode!=='scope')setMode('scope');S.mags.scope=Math.min(S.mags.scope*2,LIM.scope[1]);}else S.mags.scope=Math.min(S.mags.scope,LIM.scope[1]);updateFov();}
-$('#hdBtn').addEventListener('pointerdown',e=>{e.preventDefault();if(!S.running||S.over||S.cover||!OWN.scope)return;setHD(!S.hdOn);
-  toast(S.hdOn?'ATLAS HD 켜짐 · 최대 x'+LIM.scope[1]:'ATLAS HD 꺼짐 · 최대 x'+LIM.scope[1]);});
 $('#coverBtn').addEventListener('pointerdown',e=>{e.preventDefault();setCover(!S.cover);});
 document.querySelectorAll('.mv').forEach(b=>b.addEventListener('pointerdown',e=>{e.preventDefault();relocate(b.dataset.d);}));
 $('#measure').addEventListener('pointerdown',e=>{e.preventDefault();measure();});
@@ -4008,7 +4016,7 @@ function boot(data){
   try{drawGunCards();}catch(e){}
 }
 document.addEventListener('visibilitychange',()=>{if(document.hidden)return;if(S.running)keepAwake();else checkUpdate();});
-window.__sd={ret:()=>RET.L,renderer,scene,shop:()=>({PTS,OWN}),setPts:n=>{PTS=n;saveShop();showPts();},setOwn:o=>{Object.assign(OWN,o);saveShop();attachAvatar();vm=null;syncOpts();},openMarket,award,hitDamage,isIR:()=>irOn,parVisible:()=>!!(parMesh&&parMesh.visible),endShow,fitFall,fallAt,fallPts,wallPush,startShow,setLevel:n=>{LEVEL=n;saveLevel();showLevel();},getLevel:()=>LEVEL,resetShop,rules:()=>({SAFE_T,FIRE_T,ENEMY_N}),covers:()=>COVERS,rinfo:()=>({calls:renderer.info.render.calls,tris:renderer.info.render.triangles}),signs:()=>SIGNS,signPos,concL,missPlan,markBodyMiss,sndGrunt,syncT,endGame,enemyEvade,fire,traceShot,enemyParts,shotCam,enemySpots,relocate,castRay,par,GX,GZ,rangeNow,getBX:()=>BX,camera,enemies,getS:()=>S,LIM,eSafe,eFire,setMag,setMode,kill,playerHit,model:()=>!!MODEL,HIT_PARTS,HP,radio,musicApply,curMusic:()=>MS&&MS.tr.n,openSheet,closeSheet,isPaused:()=>paused,spotter,VM_POS,VM_ROT,heroModel:k=>!!(HEROES[k]&&HEROES[k].model),avatar:()=>avatar,opts};
+window.__sd={ret:()=>RET.L,renderer,scene,enemyFire,ebullets,shop:()=>({PTS,OWN}),setPts:n=>{PTS=n;saveShop();showPts();},setOwn:o=>{Object.assign(OWN,o);saveShop();attachAvatar();vm=null;syncOpts();},openMarket,award,hitDamage,isIR:()=>irOn,parVisible:()=>!!(parMesh&&parMesh.visible),endShow,fitFall,fallAt,fallPts,wallPush,startShow,setLevel:n=>{LEVEL=n;saveLevel();showLevel();},getLevel:()=>LEVEL,resetShop,rules:()=>({SAFE_T,FIRE_T,ENEMY_N}),covers:()=>COVERS,rinfo:()=>({calls:renderer.info.render.calls,tris:renderer.info.render.triangles}),signs:()=>SIGNS,signPos,concL,missPlan,markBodyMiss,sndGrunt,syncT,endGame,enemyEvade,fire,traceShot,enemyParts,shotCam,enemySpots,relocate,castRay,par,GX,GZ,rangeNow,getBX:()=>BX,camera,enemies,getS:()=>S,LIM,eSafe,eFire,setMag,setMode,kill,playerHit,model:()=>!!MODEL,HIT_PARTS,HP,radio,musicApply,curMusic:()=>MS&&MS.tr.n,openSheet,closeSheet,isPaused:()=>paused,spotter,VM_POS,VM_ROT,heroModel:k=>!!(HEROES[k]&&HEROES[k].model),avatar:()=>avatar,opts};
 const hot=window.claude&&window.claude.hot;
 if(hot&&hot.snapshot)hot.snapshot(()=>({opts}));
 if(hot&&hot.ready)hot.ready(boot);else boot(hot&&hot.data||{});
