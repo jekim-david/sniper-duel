@@ -41,12 +41,15 @@ html,body{height:100%;margin:0;background:#0b0d10;color:var(--ink);overflow:hidd
 #safe{position:fixed;top:0;left:0;width:0;padding-top:env(safe-area-inset-top,0px);pointer-events:none}
 #hud{position:fixed;inset:0;pointer-events:none}
 /* status panel top left, narrow enough to sit left of the zoom slider (which starts at 140px or more) */
-#tl{position:fixed;top:calc(8px + env(safe-area-inset-top,0px));left:calc(24px + env(safe-area-inset-left,0px));background:rgba(8,10,14,.55);border-radius:10px;padding:6px 8px;width:106px;font:600 11.5px "Noto Sans KR",system-ui}
+#tl{position:fixed;top:calc(8px + env(safe-area-inset-top,0px));left:calc(24px + env(safe-area-inset-left,0px));background:rgba(8,10,14,.55);border-radius:10px;padding:6px 8px;font:600 11.5px "Noto Sans KR",system-ui;
+  display:grid;grid-template-columns:100px auto;column-gap:8px;align-items:center}
+/* a wide panel: the numbers on the left, my body figure beside them (not under them) */
+#tl>.row{grid-column:1}#tl>#bodyRow{grid-column:2;grid-row:1/span 3;margin:0}#tl>#bodyRow>span{display:none}#tl>.row+.row{margin-top:3px}#tl>#bodyRow+.row{margin-top:3px}
 #tl .row{gap:5px}
 #tl .row+.row{margin-top:3px}
 #tl #bpm{font-size:14px}#tl #heart{width:12px;height:12px}#tl #scRow b{font-size:13px}#tl #scRow small{font-size:10px;margin-left:3px}
-#bodyFig{width:52px;height:52px}
-@media(max-height:380px){#tl{width:96px;font-size:10.5px;padding:5px 7px}#bodyFig{width:42px;height:42px}#tl .row+.row{margin-top:2px}}
+#bodyFig{width:58px;height:58px;display:block}
+@media(max-height:380px){#tl{grid-template-columns:92px auto;font-size:10.5px;padding:5px 7px}#bodyFig{width:50px;height:50px}#tl .row+.row{margin-top:2px}}
 #bodyHits circle{fill:#ff3b2f;stroke:#fff;stroke-width:.6}
 #bodyHits circle.new{animation:hitp .5s ease-in-out 6 alternate}
 #bodyRow>span{white-space:nowrap}
@@ -73,7 +76,7 @@ html,body{height:100%;margin:0;background:#0b0d10;color:var(--ink);overflow:hidd
 #modes .b[data-m] small{display:block;font-size:10px;font-weight:600;opacity:.8;margin-top:1px}
 #modes .b[data-m].hot{background:#17703f;border-color:#4dff95;color:#fff;box-shadow:0 0 10px rgba(77,255,149,.45)}#modes .b[data-m].hot small{color:#c9ffe0;opacity:1}
 .ob:disabled{opacity:.35}
-#zoom{position:fixed;left:calc(max(140px,50vw - 62vmin - 32px) + env(safe-area-inset-left,0px));top:calc(12px + env(safe-area-inset-top,0px));bottom:calc(86px + env(safe-area-inset-bottom,0px));width:68px;pointer-events:auto;touch-action:none;cursor:ns-resize}
+#zoom{position:fixed;left:calc(max(140px,50vw - 62vmin - 32px) + env(safe-area-inset-left,0px));top:calc(84px + env(safe-area-inset-top,0px));bottom:calc(86px + env(safe-area-inset-bottom,0px));width:68px;pointer-events:auto;touch-action:none;cursor:ns-resize}
 #ztrack{position:absolute;left:25px;top:14px;bottom:14px;width:18px;border-radius:9px;background:rgba(10,12,16,.62);border:1px solid rgba(255,176,32,.6);overflow:hidden}
 #zfill{position:absolute;left:0;right:0;bottom:0;background:rgba(255,176,32,.38)}
 #zknob{position:absolute;left:2px;width:64px;height:30px;margin-top:-15px;border-radius:15px;background:rgba(10,12,16,.88);border:1.5px solid #f3efe6;display:grid;place-items:center;pointer-events:none}
@@ -94,7 +97,8 @@ html,body{height:100%;margin:0;background:#0b0d10;color:var(--ink);overflow:hidd
 #measure{grid-area:2/1;align-self:end}#coverBtn{grid-area:1/3}#breath{grid-area:2/2;align-self:end}#fire{grid-area:2/3}
 #fire{width:88px;height:88px;font-size:17px;background:conic-gradient(rgba(255,255,255,.32) calc(var(--r,0)*360deg),rgba(196,38,28,.75) 0);border-color:rgba(255,130,110,.6)}
 #fire.off{opacity:.3}
-#toast{position:fixed;left:50%;top:66%;transform:translateX(-50%);background:rgba(8,10,14,.7);padding:8px 16px;border-radius:20px;font:600 15px "Noto Sans KR",system-ui;white-space:nowrap;opacity:0;pointer-events:none}
+/* messages sit low and see-through, small, so they never cover what I'm looking at through the lens */
+#toast{position:fixed;left:50%;top:83%;transform:translateX(-50%);background:rgba(8,10,14,.38);color:rgba(243,239,230,.82);padding:4px 12px;border-radius:14px;font:600 12.5px "Noto Sans KR",system-ui;white-space:nowrap;opacity:0;pointer-events:none;max-width:56vw;overflow:hidden;text-overflow:ellipsis}
 #toast.show{animation:tst 2.6s ease forwards}
 @keyframes tst{0%{opacity:0;transform:translate(-50%,8px)}10%,75%{opacity:1;transform:translate(-50%,0)}100%{opacity:0}}
 .screen{position:fixed;inset:0;overflow:auto;display:flex;align-items:flex-start;padding:max(16px,env(safe-area-inset-top,0px)) max(5vw,16px,env(safe-area-inset-right,0px)) max(16px,env(safe-area-inset-bottom,0px)) max(5vw,16px,env(safe-area-inset-left,0px));background:linear-gradient(90deg,rgba(7,9,12,.92) 0%,rgba(7,9,12,.6) 42%,rgba(7,9,12,0) 78%)}
@@ -224,7 +228,7 @@ h1,h2{font:700 clamp(34px,6vw,48px)/1.05 "Noto Sans KR",system-ui;letter-spacing
 #coTest{height:40px}
 .vsel{display:flex;align-items:center;gap:8px;margin:8px 0 10px;color:var(--dim);font-size:13px}
 .vsel select{flex:1;height:36px;border-radius:9px;border:1px solid var(--line);background:#1a1e24;color:var(--ink);font:500 13px "Noto Sans KR",system-ui;padding:0 8px}
-#radio{position:fixed;left:50%;top:calc(60px + env(safe-area-inset-top,0px));transform:translateX(-50%);width:max-content;max-width:min(560px,64vw);background:rgba(8,26,16,.84);border:1px solid rgba(110,220,150,.55);color:#d8ffe4;padding:6px 14px;border-radius:12px;font:600 14px/1.45 "Noto Sans KR",system-ui;opacity:0;pointer-events:none;text-align:center}
+#radio{position:fixed;left:50%;top:calc(60px + env(safe-area-inset-top,0px));transform:translateX(-50%);width:max-content;max-width:min(560px,64vw);background:rgba(8,26,16,.4);border:1px solid rgba(110,220,150,.3);color:rgba(216,255,228,.85);padding:3px 11px;border-radius:10px;font:600 12px/1.4 "Noto Sans KR",system-ui;opacity:0;pointer-events:none;text-align:center}
 #radio b{color:#7dffa8;margin-right:8px}
 #mon{position:fixed;left:50%;top:calc(58px + env(safe-area-inset-top,0px));transform:translateX(-50%);width:min(320px,52vw);background:rgba(4,14,8,.82);border:1.5px solid rgba(90,220,130,.6);border-radius:8px;box-shadow:inset 0 0 18px rgba(60,255,120,.12);padding:4px 8px 6px;font:500 12px/1.45 ui-monospace,"Noto Sans KR",monospace;color:#8dffb0;pointer-events:none;background-image:repeating-linear-gradient(0deg,rgba(0,0,0,.18) 0 1px,transparent 1px 3px)}
 #mon .monH{display:flex;justify-content:space-between;font-size:10px;color:#4fbf78;border-bottom:1px solid rgba(90,220,130,.3);margin-bottom:2px}
@@ -237,7 +241,7 @@ h1,h2{font:700 clamp(34px,6vw,48px)/1.05 "Noto Sans KR",system-ui;letter-spacing
 #monLines span{color:#6fd896}
 #mon.ping{animation:ping .4s ease}
 @keyframes ping{0%{border-color:#d8ffe4;box-shadow:0 0 14px rgba(120,255,160,.6)}}
-#radio small{display:block;font:500 12px "Noto Sans KR",system-ui;color:#a9dcb9}
+#radio small{display:block;font:500 10.5px "Noto Sans KR",system-ui;color:#a9dcb9}
 #radio.show{animation:rdo 5.5s ease forwards}
 @keyframes rdo{0%{opacity:0}5%,84%{opacity:1}100%{opacity:0}}
 #hpPill{position:fixed;top:calc(10px + env(safe-area-inset-top,0px));right:calc(90px + env(safe-area-inset-right,0px));font-size:13px}
@@ -399,7 +403,7 @@ function syncT(){const live=enemies.filter(e=>e.alive);if(live.length){SAFE_T=Ma
 try{const c=localStorage.getItem('sniperDuel.city');if(c==='nyc'||c==='seoul'||c==='dubai'||c==='london')opts.city=c;}catch(e){}
 try{const h=localStorage.getItem('sniperDuel.hero');if(h==='m'||h==='f')opts.hero=h;const gn=localStorage.getItem('sniperDuel.gun');if(gn==='bolt'||gn==='supp'||gn==='heavy')opts.gun=gn;}catch(e){}
 /* auto-update: on the hosted copy, compare this build stamp with the file on the server and reload to the newest one */
-const BUILD='20261207-171108';
+const BUILD='20261207-173118';
 const checkUpdate=()=>{if(!/\.github\.io$/.test(location.hostname)||BUILD.indexOf('__')===0)return;
  fetch(location.pathname+'?_='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(t=>{const m=t.match(/const BUILD='([^']+)'/);if(!m||m[1]===BUILD||m[1].indexOf('__')===0)return;
   try{if(sessionStorage.getItem('sd_upd')===m[1])return;sessionStorage.setItem('sd_upd',m[1]);}catch(e){}location.replace(location.pathname+'?v='+m[1]);}).catch(()=>{});};
@@ -1714,7 +1718,11 @@ function inView(p){
 function threat(e){S.threats.push({b:e.brg,life:2.5});}
 /* where the bullet struck me: aimed at the chest, scattered around it; shown as a red dot on a small body figure */
 /* [name, figure x, figure y, chance, damage, bone, offset from my chest (right, up)]: the chest plate stops a round, so two chest hits kill; one to the face kills */
-const HIT_PARTS=[['가슴',20,19,.42,50,'spine_03',0,0],['얼굴',20,6.5,.1,100,'head',0,.36],['배',20,28,.14,50,'spine_01',0,-.22],['왼쪽 어깨',14,15,.1,50,'upperarm_l',-.18,.12],['오른쪽 어깨',26,15,.1,50,'upperarm_r',.18,.12],['왼팔',8.5,23,.07,50,'lowerarm_l',-.3,-.06],['오른팔',31.5,23,.07,50,'lowerarm_r',.3,-.06]];
+const HIT_PARTS=[['가슴',20,19,.42,50,'spine_03',0,0],['얼굴',20,6.5,.1,100,'head',0,.36],['배',20,28,.14,50,'spine_01',0,-.22],['왼쪽 어깨',14,15,.1,25,'upperarm_l',-.18,.12],['오른쪽 어깨',26,15,.1,25,'upperarm_r',.18,.12],['왼팔',8.5,23,.07,25,'lowerarm_l',-.3,-.06],['오른팔',31.5,23,.07,25,'lowerarm_r',.3,-.06]];
+/* only a vital place can kill me: the face and neck at once, the chest or belly at the second; a shoulder, an arm or a leg
+   hurts (-25) but never takes me below 10 */
+const VITAL=n=>n==='얼굴'||n==='목'||n==='가슴'||n==='배';
+const PART_DMG=n=>n==='얼굴'||n==='목'?100:VITAL(n)?50:25;
 function pickHitPart(){let r=Math.random();for(const q of HIT_PARTS){if((r-=q[3])<=0)return q;}return HIT_PARTS[0];}
 const partPoint=p=>p.pt?p.pt.clone():chest().add(new THREE.Vector3(p[6],p[7],0));
 const bloodMat=new THREE.MeshBasicMaterial({color:0x6e0a06}),bloodG=new THREE.SphereGeometry(1,10,8);
@@ -1759,12 +1767,13 @@ function spotOnMe(e,hp){
   let cand=pool(hp[5]);if(!cand.length)cand=pool(null);
   for(let k=0;k<16;k++){if(k===10)cand=pool(null);const [j,i]=cand[(Math.random()*cand.length)|0],W=PS.P[j],aim=new THREE.Vector3(W[i*3],W[i*3+1],W[i*3+2]),d=aim.clone().sub(from),L=d.length()+.5;d.normalize();
     const h=rayPose(PS,from,d,L);if(!h)continue;
-    const nm=h.k==='head'?'얼굴':/^목/.test(h.n)?'목':h.k==='chest'?'가슴':h.k==='belly'?'배':h.n;
-    const q=[nm,clamp(20-h.rx*34,3,37),clamp(19-(h.ry-(PS.I.E.y-.37))*34,1,58),0,h.k==='head'||nm==='목'?100:50,h.bone,0,0];q.pt=h.at;q.spot=h;return q;}
+    /* the shoulder, collarbone and shoulder blade are not vital, even though they sit on the chest bones */
+    const nm=h.k==='head'?'얼굴':/어깨|쇄골|날개뼈/.test(h.n)?h.n:/^목/.test(h.n)?'목':h.k==='chest'?'가슴':h.k==='belly'?'배':h.n;
+    const q=[nm,clamp(20-h.rx*34,3,37),clamp(19-(h.ry-(PS.I.E.y-.37))*34,1,58),0,PART_DMG(nm),h.bone,0,0];q.pt=h.at;q.spot=h;return q;}
   return hp;
 }
 function playerHit(e,hp){
-  hp=spotOnMe(e,hp||pickHitPart());const dm=hitDamage(hp);S.hp=Math.max(0,S.hp-dm.d);buzz(S.hp<=0?[220,70,420]:[110,45,190]);sndGrunt(S.hp<=0);const part=markBodyHit(hp,e);bleedOn(hp,e.flash.position);S.grace=2.5;S.expo=Math.max(0,S.expo-3);S.bpm=Math.min(185,S.bpm+30);S.shake=.03;S.flash=.9;threat(e);sndCrack();sndImpact(.7);
+  hp=spotOnMe(e,hp||pickHitPart());const dm=hitDamage(hp);S.hp=VITAL(hp[0])?Math.max(0,S.hp-dm.d):Math.max(Math.min(S.hp,10),S.hp-dm.d);buzz(S.hp<=0?[220,70,420]:[110,45,190]);sndGrunt(S.hp<=0);const part=markBodyHit(hp,e);bleedOn(hp,e.flash.position);S.grace=2.5;S.expo=Math.max(0,S.expo-3);S.bpm=Math.min(185,S.bpm+30);S.shake=.03;S.flash=.9;threat(e);sndCrack();sndImpact(.7);
   const s=puff(partPoint(hp),0xa3261b,.15,1.1,.9);s.layers.set(1);
   if(avatar)avatar.hitT=.6;
   /* the moment after a hit is safe (S.grace): any other round still flying at my body now passes beside it instead,
@@ -1988,7 +1997,7 @@ function updVM(){
   vmCam.aspect=W/H;vmCam.updateProjectionMatrix();
   return true;
 }
-const VM_POS=[.3,-.27,-.42],VM_ROT=[.08,Math.PI+.22,-.1];
+const VM_POS=[.42,-.28,-.42],VM_ROT=[.08,Math.PI+.22,-.1];
 function makeHuman(space,layer,M){
   M=M||MODEL;const root=THREE.SkeletonUtils.clone(M.scene);root.scale.setScalar(M.scale);space.add(root);
   const B={};root.traverse(o=>{if(o.isBone)B[o.name]=o;if(o.isMesh)o.frustumCulled=false;});
@@ -2623,7 +2632,8 @@ function nameSpot(I,r,bone,q){
     else if(dy>-.08)n=ax<.027?'입':sd+'뺨';
     else n='턱';
     d=dz<-.1?off('뒤통수 중앙',dx,dy-.03):off('미간',dx,dy);
-  }else if(bone==='neck_01'){k='chest';back=r.z<bp.neck_01.z-.03;n=back?'목 뒤':'목';d=off('목 중앙',r.x,r.y-bp.neck_01.y);}
+  }else if(bone==='neck_01'&&Math.abs(r.x)>.055){k='chest';back=r.z<bp.neck_01.z-.03;n=side+'어깨 위';d=off('목 중앙',r.x,r.y-bp.neck_01.y);}   /* the skin the neck bone carries out toward the shoulder is the top of the shoulder, not the neck */
+  else if(bone==='neck_01'){k='chest';back=r.z<bp.neck_01.z-.03;n=back?'목 뒤':'목';d=off('목 중앙',r.x,r.y-bp.neck_01.y);}
   else if(/spine_0[23]|clavicle/.test(bone)){k='chest';back=r.z<bp[bone].z-.02;
     const ax=Math.abs(r.x);n=back?(ax>.12?side+'날개뼈':'등 위쪽'):r.y>bp.clavicle_l.y-.035?(ax>.12?side+'어깨':side+'쇄골'):ax<.035?'가슴 중앙':side+'가슴';
     d=off('가슴 중앙',r.x,r.y-I.sternum.y);}
@@ -3262,7 +3272,7 @@ function drawPovFrame(c){
 const NAMES=['N','NE','E','SE','S','SW','W','NW'];
 function drawCompass(c){
   /* centred; must clear the status panel and menu button on the right (about 260px); on a narrow screen drop below the panel */
-  const fits=W-520>=140,hd=heading(),w=fits?Math.min(300,W-520):Math.min(300,W-200),y=SAT+(fits?10:86),x0=W/2-w/2;
+  const fits=W-520>=140,hd=heading(),w=fits?Math.min(300,W-520):Math.min(300,W-200),y=SAT+(fits?4:86),x0=W/2-w/2;
   c.fillStyle='rgba(8,10,14,.5)';c.beginPath();if(c.roundRect)c.roundRect(x0,y,w,26,8);else c.rect(x0,y,w,26);c.fill();
   c.save();c.beginPath();c.rect(x0,y,w,26);c.clip();
   c.strokeStyle='rgba(243,239,230,.7)';c.fillStyle='#f3efe6';c.lineWidth=1;c.textAlign='center';c.font='600 12px '+FONT;
