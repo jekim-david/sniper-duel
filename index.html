@@ -195,6 +195,53 @@ h1,h2{font:700 clamp(34px,6vw,48px)/1.05 "Noto Sans KR",system-ui;letter-spacing
 .best b{color:var(--acc);margin-right:6px}
 .err{position:fixed;inset:0;display:grid;place-items:center;margin:0;padding:16px;text-align:center}
 @media(max-width:600px){.screen{background:rgba(7,9,12,.8)}}
+/* the start menu: an operation file in five pages (briefing, operator, rifle, ground, manual) swiped sideways,
+   the start button always at the foot, a scope reticle drifting over the live city on the right */
+#start{overflow:hidden;align-items:stretch;padding-top:max(10px,env(safe-area-inset-top,0px));padding-bottom:max(10px,env(safe-area-inset-bottom,0px));
+  background:linear-gradient(90deg,rgba(5,7,9,.9) 0%,rgba(5,7,9,.55) 46%,rgba(5,7,9,0) 74%),repeating-linear-gradient(0deg,rgba(255,255,255,.025) 0 1px,transparent 1px 3px)}
+#start .dossier{position:relative;display:flex;flex-direction:column;width:min(560px,100%);height:100%;margin:0;padding:12px 14px 10px;
+  background:linear-gradient(160deg,rgba(22,25,20,.86),rgba(9,11,10,.9));border:1px solid rgba(255,176,32,.28);border-radius:4px;box-shadow:0 10px 40px rgba(0,0,0,.5)}
+#start .dossier::before,#start .dossier::after{content:'';position:absolute;width:18px;height:18px;border:2px solid var(--acc);pointer-events:none}
+#start .dossier::before{left:-2px;top:-2px;border-right:0;border-bottom:0}#start .dossier::after{right:-2px;bottom:-2px;border-left:0;border-top:0}
+.dHead{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+.dT .code{display:block;font:600 11px/1 "Barlow Condensed","Noto Sans KR",system-ui;letter-spacing:.14em;color:#ff6a4a;text-transform:uppercase}
+#start h1{font:700 clamp(24px,3.6vw,34px)/1.1 "Noto Sans KR",system-ui;letter-spacing:-.01em;margin:4px 0 0}
+#start .sub{margin:2px 0 0;font-size:12.5px}
+#start .pts{flex:none;display:flex;flex-direction:column;align-items:flex-end;margin:0;padding:6px 10px;border-radius:4px;border-color:rgba(255,176,32,.4)}
+#start .pts b{font:700 22px/1.1 "Barlow Condensed",system-ui}
+.dTabs{display:flex;gap:2px;margin:10px 0 0;border-bottom:1px solid rgba(255,255,255,.14)}
+.dTabs button{flex:1;display:flex;align-items:baseline;justify-content:center;gap:5px;height:34px;padding:0 4px;border:0;border-bottom:2px solid transparent;margin-bottom:-1px;background:none;color:var(--dim);font:600 13.5px "Noto Sans KR",system-ui;cursor:pointer;white-space:nowrap}
+.dTabs i{font:600 11px "Barlow Condensed",system-ui;font-style:normal;letter-spacing:.06em;opacity:.7}
+.dTabs button[aria-selected=true]{color:var(--acc);border-bottom-color:var(--acc)}
+.pages{flex:1;display:flex;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;scroll-behavior:smooth;scrollbar-width:none;overscroll-behavior-x:contain;margin:0 -14px;touch-action:pan-x pan-y}
+.pages::-webkit-scrollbar{display:none}
+.pg{flex:0 0 100%;scroll-snap-align:start;scroll-snap-stop:always;overflow-y:auto;padding:12px 14px 6px;overscroll-behavior:contain}
+.pgH{margin:0 0 10px;font:700 12px "Noto Sans KR",system-ui;letter-spacing:.16em;color:var(--dim)}
+.pgH::before{content:'▌';color:var(--acc);margin-right:4px}
+#start .lvl{margin:0 0 10px}
+.brief{display:grid;grid-template-columns:auto 1fr;gap:5px 14px;margin:0 0 12px;padding:10px 12px;border-left:2px solid var(--acc);background:rgba(255,255,255,.04);font-size:13.5px}
+.brief dt{color:var(--dim);font-size:12px;letter-spacing:.08em}.brief dd{margin:0;font-weight:600}.brief dd small{color:var(--dim);font-weight:400;margin-left:6px}
+.bRow{display:grid;grid-template-columns:1fr 1fr;gap:8px}.bRow .go2{margin:0;height:42px;font-size:14px;border-radius:4px}
+#start .best{border-radius:4px;font-size:13px}
+#start .go2,#start .hero,#start .gun,#start .seg button{border-radius:4px}
+.swipeHint{color:var(--acc);opacity:.75}
+.dFoot{display:flex;align-items:center;gap:8px;padding-top:10px;border-top:1px solid rgba(255,255,255,.12)}
+.pgArr{flex:none;width:40px;height:46px;border:1px solid var(--line);border-radius:4px;background:rgba(255,255,255,.05);color:var(--ink);font:600 24px/1 system-ui;cursor:pointer}
+.pgArr:disabled{opacity:.25}
+.dots{display:flex;gap:5px;align-items:center}.dots i{width:6px;height:6px;background:rgba(255,255,255,.25);transform:rotate(45deg);transition:background .2s}.dots i.on{background:var(--acc)}
+#start .go{flex:1;height:46px;display:flex;align-items:center;justify-content:center;gap:8px;border-radius:4px;letter-spacing:.04em;
+  background:linear-gradient(180deg,#ffbe3d,#e8960c);box-shadow:inset 0 -2px 0 rgba(0,0,0,.25)}
+.mReticle{position:fixed;right:calc(9vw + env(safe-area-inset-right,0px));top:50%;width:min(46vh,30vw);height:min(46vh,30vw);margin-top:calc(min(46vh,30vw)/-2);pointer-events:none;opacity:.55;animation:retDrift 9s ease-in-out infinite alternate}
+.mReticle circle,.mReticle path{fill:none;stroke:#f3efe6;stroke-width:.7}.mReticle .o{stroke:rgba(243,239,230,.5);stroke-width:1.2}.mReticle .i{stroke:rgba(243,239,230,.18);stroke-dasharray:2 4}
+.mReticle .xb{stroke-width:2.2}.mReticle .md circle{fill:#f3efe6;stroke:none}.mReticle .c{fill:var(--red);stroke:none}
+@keyframes retDrift{0%{transform:translate(0,0)}30%{transform:translate(-14px,6px)}60%{transform:translate(8px,-10px)}100%{transform:translate(-4px,12px)}}
+.mTele{position:fixed;right:calc(14px + env(safe-area-inset-right,0px));top:calc(12px + env(safe-area-inset-top,0px));display:flex;flex-direction:column;align-items:flex-end;gap:1px;pointer-events:none;font:600 12px/1.3 "Barlow Condensed","Noto Sans KR",system-ui;letter-spacing:.1em;color:rgba(243,239,230,.7);text-shadow:0 1px 3px #000}
+.mTele b{color:var(--red);animation:recB 1.6s steps(2) infinite}@keyframes recB{50%{opacity:.25}}
+@media(max-width:700px){.mReticle,.mTele{display:none}}
+@media(max-height:430px){#start .dossier{padding:8px 12px 8px}#start h1{font-size:22px;display:inline}#start .sub{display:inline;margin-left:8px;font-size:11.5px}.dT .code{margin-bottom:2px}
+  .dTabs{margin-top:6px}.dTabs button{height:30px;font-size:12.5px}.pg{padding:8px 12px 4px}.pgH{margin-bottom:6px}
+  #start .hero{height:118px}#start .seg button{height:34px}#start .og{margin-bottom:6px}.dFoot{padding-top:7px}.pgArr,#start .go{height:42px}.brief{padding:7px 10px;gap:3px 12px;margin-bottom:8px}
+  #start .pts{flex-direction:row;align-items:baseline;gap:6px;padding:3px 8px}#start .pts b{font-size:19px}}
 .gseg{display:flex;gap:6px}
 .gseg button{flex:1;height:40px;border-radius:10px;border:1px solid var(--line);background:rgba(255,255,255,.06);color:var(--ink);font:500 14px "Noto Sans KR",system-ui}
 .gseg button[aria-pressed=true]{background:var(--acc);color:#14110a;border-color:var(--acc);font-weight:700}
@@ -312,20 +359,48 @@ h1,h2{font:700 clamp(34px,6vw,48px)/1.05 "Noto Sans KR",system-ui;letter-spacing
 </div>
 
 <div id="start" class="screen">
-  <div class="panel">
-    <h1>스나이퍼 듀얼</h1>
-    <p class="sub">뉴욕 빌딩숲 · 프로토타입 0.1</p>
-    <p class="lvl"><span id="lvl"></span></p>
-    <div class="pts"><div><span>보유 포인트</span><br><b id="ptsV">0점</b></div><button id="shopOpen" class="pill" style="pointer-events:auto">마켓 열기</button></div>
+  <svg class="mReticle" viewBox="-100 -100 200 200" aria-hidden="true">
+    <circle r="96" class="o"/><circle r="70" class="i"/>
+    <path d="M-96 0H-14M14 0H96M0 -96V-14M0 14V96" class="x"/><path d="M-96 0H-60M60 0H96M0 -96V-60M0 60V96" class="xb"/>
+    <g class="md"><circle cx="-50" r="1.6"/><circle cx="-40" r="1.6"/><circle cx="-30" r="1.6"/><circle cx="-20" r="1.6"/><circle cx="20" r="1.6"/><circle cx="30" r="1.6"/><circle cx="40" r="1.6"/><circle cx="50" r="1.6"/><circle cy="20" r="1.6"/><circle cy="30" r="1.6"/><circle cy="40" r="1.6"/><circle cy="50" r="1.6"/><circle cy="-20" r="1.6"/><circle cy="-30" r="1.6"/><circle cy="-40" r="1.6"/></g>
+    <circle r="1.4" class="c"/>
+  </svg>
+  <div class="mTele" aria-hidden="true"><b>● LIVE</b><span id="mGeo">40.7128°N 74.0060°W</span><span id="mWx">석양 · 맑음</span></div>
+  <div class="panel dossier">
+    <header class="dHead">
+      <div class="dT"><small class="code">작전 파일 · <span id="mCode">NYC-01</span> · 일급비밀</small><h1>스나이퍼 듀얼</h1><p class="sub">뉴욕 빌딩숲 · 프로토타입 0.1</p></div>
+      <div class="pts"><span>보유 포인트</span><b id="ptsV">0점</b></div>
+    </header>
+    <nav class="dTabs" role="tablist" aria-label="메뉴 페이지">
+      <button role="tab" data-p="0"><i>01</i>브리핑</button><button role="tab" data-p="1"><i>02</i>요원</button><button role="tab" data-p="2"><i>03</i>화기</button><button role="tab" data-p="3"><i>04</i>작전지</button><button role="tab" data-p="4"><i>05</i>교범</button>
+    </nav>
+    <div class="pages" id="pages">
+    <section class="pg" aria-label="브리핑">
+      <p class="lvl"><span id="lvl"></span></p>
+      <dl class="brief" id="brief"></dl>
+      <div class="bRow"><button id="shopOpen" class="go2">마켓 열기</button><button id="hpOpen" class="go2"><svg class="hpIco" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 15v-3a8 8 0 0 1 16 0v3"/><rect x="3" y="14" width="4" height="7" rx="1.5"/><rect x="17" y="14" width="4" height="7" rx="1.5"/></svg>교신 · 음악</button></div>
+      <p class="best" id="best"></p>
+      <button id="lvlReset" class="go2" hidden>처음부터 다시 · 레벨 1</button>
+      <p class="note swipeHint">옆으로 넘겨서 요원 · 화기 · 작전지를 골라요 ›</p>
+    </section>
+    <section class="pg" aria-label="요원">
+    <h3 class="pgH">요원 선택</h3>
     <div class="heroes" role="group" aria-label="주인공 고르기">
       <button class="hero" data-h="m"><img src="assets/hero_m.png" alt=""><span><b>케인</b><small>노련한 저격수</small></span></button>
       <button class="hero" data-h="f"><img src="assets/hero_f.png" alt=""><span><b>스칼렛</b><small>냉정한 명사수</small></span></button>
     </div>
+    </section>
+    <section class="pg" aria-label="화기">
+    <h3 class="pgH">화기 선택</h3>
     <div class="guns" role="group" aria-label="총 고르기">
       <button class="gun" data-g="bolt"><canvas width="600" height="220"></canvas><b>레인저 M7</b><small>정밀 볼트액션<br>탄속 850 · 장전 1.6초</small></button>
       <button class="gun" data-g="supp"><canvas width="600" height="220"></canvas><b>섀도우 S9</b><small>일체형 소음기<br>조용함 · 장전 1.2초 · 바람에 약함</small></button>
       <button class="gun" data-g="heavy"><canvas width="600" height="220"></canvas><b>타이탄 50</b><small>대구경 대물<br>탄속 960 · 바람에 강함 · 장전 2.4초</small></button>
     </div>
+    <p class="note">잠긴 총은 마켓에서 사면 바로 쓸 수 있어요.</p>
+    </section>
+    <section class="pg" aria-label="작전지">
+    <h3 class="pgH">작전지 · 조건</h3>
     <div class="og"><span>거리</span><div class="seg" data-k="range"><button data-v="far">장거리</button><button data-v="near">근거리</button></div></div>
     <p class="note" id="rangeNote"></p>
     <div class="og"><span>도시</span><div class="seg" data-k="city"><button data-v="nyc">뉴욕</button><button data-v="seoul">서울</button><button data-v="dubai">두바이</button><button data-v="london">런던</button></div></div>
@@ -333,6 +408,9 @@ h1,h2{font:700 clamp(34px,6vw,48px)/1.05 "Noto Sans KR",system-ui;letter-spacing
     <div class="og"><span>날씨</span><div class="seg" data-k="weather"><button data-v="clear">맑음</button><button data-v="rain">비</button><button data-v="snow">눈</button><button data-v="fog">안개</button></div></div>
     <p class="note" id="wxNote" hidden>레벨 2부터 날씨는 판마다 무작위로 정해져요.</p>
     <label class="chk"><input type="checkbox" id="gauge"> 노출 게이지 표시 (개발용)</label>
+    </section>
+    <section class="pg" aria-label="교범">
+    <h3 class="pgH">저격 교범</h3>
     <ol class="how">
       <li><b>찾기</b>적은 맨눈으로 안 보여요. 렌즈 반짝임, 갑자기 날아오르는 새떼, 총구 화염이 단서예요.</li>
       <li><b>영점</b>망원경·스코프 가운데 십자까지의 거리가 자동으로 나와요. 적에게 십자를 맞추고 영점을 누르면 그 거리로 영점이 맞춰지고 적의 건물이 표시돼요.</li>
@@ -341,12 +419,16 @@ h1,h2{font:700 clamp(34px,6vw,48px)/1.05 "Noto Sans KR",system-ui;letter-spacing
       <li><b>점수</b>적 팔·다리 50점, 가슴·배 100점, 머리 200점. 모은 포인트로 마켓에서 더 좋은 총, 적외선 망원경, 고배율 스코프, 방탄조끼, 특수 헬멧을 사요(각 500점).</li>
       <li><b>레벨</b>작전에 성공할 때마다 레벨이 올라요. 조준·사격까지의 시간이 1초씩 줄고, 적이 한 명씩 늘고, 바람이 세져요.</li>
     </ol>
-    <button id="go" class="go">작전 시작</button>
-    <button id="lvlReset" class="go2" hidden>처음부터 다시 · 레벨 1</button>
-    <button id="hpOpen" class="go2"><svg class="hpIco" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 15v-3a8 8 0 0 1 16 0v3"/><rect x="3" y="14" width="4" height="7" rx="1.5"/><rect x="17" y="14" width="4" height="7" rx="1.5"/></svg>교신 · 음악</button>
-    <p class="best" id="best"></p>
     <p class="note">가로 화면 권장 · 드래그로 둘러보기, 두 손가락이나 휠로 배율 조절<br>PC: Space 발사 · Shift 숨 참기(3초) · 1 2 3 장비 · C 엄폐 · Q/E 왼쪽·오른쪽 이동 · R 영점</p>
     <p class="note">© 2026 jekim-david. All rights reserved.</p>
+    </section>
+    </div>
+    <footer class="dFoot">
+      <button class="pgArr" id="pgPrev" aria-label="이전 페이지">‹</button>
+      <div class="dots" id="pgDots" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+      <button class="pgArr" id="pgNext" aria-label="다음 페이지">›</button>
+      <button id="go" class="go"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="8"/><path d="M12 1v6M12 17v6M1 12h6M17 12h6"/></svg>작전 시작</button>
+    </footer>
   </div>
 </div>
 
@@ -403,7 +485,7 @@ function syncT(){const live=enemies.filter(e=>e.alive);if(live.length){SAFE_T=Ma
 try{const c=localStorage.getItem('sniperDuel.city');if(c==='nyc'||c==='seoul'||c==='dubai'||c==='london')opts.city=c;}catch(e){}
 try{const h=localStorage.getItem('sniperDuel.hero');if(h==='m'||h==='f')opts.hero=h;const gn=localStorage.getItem('sniperDuel.gun');if(gn==='bolt'||gn==='supp'||gn==='heavy')opts.gun=gn;}catch(e){}
 /* auto-update: on the hosted copy, compare this build stamp with the file on the server and reload to the newest one */
-const BUILD='20261207-173118';
+const BUILD='20261208-000240';
 const checkUpdate=()=>{if(!/\.github\.io$/.test(location.hostname)||BUILD.indexOf('__')===0)return;
  fetch(location.pathname+'?_='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(t=>{const m=t.match(/const BUILD='([^']+)'/);if(!m||m[1]===BUILD||m[1].indexOf('__')===0)return;
   try{if(sessionStorage.getItem('sd_upd')===m[1])return;sessionStorage.setItem('sd_upd',m[1]);}catch(e){}location.replace(location.pathname+'?v='+m[1]);}).catch(()=>{});};
@@ -493,6 +575,12 @@ function facadeMap(k){
         x.fillStyle='#f6f3ee';x.fillRect(ox+31,oy+13,2,32);x.fillRect(ox+20,oy+27,24,2);
         x.fillStyle='#ddd4c7';x.fillRect(ox+16,oy+46,32,4);x.fillStyle='rgba(0,0,0,.16)';x.fillRect(ox+17,oy+50,30,2);}
     }
+    /* weathering: rain streaks running down from the sills, soot washed into the joints, a mottled tone floor by floor */
+    for(let n=0;n<70;n++){const cx=rnd()*1024,cy=rnd()*1024,r=60+rnd()*160,rg=x.createRadialGradient(cx,cy,0,cx,cy,r);const d=rnd()<.6;
+      rg.addColorStop(0,d?`rgba(60,52,44,${.05+rnd()*.06})`:`rgba(255,250,240,${.04+rnd()*.05})`);rg.addColorStop(1,'rgba(0,0,0,0)');x.fillStyle=rg;x.fillRect(cx-r,cy-r,2*r,2*r);}
+    for(let j=0;j<16;j++)for(let i=0;i<16;i++){if(rnd()>.45)continue;const sx=i*C+4+rnd()*56,sy=j*C+(k==='punch'?50:k==='ribbon'?40:52),L=8+rnd()*40,g=x.createLinearGradient(0,sy,0,sy+L);
+      g.addColorStop(0,`rgba(48,42,36,${.12+rnd()*.14})`);g.addColorStop(1,'rgba(48,42,36,0)');x.fillStyle=g;x.fillRect(sx,sy,1+rnd()*3,L);}
+    x.fillStyle='rgba(0,0,0,.03)';for(let n=0;n<9000;n++)x.fillRect(rnd()*1024,rnd()*1024,1+rnd()*2,1);
   });
 }
 function facadeLit(k){
@@ -516,6 +604,91 @@ const puffTex=canvasTex(64,64,x=>{const g=x.createRadialGradient(32,32,0,32,32,3
 const birdTex=canvasTex(32,32,x=>{x.strokeStyle='#fff';x.lineWidth=3.5;x.lineCap='round';x.beginPath();x.moveTo(3,12);x.quadraticCurveTo(10,8,16,17);x.quadraticCurveTo(22,8,29,12);x.stroke();});
 const cityMat=new THREE.MeshLambertMaterial({map:facadeTex,emissiveMap:litTex,emissive:0xffcf8a,emissiveIntensity:0,vertexColors:true});
 const CITYM={grid:cityMat};for(const k of ['glass','ribbon','punch'])CITYM[k]=new THREE.MeshLambertMaterial({map:FAC[k].map,emissiveMap:FAC[k].lit,emissive:0xffcf8a,emissiveIntensity:0,vertexColors:true});
+/* ---- light on the city, kept cheap: no real-time reflections or shadows, just three tricks in the facade shader ----
+   1. the windows (only the windows: a reflectivity mask per facade style) mirror a small painted sky box of this map's sky,
+      sun and a ring of distant lit towers, stronger at grazing angles; computed per vertex, one cube lookup per pixel;
+   2. lit windows stay lit: the reflection mixes in under the window light, not over it;
+   3. after dark the bottom floors pick up the warm wash of the streets below. */
+function facadeSpec(k){
+  return canvasTex(256,256,x=>{x.fillStyle='#000';x.fillRect(0,0,256,256);
+    for(let j=0;j<16;j++)for(let i=0;i<16;i++)for(const w of FAC_WINS[k]){const v=k==='glass'?.75+Math.random()*.25:.55+Math.random()*.45;
+      x.fillStyle=`rgb(${v*255|0},${v*255|0},${v*255|0})`;x.fillRect(i*16+w[0]/4,j*16+w[1]/4,w[2]/4,w[3]/4);}});
+}
+const ENV_N=128,envCv=[0,1,2,3,4,5].map(()=>{const c=document.createElement('canvas');c.width=c.height=ENV_N;return c;});
+const cityEnv=new THREE.CubeTexture(envCv);
+const CITY_REF={glass:.8,ribbon:.56,grid:.46,punch:.3},CITYU={uUp:{value:new THREE.Color(0,0,0)}};
+for(const k in CITYM){const m=CITYM[k];m.envMap=cityEnv;m.combine=THREE.MixOperation;m.reflectivity=CITY_REF[k];m.specularMap=facadeSpec(k);m.specularMap.wrapS=m.specularMap.wrapT=THREE.RepeatWrapping;
+  m.onBeforeCompile=sh=>{sh.uniforms.uUp=CITYU.uUp;
+    sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nvarying float vWY;\nvarying float vFres;')
+      .replace('#include <envmap_vertex>','#include <envmap_vertex>\n vWY=(modelMatrix*vec4(transformed,1.0)).y;\n vFres=pow(1.0-abs(dot(normalize(cameraToVertex),normalize(worldNormal))),2.5);');
+    sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nvarying float vWY;\nvarying float vFres;\nuniform vec3 uUp;')
+      .replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\n totalEmissiveRadiance += uUp*diffuseColor.rgb*smoothstep(30.0,1.0,vWY);')
+      .replace('#include <envmap_fragment>',THREE.ShaderChunk.envmap_fragment.replace('outgoingLight = mix( outgoingLight, envColor.xyz, specularStrength * reflectivity );',
+        'outgoingLight = mix( outgoingLight - totalEmissiveRadiance, envColor.xyz, clamp(specularStrength * reflectivity * (0.45 + 0.75 * vFres),0.0,0.92) ) + totalEmissiveRadiance;'));
+    CITYM.__ok=/vFres/.test(sh.fragmentShader)&&/totalEmissiveRadiance;/.test(sh.fragmentShader);};}
+/* paint the sky box for this map: sky gradient, the sun's glare, a skyline of towers (lit windows after dark), the streets below */
+function paintEnv(T,night,dusk,sunOn){
+  const hz=new THREE.Color(T.hz),zn=new THREE.Color(T.zen),sunC=new THREE.Color(T.sun),sd=dirFrom(T.az,Math.max(T.el,2)).normalize(),gnd=hz.clone().multiplyScalar(night?.18:.35);
+  const bodyC=hz.clone().lerp(new THREE.Color(0x30343a),.55).multiplyScalar(night?.35:.75);
+  let s=777;const rnd=()=>(s=(s*16807)%2147483647)/2147483647;
+  const SKY=[],WIN=[];for(let i=0;i<256;i++){SKY.push(.03+Math.pow(rnd(),2.2)*.3);WIN.push(rnd());}
+  const c=new THREE.Color(),d=new THREE.Vector3();
+  for(let f=0;f<6;f++){const x=envCv[f].getContext('2d'),im=x.createImageData(ENV_N,ENV_N),P=im.data;
+    for(let py=0;py<ENV_N;py++)for(let px=0;px<ENV_N;px++){const sc=2*(px+.5)/ENV_N-1,tc=2*(py+.5)/ENV_N-1;
+      if(f===0)d.set(1,-tc,-sc);else if(f===1)d.set(-1,-tc,sc);else if(f===2)d.set(sc,1,tc);else if(f===3)d.set(sc,-1,-tc);else if(f===4)d.set(sc,-tc,1);else d.set(-sc,-tc,-1);
+      d.normalize();d.x=-d.x;   /* three.js mirrors x when it reads a cube texture */
+      const e=d.y,az=(Math.atan2(d.x,d.z)/TAU+.5)*256,ai=az|0,top=SKY[ai&255];
+      if(e<-.02){c.copy(gnd);if(night||dusk){const q=Math.sin(az*9.1)*Math.sin(e*140);if(q>.93)c.lerp(new THREE.Color(1,.75,.45),.6);}}   /* streets */
+      else if(e<top){c.copy(bodyC);const fl=Math.floor(e*90),col=Math.floor(az*6),h=Math.abs(Math.sin(fl*12.9898+col*78.233)*43758.5453)%1;
+        if((az*6)%1<.55&&(e*90)%1<.6){if(night||dusk){if(h<(night?.38:.22))c.lerp(h<.08?new THREE.Color(.75,.85,1):new THREE.Color(1,.78,.48),night?.85:.55);}else c.lerp(hz,.35+h*.3);}}
+      else{c.copy(hz).lerp(zn,Math.pow(Math.max(0,e),T.hp||.55));}
+      const sa=sunOn?Math.max(0,d.dot(sd)):0;if(sa>0&&e>-.02&&!(e<top&&e>=0)){c.r+=sunC.r*(Math.pow(sa,900)*4+Math.pow(sa,40)*.45+Math.pow(sa,10)*.3);c.g+=sunC.g*(Math.pow(sa,900)*4+Math.pow(sa,40)*.45+Math.pow(sa,10)*.3);c.b+=sunC.b*(Math.pow(sa,900)*4+Math.pow(sa,40)*.45+Math.pow(sa,10)*.3);}
+      const i=(py*ENV_N+px)*4;P[i]=Math.min(255,c.r*255);P[i+1]=Math.min(255,c.g*255);P[i+2]=Math.min(255,c.b*255);P[i+3]=255;}
+    x.putImageData(im,0,0);}
+  cityEnv.needsUpdate=true;
+}
+/* close-up surfaces: weathered brick for my parapet walls, precast concrete for their coping, concrete pavers on my roof.
+   A colour tile and a bump tile each (mortar and joints sunk, pits and chips), mapped in metres so courses line up along the wall */
+function surfTiles(N,paint){const a=document.createElement('canvas'),b=document.createElement('canvas');a.width=a.height=b.width=b.height=N;
+  paint(a.getContext('2d'),b.getContext('2d'),N);const t=[new THREE.CanvasTexture(a),new THREE.CanvasTexture(b)];
+  for(const q of t){q.wrapS=q.wrapT=THREE.RepeatWrapping;q.anisotropy=renderer.capabilities.getMaxAnisotropy();}return t;}
+function speckle(x,N,n,c0,c1,a0,a1,s0,s1){for(let k=0;k<n;k++){const v=Math.random();x.fillStyle=`rgba(${v<.5?c0:c1},${a0+Math.random()*(a1-a0)})`;const s=s0+Math.random()*(s1-s0);x.fillRect(Math.random()*N,Math.random()*N,s,s);}}
+function concretePaint(x,b,N,base){
+  x.fillStyle=base;x.fillRect(0,0,N,N);b.fillStyle='#b4b4b4';b.fillRect(0,0,N,N);
+  for(let k=0;k<60;k++){const cx=Math.random()*N,cy=Math.random()*N,r=20+Math.random()*110,g=x.createRadialGradient(cx,cy,0,cx,cy,r),dk=Math.random()<.55;
+    g.addColorStop(0,dk?`rgba(40,38,34,${.05+Math.random()*.08})`:`rgba(255,252,245,${.04+Math.random()*.06})`);g.addColorStop(1,'rgba(0,0,0,0)');x.fillStyle=g;x.fillRect(cx-r,cy-r,2*r,2*r);}
+  speckle(x,N,5200,'30,28,26','235,230,220',.08,.28,1,2.6);   /* aggregate */
+  speckle(b,N,4200,'60,60,60','230,230,230',.15,.45,1,2.4);
+  for(let k=0;k<160;k++){const px=Math.random()*N,py=Math.random()*N,r=.8+Math.random()*2.2;x.fillStyle='rgba(25,23,20,.55)';b.fillStyle='rgba(0,0,0,.8)';
+    x.beginPath();x.arc(px,py,r,0,TAU);x.fill();b.beginPath();b.arc(px,py,r,0,TAU);b.fill();}   /* pits */
+  for(let k=0;k<3;k++){let px=Math.random()*N,py=Math.random()*N;x.strokeStyle='rgba(30,28,25,.45)';b.strokeStyle='rgba(0,0,0,.7)';x.lineWidth=b.lineWidth=1;x.beginPath();b.beginPath();x.moveTo(px,py);b.moveTo(px,py);
+    for(let s=0;s<14;s++){px+=(Math.random()-.5)*26;py+=Math.random()*16;x.lineTo(px,py);b.lineTo(px,py);}x.stroke();b.stroke();}   /* hairline cracks */
+}
+const BRICK=surfTiles(512,(x,b,N)=>{
+  const C=16,BW=N/5,ch=N/C,J=3;
+  x.fillStyle='#8f8a80';x.fillRect(0,0,N,N);b.fillStyle='#2a2a2a';b.fillRect(0,0,N,N);speckle(x,N,3000,'60,58,54','200,196,186',.2,.5,1,2);   /* mortar */
+  for(let r=0;r<C;r++){const cols=[];for(let i=0;i<5;i++){const t=Math.random(),v=.85+Math.random()*.3;cols.push(t<.1?[112*v,58*v,44*v]:t<.22?[86*v,46*v,36*v]:t<.3?[150*v,96*v,70*v]:[138*v,70*v,50*v]);}
+    for(let i=-1;i<=5;i++){const c=cols[(i+5)%5],x0=i*BW+(r%2)*BW/2+J/2,y0=r*ch+J/2,w=BW-J,h=ch-J;
+      const g=x.createLinearGradient(0,y0,0,y0+h);g.addColorStop(0,`rgb(${c[0]*1.08|0},${c[1]*1.08|0},${c[2]*1.08|0})`);g.addColorStop(1,`rgb(${c[0]*.86|0},${c[1]*.86|0},${c[2]*.86|0})`);
+      x.fillStyle=g;x.fillRect(x0,y0,w,h);b.fillStyle=`rgb(${190+Math.random()*40|0},${190},${190})`;b.fillRect(x0,y0,w,h);
+      if(Math.random()<.12){const cx=x0+(Math.random()<.5?0:w),cy=y0+(Math.random()<.5?0:h),s=4+Math.random()*7;x.fillStyle='#8a857b';b.fillStyle='#3a3a3a';x.beginPath();x.arc(cx,cy,s,0,TAU);x.fill();b.beginPath();b.arc(cx,cy,s,0,TAU);b.fill();}}}   /* chipped corners */
+  speckle(x,N,7000,'40,30,25','190,150,120',.08,.25,1,2.4);speckle(b,N,5000,'80,80,80','255,255,255',.1,.35,1,2);
+  for(let k=0;k<26;k++){const sx=Math.random()*N,L=60+Math.random()*260,g=x.createLinearGradient(0,0,0,L);g.addColorStop(0,`rgba(30,28,24,${.14+Math.random()*.16})`);g.addColorStop(1,'rgba(30,28,24,0)');
+    x.fillStyle=g;x.fillRect(sx,0,4+Math.random()*16,L);}   /* water stains run down from the coping */
+  for(let k=0;k<8;k++){const cx=Math.random()*N,cy=Math.random()*N,r=20+Math.random()*50,g=x.createRadialGradient(cx,cy,0,cx,cy,r);g.addColorStop(0,'rgba(235,230,215,.22)');g.addColorStop(1,'rgba(235,230,215,0)');x.fillStyle=g;x.fillRect(cx-r,cy-r,2*r,2*r);}   /* efflorescence */
+});
+const CONCT=surfTiles(512,(x,b,N)=>concretePaint(x,b,N,'#9a968e'));
+const PAVE=surfTiles(512,(x,b,N)=>{concretePaint(x,b,N,'#7d7a74');const P=N/4;
+  for(let j=0;j<4;j++)for(let i=0;i<4;i++){const v=Math.random();x.fillStyle=v<.5?`rgba(0,0,0,${Math.random()*.08})`:`rgba(255,255,255,${Math.random()*.06})`;x.fillRect(i*P,j*P,P,P);}
+  x.fillStyle='#3a3834';b.fillStyle='#000';for(let i=0;i<4;i++){x.fillRect(i*P-2,0,4,N);x.fillRect(0,i*P-2,N,4);b.fillRect(i*P-2,0,4,N);b.fillRect(0,i*P-2,N,4);}x.fillRect(N-2,0,2,N);x.fillRect(0,N-2,N,2);b.fillRect(N-2,0,2,N);b.fillRect(0,N-2,N,2);
+  for(let k=0;k<5;k++){const cx=Math.random()*N,cy=Math.random()*N,r=18+Math.random()*44,g=x.createRadialGradient(cx,cy,0,cx,cy,r);g.addColorStop(0,'rgba(20,18,16,.45)');g.addColorStop(1,'rgba(20,18,16,0)');x.fillStyle=g;x.fillRect(cx-r,cy-r,2*r,2*r);}});   /* tar patches */
+const parBrickM=new THREE.MeshPhongMaterial({map:BRICK[0],bumpMap:BRICK[1],bumpScale:.03,shininess:4,specular:0x0c0c0c,vertexColors:true});
+const parCapM=new THREE.MeshPhongMaterial({map:CONCT[0],bumpMap:CONCT[1],bumpScale:.018,shininess:8,specular:0x161616,vertexColors:true});
+const roofM=new THREE.MeshPhongMaterial({map:PAVE[0],bumpMap:PAVE[1],bumpScale:.02,shininess:10,specular:0x141414});
+/* texture coordinates in metres from each face's position and normal (tile size S), the wall courses counted up from my roof */
+function metreUV(geo,S){const p=geo.attributes.position,n=geo.attributes.normal,u=geo.attributes.uv;
+  for(let i=0;i<p.count;i++){const x=p.getX(i),y=p.getY(i)-100,z=p.getZ(i);
+    if(Math.abs(n.getY(i))>.5)u.setXY(i,x/S,z/S);else if(Math.abs(n.getX(i))>.5)u.setXY(i,z/S,y/S);else u.setXY(i,x/S,y/S);}u.needsUpdate=true;}
 let GS=null;   /* geometry buffers of the glass, ribbon and punch facades (the grid style is G itself) */
 const STYLE_W={nyc:[['punch',.34],['grid',.3],['glass',.2],['ribbon',.16]],seoul:[['ribbon',.38],['glass',.34],['grid',.28]],dubai:[['glass',.6],['grid',.2],['ribbon',.2]],london:[['punch',.55],['glass',.25],['ribbon',.2]]};
 const WASH={nyc:[[1,.35,.75],[.55,.35,1],[.35,1,.75],[1,.75,.35]],seoul:[[.4,.6,1],[1,.3,.6],[.4,1,.7],[.8,.5,1]],dubai:[[.4,.7,1],[1,.8,.4],[.7,.4,1]],london:[[1,.8,.5],[.8,.85,1],[.6,.7,1]]};
@@ -1273,10 +1446,14 @@ function buildWorld(seed){
   const sun=new THREE.DirectionalLight(T.sun,T.sunI*(Wt.dim||1));sun.position.copy(dirFrom(T.az,T.el)).multiplyScalar(1000);scene.add(sun);
   if(!foggy){const s=makeSprite(T.sun,true);s.material.sizeAttenuation=true;s.position.copy(dirFrom(T.az,Math.max(T.el,1.5))).multiplyScalar(4300);s.scale.setScalar(T.sunS);}
   const CY=city();PAL=CY.pal;
+  {const night=opts.time==='night',dusk=opts.time==='dusk',eT=foggy?Object.assign({},T,{hz:fogCol.getHex(),zen:new THREE.Color(T.zen).lerp(fogCol,.7).getHex()}):T;
+   paintEnv(eT,night,dusk,!foggy);
+   for(const k in CITYM)CITYM[k].reflectivity=CITY_REF[k]*(night?.85:1)*(opts.weather==='rain'?1.15:1);
+   CITYU.uUp.value.setRGB(1,.62,.32).multiplyScalar(night?.55:dusk?.26:0);}   /* the window sky box, and the street wash on the bottom floors after dark */
   if(!foggy)cloudBand(CY,opts.time);
   const gm=new THREE.MeshLambertMaterial({color:CY.ground});gm.userData.own=true;
   const ground=new THREE.Mesh(new THREE.PlaneGeometry(12000,12000),gm);ground.rotation.x=-Math.PI/2;scene.add(ground);
-  const rm=new THREE.MeshPhongMaterial({color:opts.city==='dubai'?0x2a6a7a:0x34505f,shininess:70,specular:0x777777});rm.userData.own=true;
+  const rm=new THREE.MeshPhongMaterial({color:opts.city==='dubai'?0x2a6a7a:0x34505f,shininess:70,specular:0x777777,envMap:cityEnv,combine:THREE.MixOperation,reflectivity:.55});rm.userData.own=true;   /* the river mirrors the sky and the skyline */
   for(const [wx,wz,ww,wd] of CY.water){const river=new THREE.Mesh(new THREE.PlaneGeometry(ww,wd),rm);river.rotation.x=-Math.PI/2;river.position.set(wx,.4,wz);scene.add(river);}
 
   G={p:[],n:[],u:[],c:[]};GF={p:[],n:[],u:[],c:[]};GS={glass:{p:[],n:[],u:[],c:[]},ribbon:{p:[],n:[],u:[],c:[]},punch:{p:[],n:[],u:[],c:[]}};boxesArr=[];blds=[];LMBS=[];
@@ -1301,18 +1478,22 @@ function buildWorld(seed){
   /* player's building: limestone tower whose roof (y 100) ends just in front of me (north, -z);
      the front parapet is the cover: uneven, with a fixed height at each of the three nests */
   box(0,8,18,18.8,0,100,[.84,.8,.72],true,false);
-  const G0=G;G={p:[],n:[],u:[],c:[]};   /* my parapets in their own mesh, so the hero showcase can hide them and show the city all round */
-  for(const [x,z,w,d] of [[0,17.2,18,.4],[8.8,8,.4,18.8],[-8.8,8,.4,18.8]])box(x,z,w,d,100,.9,[.7,.67,.6],false,false);
+  const G0=G,GW={p:[],n:[],u:[],c:[]},GC={p:[],n:[],u:[],c:[]};G=GW;   /* my parapets in their own meshes (brick walls, concrete coping), so the hero showcase can hide them and show the city all round */
+  for(const [x,z,w,d] of [[0,17.2,18,.4],[8.8,8,.4,18.8],[-8.8,8,.4,18.8]]){G=GW;box(x,z,w,d,100,.9,[1,.97,.94],false,false);G=GC;box(x,z,w+.04,d+.08,100.9,.06,[.92,.9,.87],false,false);}
+  G=GW;
   {const zones=GX.map((s,i)=>[s-1,s+1,FRONT_H[i]]);let x=-9;
    while(x<9-1e-3){
      const zn=zones.find(q=>x>=q[0]-1e-3&&x<q[1]-1e-3);let w,h;
      if(zn){w=zn[1]-x;h=zn[2];}
      else{const nz=zones.find(q=>q[0]>x+1e-3),lim=(nz?nz[0]:9)-x;w=Math.min(R(.5,1.1),lim);if(lim-w<.3)w=lim;h=R(.4,.88);}
-     const k=R(.9,1.05),col=[.7*k,.67*k,.6*k];
-     box(x+w/2,-1.2,w,.4,100,h,col,false,false);box(x+w/2,-1.2,w+.03,.48,100+h,.06,col.map(v=>v*.8),false,false);   /* wall and coping stone, 1 m in front of me */
+     const k=R(.9,1.05),col=[k,.97*k,.94*k];
+     G=GW;box(x+w/2,-1.2,w,.4,100,h,col,false,false);G=GC;box(x+w/2,-1.2,w+.03,.48,100+h,.06,col.map(v=>v*.92),false,false);   /* wall and coping stone, 1 m in front of me */
      x+=w;}}
-  {const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(G.p,3));geo.setAttribute('normal',new THREE.Float32BufferAttribute(G.n,3));
-   geo.setAttribute('uv',new THREE.Float32BufferAttribute(G.u,2));geo.setAttribute('color',new THREE.Float32BufferAttribute(G.c,3));parMesh=new THREE.Mesh(geo,cityMat);scene.add(parMesh);G=G0;}
+  {parMesh=new THREE.Group();
+   for(const [B,M,S] of [[GW,parBrickM,1.2],[GC,parCapM,1.5]]){const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(B.p,3));geo.setAttribute('normal',new THREE.Float32BufferAttribute(B.n,3));
+     geo.setAttribute('uv',new THREE.Float32BufferAttribute(B.u,2));geo.setAttribute('color',new THREE.Float32BufferAttribute(B.c,3));metreUV(geo,S);parMesh.add(new THREE.Mesh(geo,M));}
+   scene.add(parMesh);G=G0;
+   const rf=new THREE.Mesh(new THREE.PlaneGeometry(17.2,18),roofM);rf.rotation.x=-Math.PI/2;rf.position.set(0,100.004,8);rf.geometry.attributes.uv.array.forEach((v,i,a)=>{a[i]=v*(i%2?18:17.2)/2.4;});scene.add(rf);}   /* concrete pavers on my roof */
   if(CY.landmark)CY.landmark(opts.time==='night');
   if(CY.ranges)CY.ranges.forEach(q=>mountainRange(q));   /* the city's landmark, built into the same mesh */
   const mesh=()=>{const geo=new THREE.BufferGeometry();
@@ -3680,7 +3861,37 @@ function syncOpts(){document.querySelectorAll('.seg').forEach(seg=>seg.querySele
     b.querySelector('small').innerHTML=G.kind+'<br>'+G.note+(lk?'<br><em>🔒 마켓 '+(SHOP.find(q=>q.k===b.dataset.g)||{price:500}).price+'점</em>':'');});
   showPts();
   $('#start .sub').textContent=city().sub+' · 프로토타입 0.1';
-  $('#rangeNote').textContent=NEAR()?'근거리: 적이 55~190m 안에 있어 스코프로 전신이 보여요. 대신 가까운 적일수록 조금 더 빨리 조준하고 쏴요(거리가 절반이면 25% 빨라요).':'장거리: 적이 200~800m 밖에 있어요. 조준·사격 시간은 레벨대로예요.';}
+  $('#rangeNote').textContent=NEAR()?'근거리: 적이 55~190m 안에 있어 스코프로 전신이 보여요. 대신 가까운 적일수록 조금 더 빨리 조준하고 쏴요(거리가 절반이면 25% 빨라요).':'장거리: 적이 200~800m 밖에 있어요. 조준·사격 시간은 레벨대로예요.';
+  menuSync();}
+/* the start menu: five pages swiped sideways (or by the tabs, arrows, dots, ← → keys, a mouse drag); the briefing sums up the picks */
+const GEO={nyc:'40.7128°N 74.0060°W',seoul:'37.5665°N 126.9780°E',dubai:'25.2048°N 55.2708°E',london:'51.5074°N 0.1278°W'};
+const segTxt=k=>{const b=document.querySelector('.seg[data-k="'+k+'"] button[aria-pressed=true]');return b?b.textContent:'';};
+function menuSync(){
+  const g=gun(),h=HEROES[opts.hero]||HEROES.m,el=(t,c,s)=>{const d=document.createElement(t);d.textContent=c;if(s){const m=document.createElement('small');m.textContent=s;d.append(m);}return d;};
+  const B=$('#brief');B.textContent='';
+  for(const [k,v,s] of [['작전지',segTxt('city'),city().sub],['조건',segTxt('time')+' · '+(LEVEL>=2?'날씨 무작위':segTxt('weather'))+' · '+segTxt('range')],['요원',h.name],['화기',g.name,g.note]])B.append(el('dt',k),el('dd',v,s));
+  $('#mGeo').textContent=GEO[opts.city]||'';$('#mWx').textContent=segTxt('time')+' · '+segTxt('weather');
+  $('#mCode').textContent=String(opts.city||'nyc').toUpperCase()+'-'+String(LEVEL).padStart(2,'0');
+}
+const PG=$('#pages'),PGN=PG.children.length;let pgI=0;
+function pgMark(i){pgI=i;document.querySelectorAll('.dTabs button').forEach((b,k)=>b.setAttribute('aria-selected',String(k===i)));
+  document.querySelectorAll('#pgDots i').forEach((d,k)=>d.classList.toggle('on',k===i));$('#pgPrev').disabled=i===0;$('#pgNext').disabled=i===PGN-1;}
+let pgAuto=0;   /* while a tab, arrow or key scrolls the pages, the tabs don't flick through the pages passed on the way */
+function pgGo(i,instant){i=clamp(i,0,PGN-1);PG.style.scrollSnapType='';pgAuto=instant?0:performance.now()+900;PG.scrollTo({left:i*PG.clientWidth,behavior:instant?'instant':'smooth'});pgMark(i);}
+PG.addEventListener('scroll',()=>{if(pgDrag)return;if(pgAuto){if(performance.now()<pgAuto&&Math.abs(PG.scrollLeft-pgI*PG.clientWidth)>2)return;pgAuto=0;}
+  const i=Math.round(PG.scrollLeft/Math.max(1,PG.clientWidth));if(i!==pgI)pgMark(i);},{passive:true});
+document.querySelectorAll('.dTabs button').forEach(b=>b.addEventListener('click',()=>pgGo(+b.dataset.p)));
+$('#pgPrev').addEventListener('click',()=>pgGo(pgI-1));$('#pgNext').addEventListener('click',()=>pgGo(pgI+1));
+addEventListener('keydown',e=>{if($('#start').hidden||S.running||!$('#sheet').hidden)return;if(e.key==='ArrowRight'){e.preventDefault();pgGo(pgI+1);}else if(e.key==='ArrowLeft'){e.preventDefault();pgGo(pgI-1);}});
+addEventListener('resize',()=>{if(!$('#start').hidden)pgGo(pgI,true);});
+/* a mouse can drag the pages too (touch scrolls them natively); a drag never counts as a click on what it started on */
+let pgDrag=null;
+PG.addEventListener('pointerdown',e=>{if(e.pointerType!=='mouse'||e.button)return;pgDrag={x:e.clientX,s:PG.scrollLeft,moved:false};});
+addEventListener('pointermove',e=>{if(!pgDrag)return;const dx=e.clientX-pgDrag.x;if(Math.abs(dx)>6&&!pgDrag.moved){pgDrag.moved=true;PG.style.scrollSnapType='none';PG.style.scrollBehavior='auto';}if(pgDrag.moved)PG.scrollLeft=pgDrag.s-dx;});
+addEventListener('pointerup',e=>{if(!pgDrag)return;const d=pgDrag;pgDrag=null;if(!d.moved)return;PG.style.scrollBehavior='';
+  const dx=e.clientX-d.x,i0=Math.round(d.s/Math.max(1,PG.clientWidth));pgGo(Math.abs(dx)>PG.clientWidth*.15?i0-Math.sign(dx):i0);
+  const stop=ev=>{ev.stopPropagation();ev.preventDefault();};PG.addEventListener('click',stop,{capture:true,once:true});setTimeout(()=>PG.removeEventListener('click',stop,{capture:true}),50);});
+pgMark(0);
 document.querySelectorAll('.gun').forEach(b=>b.addEventListener('click',()=>{
   if(!OWN[b.dataset.g]){openMarket('이 총은 마켓에서 살 수 있어요.');return;}
   opts.gun=b.dataset.g;try{localStorage.setItem('sniperDuel.gun',opts.gun);}catch(e){}
@@ -4155,7 +4366,7 @@ function boot(data){
   try{drawGunCards();}catch(e){}
 }
 document.addEventListener('visibilitychange',()=>{if(document.hidden)return;if(S.running)keepAwake();else checkUpdate();});
-window.__sd={ret:()=>RET.L,renderer,scene,enemyFire,ebullets,city:()=>CL&&Object.assign(CL,{heliPos:()=>({x:CL.heli.x,y:CL.heli.y,z:CL.heli.z}),bus:()=>CLA?CLA.bus.gain.value:null}),shop:()=>({PTS,OWN}),setPts:n=>{PTS=n;saveShop();showPts();},setOwn:o=>{Object.assign(OWN,o);saveShop();attachAvatar();vm=null;syncOpts();},openMarket,award,hitDamage,isIR:()=>irOn,parVisible:()=>!!(parMesh&&parMesh.visible),endShow,fitFall,fallAt,fallPts,wallPush,startShow,setLevel:n=>{LEVEL=n;saveLevel();showLevel();},getLevel:()=>LEVEL,resetShop,rules:()=>({SAFE_T,FIRE_T,ENEMY_N}),covers:()=>COVERS,rinfo:()=>({calls:renderer.info.render.calls,tris:renderer.info.render.triangles}),signs:()=>SIGNS,signPos,concL,missPlan,markBodyMiss,sndGrunt,syncT,endGame,enemyEvade,fire,traceShot,enemyParts,shotCam,enemySpots,relocate,castRay,par,GX,GZ,rangeNow,getBX:()=>BX,camera,enemies,getS:()=>S,LIM,eSafe,eFire,setMag,setMode,kill,playerHit,model:()=>!!MODEL,HIT_PARTS,HP,radio,musicApply,curMusic:()=>MS&&MS.tr.n,openSheet,closeSheet,isPaused:()=>paused,spotter,VM_POS,VM_ROT,heroModel:k=>!!(HEROES[k]&&HEROES[k].model),avatar:()=>avatar,opts};
+window.__sd={ret:()=>RET.L,renderer,scene,CITYM,parMesh:()=>parMesh,pgGo,pgI:()=>pgI,enemyFire,ebullets,city:()=>CL&&Object.assign(CL,{heliPos:()=>({x:CL.heli.x,y:CL.heli.y,z:CL.heli.z}),bus:()=>CLA?CLA.bus.gain.value:null}),shop:()=>({PTS,OWN}),setPts:n=>{PTS=n;saveShop();showPts();},setOwn:o=>{Object.assign(OWN,o);saveShop();attachAvatar();vm=null;syncOpts();},openMarket,award,hitDamage,isIR:()=>irOn,parVisible:()=>!!(parMesh&&parMesh.visible),endShow,fitFall,fallAt,fallPts,wallPush,startShow,setLevel:n=>{LEVEL=n;saveLevel();showLevel();},getLevel:()=>LEVEL,resetShop,rules:()=>({SAFE_T,FIRE_T,ENEMY_N}),covers:()=>COVERS,rinfo:()=>({calls:renderer.info.render.calls,tris:renderer.info.render.triangles}),signs:()=>SIGNS,signPos,concL,missPlan,markBodyMiss,sndGrunt,syncT,endGame,enemyEvade,fire,traceShot,enemyParts,shotCam,enemySpots,relocate,castRay,par,GX,GZ,rangeNow,getBX:()=>BX,camera,enemies,getS:()=>S,LIM,eSafe,eFire,setMag,setMode,kill,playerHit,model:()=>!!MODEL,HIT_PARTS,HP,radio,musicApply,curMusic:()=>MS&&MS.tr.n,openSheet,closeSheet,isPaused:()=>paused,spotter,VM_POS,VM_ROT,heroModel:k=>!!(HEROES[k]&&HEROES[k].model),avatar:()=>avatar,opts};
 const hot=window.claude&&window.claude.hot;
 if(hot&&hot.snapshot)hot.snapshot(()=>({opts}));
 if(hot&&hot.ready)hot.ready(boot);else boot(hot&&hot.data||{});
