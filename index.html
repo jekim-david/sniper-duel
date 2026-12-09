@@ -485,7 +485,7 @@ function syncT(){const live=enemies.filter(e=>e.alive);if(live.length){SAFE_T=Ma
 try{const c=localStorage.getItem('sniperDuel.city');if(c==='nyc'||c==='seoul'||c==='dubai'||c==='london')opts.city=c;}catch(e){}
 try{const h=localStorage.getItem('sniperDuel.hero');if(h==='m'||h==='f')opts.hero=h;const gn=localStorage.getItem('sniperDuel.gun');if(gn==='bolt'||gn==='supp'||gn==='heavy')opts.gun=gn;}catch(e){}
 /* auto-update: on the hosted copy, compare this build stamp with the file on the server and reload to the newest one */
-const BUILD='20261208-000240';
+const BUILD='20261209-210328';
 const checkUpdate=()=>{if(!/\.github\.io$/.test(location.hostname)||BUILD.indexOf('__')===0)return;
  fetch(location.pathname+'?_='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(t=>{const m=t.match(/const BUILD='([^']+)'/);if(!m||m[1]===BUILD||m[1].indexOf('__')===0)return;
   try{if(sessionStorage.getItem('sd_upd')===m[1])return;sessionStorage.setItem('sd_upd',m[1]);}catch(e){}location.replace(location.pathname+'?v='+m[1]);}).catch(()=>{});};
@@ -1802,7 +1802,7 @@ function enemyEvade(e,quiet){
   if(!quiet){toast('적 '+e.num+'이(가) 숨었어요 · 같은 건물 다른 층으로 옮기는 중');radio(clockOf(e)+' 이동','move',false,'적'+e.num+' '+(e.bld.lm?e.bld.name+' 다른 자리로':'같은 건물 다른 층으로'));}
 }
 function placeEnemyAt(e,sp){
-  const p=sp.p;e.level=sp.level;e.g.position.copy(p);e.g.lookAt(0,p.y,0);e.g.updateMatrixWorld(true);e.g.visible=true;
+  const p=sp.p;e.level=sp.level;e.winN=sp.n?sp.n.clone():null;e.g.position.copy(p);e.g.lookAt(0,p.y,0);e.g.updateMatrixWorld(true);e.g.visible=true;
   e.pitch=Math.atan2(EYE_AIM-(p.y+1.1),Math.hypot(p.x,p.z));
   const t=p.clone().setY(p.y+.74);e.dist=t.distanceTo(new THREE.Vector3(S.px,EYE_AIM,S.pz||0));e.kT=reactK(e.dist);e.brg=((Math.atan2(p.x,-p.z)/D2R)+360)%360;
   if(e.H){poseHuman(e.H,1,e.pitch,0,e.seed,0);e.torso=wp(e.H.B.spine_02);e.head=wp(e.H.B.head).add(new THREE.Vector3(0,.1,0));}
@@ -1837,7 +1837,7 @@ function makeEnemy(q,type){
 }
 function updEnemy(e,dt){
   e.flashT=Math.max(0,e.flashT-dt);
-  if(!e.alive){if(!e.fallHold&&e.fall<1)e.fall=Math.min(1,e.fall+dt*FALL_RATE);e.glintLevel=0;return;}
+  if(!e.alive){const fm=e.fallMax||1;if(!e.fallHold&&e.fall<fm)e.fall=Math.min(fm,e.fall+dt*FALL_RATE);e.glintLevel=0;return;}
   if(e.moving>0){e.moving-=dt;e.glintLevel=0;e.state='idle';if(e.moving<=0)placeEnemyAt(e,e.next);return;}
   if(S.over){e.glintLevel=0;return;}
   let gl=0;
@@ -2125,8 +2125,8 @@ const gun=()=>GUNS[opts.gun]||GUNS.bolt;
 /* ---- points and the market: kept in this browser ---- */
 let PTS=0,OWN={bolt:true,supp:false,heavy:false,ir:false,scope:false,vest:false,helmet:false};
 try{const d=JSON.parse(localStorage.getItem('sniperDuel.shop')||'null');if(d){PTS=Math.max(0,d.pts|0);Object.assign(OWN,d.own||{});OWN.bolt=true;}}catch(e){}
-/* starting over from level 1: everything bought in the market is gone (points stay), back to the basic rifle, no vest, no helmet */
-function resetShop(){OWN={bolt:true,supp:false,heavy:false,ir:false,scope:false,vest:false,helmet:false};opts.gun='bolt';saveShop();try{attachAvatar();}catch(e){}vm=null;syncOpts();}
+/* starting over from level 1: points back to 0 and everything bought in the market is gone: the basic rifle, no vest, no helmet, no optics */
+function resetShop(){PTS=0;S.irOn=false;OWN={bolt:true,supp:false,heavy:false,ir:false,scope:false,vest:false,helmet:false};opts.gun='bolt';saveShop();try{attachAvatar();}catch(e){}vm=null;syncOpts();showPts();}
 function saveShop(){try{localStorage.setItem('sniperDuel.shop',JSON.stringify({pts:PTS,own:OWN}));}catch(e){}}
 const PART_PTS={head:200,chest:100,belly:100};   /* arms and legs 50 */
 function award(k){const p=PART_PTS[k]||50;S.score=(S.score||0)+p;PTS+=p;saveShop();const v=$('#scV');if(v)v.textContent=S.score;return p;}
@@ -2365,10 +2365,12 @@ function poseHuman(H,w,pitch,t,seed,crouch,die){
   rotWorld(B.neck_01,X,(.12*w-pitch*.5+.2*crouch)*(1-d2)-.18*d2);rotWorld(B.head,Z,-.16*w+.3*d2*Math.sin(seed*2+.5));
   return{lens:w>.5?RW(0,.085,.64):H.bino.localToWorld(new THREE.Vector3(0,0,.07)),muzzle:RW(0,.02,1.28)};
 }
+const _qY=new THREE.Quaternion(),_Y1=new THREE.Vector3(0,1,0);
 function poseAll(dt){
   const t=S.time;
   for(const e of enemies){
     const tw=(e.state==='aim'||e.state==='fire')?1:0;e.w+=(tw-e.w)*Math.min(1,dt*3);
+    if(!e.alive&&e.q0&&(e.fallDy||e.fallOff)){e.g.quaternion.copy(e.q0).multiply(_qY.setFromAxisAngle(_Y1,e.fallDy*ease(e.fall/.55)));const o=enemyFallOff(e,e.fall);if(o)e.g.position.set(e.p0.x+o[0],e.p0.y,e.p0.z+o[1]);e.g.updateMatrixWorld(true);}   /* the turn found by fitEnemyFall */
     if(e.H){e.H.lift=e.lift||0;const p=poseHuman(e.H,e.w,e.pitch,t,e.seed,0,e.alive||e.fallHold?0:e.fall);if(e.alive){e.glint.position.copy(p.lens);e.flash.position.copy(p.muzzle);}}
     else if(!e.alive)e.inner.rotation.x=-ease(e.fall)*1.35;   /* box stand-in before the model loads */
   }
@@ -2401,6 +2403,47 @@ function wallPush(pts){
     if(y<frontH(p.x)+.06)lz=Math.max(lz,ROOF_IN.z0+r-p.z);
     if(y<.9){hz=Math.max(hz,p.z-(ROOF_IN.z1-r));lx=Math.max(lx,ROOF_IN.x0+r-p.x);hx=Math.max(hx,p.x-(ROOF_IN.x1-r));}}
   return[lx-hx,lz-hz];}
+/* an enemy's fall kept out of the walls: a sniper kneeling in a window has the facade right behind him, and on a landmark or a
+   roof there can be stonework or his cover close by. Before he goes down, the whole fall is tried pose by pose: straight back,
+   then turned a little and more either way (the turn follows the fall, so it reads as the hit twisting him). The first turn that
+   lets him go all the way down without a head, hand, foot or the rifle entering a solid box is taken; if none does, the one that
+   goes furthest, and he stops there, slumped against the wall instead of sinking into it. */
+function enemyBoxes(e){const p=e.g.position,o=[];
+  for(let i=0;i<BX.length;i+=6){if(BX[i+4]<=p.y+.05||BX[i+1]>p.y+2.6)continue;   /* not the floor he is on, not what is far above */
+    if(BX[i]>p.x+2.8||BX[i+3]<p.x-2.8||BX[i+2]>p.z+2.8||BX[i+5]<p.z-2.8)continue;o.push([BX[i],BX[i+1],BX[i+2],BX[i+3],BX[i+4],BX[i+5]]);}return o;}
+/* how deep a set of body points is in the boxes (summed, each point by its shallowest way out), and the level push that frees them */
+function ptsDepth(pts,bx){let s=0;for(const [p,r] of pts){const q=r*.8;let m=0;for(const b of bx)if(p.x>b[0]-q&&p.x<b[3]+q&&p.z>b[2]-q&&p.z<b[5]+q&&p.y>b[1]-q&&p.y<b[4]+q)
+  m=Math.max(m,Math.min(p.x-b[0]+q,b[3]+q-p.x,p.z-b[2]+q,b[5]+q-p.z,p.y-b[1]+q,b[4]+q-p.y));s+=m;}return s;}
+const ptsClash=(pts,bx,base)=>ptsDepth(pts,bx)>(base||0)+.03;
+function boxPush(pts,bx){let lx=0,hx=0,lz=0,hz=0;
+  for(const [p,r] of pts){const q=r*.8;for(const b of bx){if(!(p.x>b[0]-q&&p.x<b[3]+q&&p.z>b[2]-q&&p.z<b[5]+q&&p.y>b[1]-q&&p.y<b[4]+q))continue;
+    const ex=[b[0]-q-p.x,b[3]+q-p.x],ez=[b[2]-q-p.z,b[5]+q-p.z],mx=Math.abs(ex[0])<Math.abs(ex[1])?ex[0]:ex[1],mz=Math.abs(ez[0])<Math.abs(ez[1])?ez[0]:ez[1];
+    if(Math.abs(mx)<Math.abs(mz)){if(mx<0)hx=Math.min(hx,mx);else lx=Math.max(lx,mx);}else{if(mz<0)hz=Math.min(hz,mz);else lz=Math.max(lz,mz);}}}
+  return[lx+hx,lz+hz];}
+const SLIDE_MAX=.5;
+function fitEnemyFall(e){
+  e.fallMax=1;e.fallDy=0;e.fallOff=null;e.q0=e.g.quaternion.clone();e.p0=e.g.position.clone();const H=e.H;if(!H)return;
+  const bx=enemyBoxes(e);if(!bx.length)return;
+  const t=S.time,Yax=new THREE.Vector3(0,1,0);let best=null;
+  e.g.updateMatrixWorld(true);poseHuman(H,e.w,e.pitch,t,e.seed,0,0);const base=ptsDepth(fallPts(H,0),bx);   /* kneeling, a heel may already touch the wall: only going deeper counts */
+  /* in a window he must stay on what is under him: the sill (0.8 m out, the frame's width) or, behind cover, the balcony slab */
+  const sup=e.winN?(()=>{const n=e.winN,F=e.p0.clone().addScaledVector(n,-.45),lat=new THREE.Vector3(n.z,0,-n.x),U=concL()?1.4:.8,V=concL()?1.42:1.0;
+    return()=>{for(const k of ['pelvis','spine_02','spine_03','head']){const q=wp(H.B[k]).sub(F),u=q.dot(n),v=q.dot(lat);if(u>U||Math.abs(v)>V)return false;}return true;};})():()=>true;
+  for(const dy of [0,.45,-.45,.9,-.9,1.4,-1.4,1.9,-1.9,2.5,-2.5,Math.PI]){let ok=0,ox=0,oz=0;const offs=[[0,0]];
+    for(let i=1;i<=12;i++){const d=i/12,set=()=>{e.g.position.set(e.p0.x+ox,e.p0.y,e.p0.z+oz);e.g.updateMatrixWorld(true);poseHuman(H,e.w,e.pitch,t,e.seed,0,d);};
+      e.g.quaternion.copy(e.q0).multiply(new THREE.Quaternion().setFromAxisAngle(Yax,dy*ease(d/.55)));set();
+      let pts=fallPts(H,d);
+      for(let k=0;k<3&&ptsClash(pts,bx,base);k++){const w=boxPush(pts,bx);   /* the hit's push slides him off the wall, a little */
+        let nx=ox+w[0],nz=oz+w[1];const L=Math.hypot(nx,nz);if(L>SLIDE_MAX){nx*=SLIDE_MAX/L;nz*=SLIDE_MAX/L;}if(Math.abs(nx-ox)+Math.abs(nz-oz)<1e-4)break;ox=nx;oz=nz;set();pts=fallPts(H,d);}
+      if(ptsClash(pts,bx,base)||!sup())break;ok=d;offs.push([ox,oz]);}
+    const sl=Math.hypot(ox,oz),score=ok-.15*sl-.02*Math.abs(dy);
+    if(!best||score>best.score+1e-6)best={dy,ok,offs,score};if(ok>=1&&sl<.05)break;}
+  e.g.quaternion.copy(e.q0);e.g.position.copy(e.p0);e.g.updateMatrixWorld(true);poseHuman(H,e.w,e.pitch,t,e.seed,0,0);
+  e.fallDy=best.dy;e.fallMax=Math.max(.25,best.ok);e.fallOff=best.offs.length>1?best.offs:null;e.fitBase=base;
+}
+/* where the fitted fall puts him at fall f: the slide runs a step ahead of the pose, so nothing touches the wall in between */
+function enemyFallOff(e,f){const O=e.fallOff;if(!O)return null;const u=clamp(f*12+1,0,O.length-1),i=Math.floor(u),j=Math.min(O.length-1,i+1),k=u-i;
+  return[O[i][0]+(O[j][0]-O[i][0])*k,O[i][1]+(O[j][1]-O[i][1])*k];}
 const FALL_N=10;
 function fitFall(dir){
   const A=avatar,H=A&&A.H;if(!A)return;A.fit=null;if(!H)return;
@@ -2602,7 +2645,7 @@ function updCine(dt){
       cineCam.fov=42;cineCam.lookAt(look.x,look.y-(C.kind==='kill'||C.kind==='death'?.25*k:0),look.z);}
     if(C.kind==='wound'){const f=Math.sin(since*16)*.14*Math.exp(-since*3);C.e.inner.rotation.x=-f;C.e.inner.rotation.z=f*.6;}   /* flinches, but stays up */
     if(since>.35){   /* a beat on the hit, then the fall */
-      if(C.kind==='kill'){const e=C.e;e.fall=Math.min(1,e.fall+dt*FALL_RATE);}
+      if(C.kind==='kill'){const e=C.e;e.fall=Math.min(e.fallMax||1,e.fall+dt*FALL_RATE);}
       else if(C.kind==='death'&&avatar)avatar.fall=Math.min(1,avatar.fall+dt*FALL_RATE);
     }else if(C.kind==='death'&&avatar)avatar.hitT=.35-since;
   }
@@ -2628,7 +2671,7 @@ function endCine(){
   if(avatar)avatar.g.visible=true;if(C.e)C.e.inner.visible=true;
   if(!C.landed&&C.bone){const m=new THREE.Mesh(woundG,woundMat);m.position.copy(C.to);scene.add(m);C.bone.attach(m);}
   for(const b of bullets)b.spr.visible=true;for(const b of ebullets)b.spr.visible=true;
-  if(C.kind==='kill'){const e=C.e;e.fallHold=false;e.fall=1;}
+  if(C.kind==='kill'){const e=C.e;e.fallHold=false;e.fall=e.fallMax||1;}
   if(C.kind==='death'){if(avatar)avatar.fall=1;endGame(false);return;}
   if(C.after){C.after();return;}
   if(!S.running)return;
@@ -2981,6 +3024,7 @@ function markImpact(b,pt){
 function kill(e,head,from,to,o){
   e.alive=false;e.glint.visible=false;S.hits++;if(head)S.heads++;S.longest=Math.max(S.longest,e.dist);
   e.fallHold=true;   /* the kill cam lets the body fall when its bullet lands */
+  try{fitEnemyFall(e);}catch(err){e.fallMax=1;e.fallDy=0;}
   const last=enemies.every(o=>!o.alive);if(last)S.over=true;
   startCine('kill',Object.assign({from:from.clone(),to:to.clone(),e,head,part:head?'머리':'가슴',dist:e.dist,after:last?()=>endGame(true):null},o||{}));
 }
@@ -4263,7 +4307,7 @@ let resetArm=0;
 $('#lvlReset').addEventListener('click',()=>{const b=$('#lvlReset');
   if(!resetArm){b.classList.add('arm');b.textContent='한 번 더 누르면 레벨 1로 돌아가요';resetArm=setTimeout(()=>{resetArm=0;b.classList.remove('arm');b.textContent='처음부터 다시 · 레벨 1';},3000);return;}
   clearTimeout(resetArm);resetArm=0;b.classList.remove('arm');b.textContent='처음부터 다시 · 레벨 1';
-  LEVEL=1;saveLevel();showLevel();resetShop();toast('레벨 1부터 다시 시작해요 · 마켓 장비는 모두 초기화 · 날씨를 고르고 작전 시작');});
+  LEVEL=1;saveLevel();showLevel();resetShop();toast('레벨 1부터 다시 시작해요 · 포인트와 마켓 장비 모두 초기화 · 날씨를 고르고 작전 시작');});
 $('#again').addEventListener('click',startGame);
 $('#toMenu').addEventListener('click',showMenu);
 $('#menuBtn').addEventListener('click',()=>openSheet(true));
@@ -4366,7 +4410,7 @@ function boot(data){
   try{drawGunCards();}catch(e){}
 }
 document.addEventListener('visibilitychange',()=>{if(document.hidden)return;if(S.running)keepAwake();else checkUpdate();});
-window.__sd={ret:()=>RET.L,renderer,scene,CITYM,parMesh:()=>parMesh,pgGo,pgI:()=>pgI,enemyFire,ebullets,city:()=>CL&&Object.assign(CL,{heliPos:()=>({x:CL.heli.x,y:CL.heli.y,z:CL.heli.z}),bus:()=>CLA?CLA.bus.gain.value:null}),shop:()=>({PTS,OWN}),setPts:n=>{PTS=n;saveShop();showPts();},setOwn:o=>{Object.assign(OWN,o);saveShop();attachAvatar();vm=null;syncOpts();},openMarket,award,hitDamage,isIR:()=>irOn,parVisible:()=>!!(parMesh&&parMesh.visible),endShow,fitFall,fallAt,fallPts,wallPush,startShow,setLevel:n=>{LEVEL=n;saveLevel();showLevel();},getLevel:()=>LEVEL,resetShop,rules:()=>({SAFE_T,FIRE_T,ENEMY_N}),covers:()=>COVERS,rinfo:()=>({calls:renderer.info.render.calls,tris:renderer.info.render.triangles}),signs:()=>SIGNS,signPos,concL,missPlan,markBodyMiss,sndGrunt,syncT,endGame,enemyEvade,fire,traceShot,enemyParts,shotCam,enemySpots,relocate,castRay,par,GX,GZ,rangeNow,getBX:()=>BX,camera,enemies,getS:()=>S,LIM,eSafe,eFire,setMag,setMode,kill,playerHit,model:()=>!!MODEL,HIT_PARTS,HP,radio,musicApply,curMusic:()=>MS&&MS.tr.n,openSheet,closeSheet,isPaused:()=>paused,spotter,VM_POS,VM_ROT,heroModel:k=>!!(HEROES[k]&&HEROES[k].model),avatar:()=>avatar,opts};
+window.__sd={ret:()=>RET.L,renderer,scene,enemyBoxes,ptsClash,ptsDepth,fitEnemyFall,CITYM,parMesh:()=>parMesh,pgGo,pgI:()=>pgI,enemyFire,ebullets,city:()=>CL&&Object.assign(CL,{heliPos:()=>({x:CL.heli.x,y:CL.heli.y,z:CL.heli.z}),bus:()=>CLA?CLA.bus.gain.value:null}),shop:()=>({PTS,OWN}),setPts:n=>{PTS=n;saveShop();showPts();},setOwn:o=>{Object.assign(OWN,o);saveShop();attachAvatar();vm=null;syncOpts();},openMarket,award,hitDamage,isIR:()=>irOn,parVisible:()=>!!(parMesh&&parMesh.visible),endShow,fitFall,fallAt,fallPts,wallPush,startShow,setLevel:n=>{LEVEL=n;saveLevel();showLevel();},getLevel:()=>LEVEL,resetShop,rules:()=>({SAFE_T,FIRE_T,ENEMY_N}),covers:()=>COVERS,rinfo:()=>({calls:renderer.info.render.calls,tris:renderer.info.render.triangles}),signs:()=>SIGNS,signPos,concL,missPlan,markBodyMiss,sndGrunt,syncT,endGame,enemyEvade,fire,traceShot,enemyParts,shotCam,enemySpots,relocate,castRay,par,GX,GZ,rangeNow,getBX:()=>BX,camera,enemies,getS:()=>S,LIM,eSafe,eFire,setMag,setMode,kill,playerHit,model:()=>!!MODEL,HIT_PARTS,HP,radio,musicApply,curMusic:()=>MS&&MS.tr.n,openSheet,closeSheet,isPaused:()=>paused,spotter,VM_POS,VM_ROT,heroModel:k=>!!(HEROES[k]&&HEROES[k].model),avatar:()=>avatar,opts};
 const hot=window.claude&&window.claude.hot;
 if(hot&&hot.snapshot)hot.snapshot(()=>({opts}));
 if(hot&&hot.ready)hot.ready(boot);else boot(hot&&hot.data||{});
