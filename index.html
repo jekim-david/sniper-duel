@@ -23,6 +23,7 @@
 <link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon-180.png">
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
 <title>스나이퍼 듀얼 뉴욕</title>
+
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
 <style>
@@ -417,7 +418,7 @@ h1,h2{font:700 clamp(34px,6vw,48px)/1.05 "Noto Sans KR",system-ui;letter-spacing
       <li><b>사격</b>스코프로 바꾸고 숨참기를 한 번 누르면 3초 동안 흔들림이 멎고 배율이 2배가 돼요. 그때 발사. 쏘면 시간이 멈추고 탄이 어디에 맞는지 보여줘요. 머리나 가슴을 맞혀야 쓰러져요.</li>
       <li><b>생존</b>엄폐 없이 오래 있으면 조준당하고, 더 있으면 적들이 쏴요(레벨 1은 5초·10초). 엄폐하면 다시 안전해져요. 가슴은 방탄판이라 두 발, 얼굴은 한 발이면 쓰러져요(마켓의 방탄조끼·헬멧으로 더 버텨요).</li>
       <li><b>점수</b>적 팔·다리 50점, 가슴·배 100점, 머리 200점. 모은 포인트로 마켓에서 더 좋은 총, 적외선 망원경, 고배율 스코프, 방탄조끼, 특수 헬멧을 사요(각 500점).</li>
-      <li><b>레벨</b>작전에 성공할 때마다 레벨이 올라요. 조준·사격까지의 시간이 1초씩 줄고, 적이 한 명씩 늘고, 바람이 세져요.</li>
+      <li><b>레벨</b>작전에 성공할 때마다 레벨이 올라요. 조준·사격까지의 시간이 1초씩 줄고, 적이 한 명씩 늘고, 바람이 세져요. 레벨 3부터 적은 몸 절반 넘게 숨기고, 엄폐물 뒤로 숨었다 나오거나 옆으로 움직여요(레벨 4부터는 둘 다). 일어서는 순간과 멈추는 순간을 노리세요.</li>
     </ol>
     <p class="note">가로 화면 권장 · 드래그로 둘러보기, 두 손가락이나 휠로 배율 조절<br>PC: Space 발사 · Shift 숨 참기(3초) · 1 2 3 장비 · C 엄폐 · Q/E 왼쪽·오른쪽 이동 · R 영점</p>
     <p class="note">© 2026 jekim-david. All rights reserved.</p>
@@ -485,7 +486,7 @@ function syncT(){const live=enemies.filter(e=>e.alive);if(live.length){SAFE_T=Ma
 try{const c=localStorage.getItem('sniperDuel.city');if(c==='nyc'||c==='seoul'||c==='dubai'||c==='london')opts.city=c;}catch(e){}
 try{const h=localStorage.getItem('sniperDuel.hero');if(h==='m'||h==='f')opts.hero=h;const gn=localStorage.getItem('sniperDuel.gun');if(gn==='bolt'||gn==='supp'||gn==='heavy')opts.gun=gn;}catch(e){}
 /* auto-update: on the hosted copy, compare this build stamp with the file on the server and reload to the newest one */
-const BUILD='20261209-210328';
+const BUILD='20261211-205334';
 const checkUpdate=()=>{if(!/\.github\.io$/.test(location.hostname)||BUILD.indexOf('__')===0)return;
  fetch(location.pathname+'?_='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(t=>{const m=t.match(/const BUILD='([^']+)'/);if(!m||m[1]===BUILD||m[1].indexOf('__')===0)return;
   try{if(sessionStorage.getItem('sd_upd')===m[1])return;sessionStorage.setItem('sd_upd',m[1]);}catch(e){}location.replace(location.pathname+'?v='+m[1]);}).catch(()=>{});};
@@ -515,6 +516,9 @@ const levelRules=L=>{const k=Math.min(L,5)-1,kt=Math.min(L,4)-1;return{aim:5-kt,
    height of the cover's edge as seen at the sniper's head, in metres above where he kneels (head about 1.1-1.33, scope 1.07) */
 const CONC=[0,0,.55,.8,.95,1.03,1.18],CONC_N=['','','하체','가슴까지','어깨까지','머리만','이마만'];
 const concL=()=>CONC[Math.min(LEVEL,6)];
+/* from level 3 the enemies don't sit still: each one ducks out of sight behind his cover and comes up again (peek), or shuffles
+   along behind it from one end to the other (shift); from level 4 every enemy does both. He only fires once he is up and still. */
+const MOVE_LV=3;
 const saveLevel=()=>{try{localStorage.setItem('sniperDuel.level',String(LEVEL));}catch(e){}};
 let ENEMY_N=2;   /* enemies per game (set from the level) */
 const ARC=58;   /* enemies stay within this many degrees of straight out over my parapet */
@@ -1802,7 +1806,7 @@ function enemyEvade(e,quiet){
   if(!quiet){toast('적 '+e.num+'이(가) 숨었어요 · 같은 건물 다른 층으로 옮기는 중');radio(clockOf(e)+' 이동','move',false,'적'+e.num+' '+(e.bld.lm?e.bld.name+' 다른 자리로':'같은 건물 다른 층으로'));}
 }
 function placeEnemyAt(e,sp){
-  const p=sp.p;e.level=sp.level;e.winN=sp.n?sp.n.clone():null;e.g.position.copy(p);e.g.lookAt(0,p.y,0);e.g.updateMatrixWorld(true);e.g.visible=true;
+  const p=sp.p;e.level=sp.level;e.winN=sp.n?sp.n.clone():null;e.bh=undefined;if(e.H)e.H.duck=0;e.g.position.copy(p);e.g.lookAt(0,p.y,0);e.g.updateMatrixWorld(true);e.g.visible=true;
   e.pitch=Math.atan2(EYE_AIM-(p.y+1.1),Math.hypot(p.x,p.z));
   const t=p.clone().setY(p.y+.74);e.dist=t.distanceTo(new THREE.Vector3(S.px,EYE_AIM,S.pz||0));e.kT=reactK(e.dist);e.brg=((Math.atan2(p.x,-p.z)/D2R)+360)%360;
   if(e.H){poseHuman(e.H,1,e.pitch,0,e.seed,0);e.torso=wp(e.H.B.spine_02);e.head=wp(e.H.B.head).add(new THREE.Vector3(0,.1,0));}
@@ -1840,12 +1844,16 @@ function updEnemy(e,dt){
   if(!e.alive){const fm=e.fallMax||1;if(!e.fallHold&&e.fall<fm)e.fall=Math.min(fm,e.fall+dt*FALL_RATE);e.glintLevel=0;return;}
   if(e.moving>0){e.moving-=dt;e.glintLevel=0;e.state='idle';if(e.moving<=0)placeEnemyAt(e,e.next);return;}
   if(S.over){e.glintLevel=0;return;}
+  if(e.bh===undefined&&e.H)setBehave(e);
+  const bh=e.bh;if(bh)stepBehave(bh,dt);
   let gl=0;
   if(S.expo>=eFire(e)){
     /* volley: every enemy fires, staggered by its index, then again every few seconds */
     gl=1;if(e.state!=='fire'){e.state='fire';e.fireT=e.idx*1.3+R(0,.4);}
     if(S.grace>0)e.fireT=Math.max(e.fireT,S.grace+e.idx*1.3+.4);   /* after a hit nobody fires for a moment, then they restart staggered */
-    e.fireT-=dt;if(e.fireT<=0){enemyFire(e);e.fireT=R(2.4,3.8);}
+    e.fireT-=dt;if(e.fireT<=0){
+      if(bh&&(bh.duck>.1||bh.mv)){if(bh.peek&&!bh.up){bh.up=true;bh.t=R(1.2,1.8);}}   /* ducked or shuffling: he comes up / stops first */
+      else{enemyFire(e);e.fireT=R(2.4,3.8);if(bh&&bh.peek)bh.t=Math.min(bh.t,R(.45,.9));}}   /* shoot and duck */
   }else if(S.expo>=eSafe(e)){gl=1;e.state='aim';}
   else{
     e.state='idle';
@@ -1855,7 +1863,38 @@ function updEnemy(e,dt){
     if(e.glintT<=0){e.glintOn=R(.8,1.6)*(1+al);e.glintT=R(5,10);}
   }
   if(e.glintOn>0){e.glintOn-=dt;gl=Math.max(gl,.55);}
-  e.glintLevel=gl;
+  e.glintLevel=bh&&bh.duck>.5?0:gl;   /* ducked: his lens is behind the cover */
+}
+/* the level 3+ behaviour of one enemy at his perch: peek (up a few seconds, down a second or two) and/or shift (shuffle sideways
+   behind the cover, pause, shuffle back). The sideways room is tried first with his body against the boxes around him and,
+   on a roof, against the roof's edge, so he never walks into a wall or off the building. Not on a landmark's narrow perch. */
+function setBehave(e){
+  e.bh=null;if(LEVEL<MOVE_LV||!e.H)return;
+  const both=LEVEL>=4,lat=new THREE.Vector3(1,0,0).applyQuaternion(e.g.quaternion);lat.y=0;lat.normalize();
+  let amp=0,lo=0,hi=0;const wantShift=both||e.idx%2===1,base=e.g.position.clone();
+  if(wantShift&&!(e.bld&&e.bld.lm)){
+    const bx=enemyBoxes(e),H=e.H,t=S.time,b=e.bld,onRoof=!e.winN;
+    const at=x=>{e.g.position.copy(base).addScaledVector(lat,x);e.g.updateMatrixWorld(true);poseHuman(H,1,e.pitch,t,e.seed,.35);return ptsDepth(fallPts(H,0),bx);};
+    const d0=at(0),room=s=>{let a=0;for(const x of [.1,.2,.3,.4,.5,.6]){const p=base.clone().addScaledVector(lat,s*x);   /* free room on one side, stepped out */
+        if(onRoof&&b&&(Math.abs(p.x-b.x)>b.hw-.5||Math.abs(p.z-b.z)>b.hd-.5))break;if(at(s*x)>d0+.03)break;a=x;}return a;};
+    lo=-room(-1);hi=room(1);if(hi-lo>=.4){amp=hi-lo;}else{lo=hi=0;}
+    e.g.position.copy(base);e.g.updateMatrixWorld(true);poseHuman(H,1,e.pitch,t,e.seed,0);
+  }
+  const peek=both||!amp;
+  e.bh={peek,amp,lo,hi,base,lat,x:0,xT:Math.random()<.5?lo:hi,mv:false,wait:R(.5,2),duck:0,up:true,t:R(1,3),k:both?.8:1};
+}
+/* how much of an enemy I can see from my eye: the share of his body points with a clear line to them (tests) */
+function enemyVis(e,only){if(!e.H)return 1;const o=new THREE.Vector3(camX(),eyeAim(),camZ()),pts=(only||FALL_BONES).map(k=>e.H.B[k]).filter(Boolean).map(wp);pts.push(wp(e.H.B.head).add(_hUp));
+  let v=0;for(const p of pts){const d=p.clone().sub(o),L=d.length();d.divideScalar(L);if(castRay(o.x,o.y,o.z,d.x,d.y,d.z,L)>=L-.12)v++;}return v/pts.length;}
+function stepBehave(b,dt){
+  if(b.peek&&(b.t-=dt)<=0){b.up=!b.up;b.t=b.up?R(1.8,3.4)*b.k:R(1.1,2.4);}
+  if(b.amp){
+    if(b.wait>0)b.wait-=dt;
+    else{const dx=b.xT-b.x,st=.42*dt;
+      if(Math.abs(dx)<=st){b.x=b.xT;b.mv=false;b.wait=R(1.3,2.8)*b.k;const far=b.x>(b.lo+b.hi)/2?b.lo:b.hi;b.xT=far+(b.x-far)*R(0,.35);}   /* back the other way, not always all the way */
+      else{b.x+=Math.sign(dx)*st;b.mv=true;}}
+  }
+  const tg=b.peek&&!b.up?1:b.mv?.35:0;b.duck+=(tg-b.duck)*Math.min(1,dt*4.5);
 }
 function later(t,fn){timers.push({t,fn});}
 const chest=()=>leanPt().setY(eyeAim()-.33);
@@ -2334,10 +2373,11 @@ function poseHuman(H,w,pitch,t,seed,crouch,die){
   sp.updateMatrixWorld(true);
   const L=(x,y,z)=>sp.localToWorld(new THREE.Vector3(x,y,z)),D=(x,y,z)=>new THREE.Vector3(x,y,z).transformDirection(sp.matrixWorld);
   const X=D(1,0,0),Y=D(0,1,0),Z=D(0,0,1);
+  const dk=(H.duck||0)*(1-d2);   /* ducking right down behind cover: bowed over, head low (enemies, level 3+) */
   const py=(.5-.2*crouch)*(1-d1)+.14*d1,pz=-.06-.22*d1;
   B.pelvis.position.copy(B.pelvis.parent.worldToLocal(L(0,py,pz)));B.pelvis.updateMatrixWorld(true);
   if(die>0){rotWorld(B.pelvis,X,-1.0*d2);rotWorld(B.pelvis,Z,.12*d2*Math.sin(seed*3+1));}   /* roll back, a little to one side */
-  rotWorld(B.spine_01,X,(.14+.12*w+.35*crouch)*(1-d2)-.22*d2);rotWorld(B.spine_02,X,.06-.2*d2);
+  rotWorld(B.spine_01,X,(.14+.12*w+.35*crouch)*(1-d2)-.22*d2+.6*dk);rotWorld(B.spine_02,X,.06-.2*d2+.3*dk);
   rotWorld(B.spine_03,Y,(1-w)*.3*Math.sin(t*.35+seed)*(1-d2));if(die>0)rotWorld(B.spine_03,X,-.12*d2);
   /* legs: kneeling, then sliding out in front as the body goes down */
   const fl=L(.2,.09,.36).lerp(L(.17,.1,.62),d1),fr=L(-.17,.1,-.5).lerp(L(-.2,.1,.55),d1);
@@ -2353,7 +2393,7 @@ function poseHuman(H,w,pitch,t,seed,crouch,die){
   }
   H.rifle.updateMatrixWorld(true);
   const RW=(x,y,z)=>H.rifle.localToWorld(new THREE.Vector3(x,y,z));
-  const bp=new THREE.Vector3(hd.x,hd.y+.08,hd.z+.17);H.bino.position.copy(bp);H.bino.rotation.set(-pitch*.5,0,0);H.bino.visible=w<.5&&die<.05;H.bino.updateMatrixWorld(true);
+  const bp=new THREE.Vector3(hd.x,hd.y+.08,hd.z+.17);H.bino.position.copy(bp);H.bino.rotation.set(-pitch*.5,0,0);H.bino.visible=w<.5&&die<.05&&dk<.4;H.bino.updateMatrixWorld(true);
   let tR=L(bp.x-.06,bp.y-.04,bp.z-.05).lerp(RW(0,-.08,.26),w),tL=L(bp.x+.06,bp.y-.04,bp.z-.05).lerp(RW(0,-.04,.56),w);
   if(die>0){   /* arms thrown wide and up, then down to rest on the ground beside the head */
     const sR=wp(B.upperarm_r),sL=wp(B.upperarm_l),up=wp(B.neck_01).sub(wp(B.spine_01)).normalize(),gy=sp.localToWorld(new THREE.Vector3()).y;
@@ -2362,16 +2402,18 @@ function poseHuman(H,w,pitch,t,seed,crouch,die){
   }
   limb(B.upperarm_r,B.lowerarm_r,B.hand_r,tR,H.la,D(-1,-.8,-.4).lerp(D(-.3,-1,0),d3).normalize());
   limb(B.upperarm_l,B.lowerarm_l,B.hand_l,tL,H.la,D(.6,-1,-.2).lerp(D(.3,-1,0),d3).normalize());
-  rotWorld(B.neck_01,X,(.12*w-pitch*.5+.2*crouch)*(1-d2)-.18*d2);rotWorld(B.head,Z,-.16*w+.3*d2*Math.sin(seed*2+.5));
+  rotWorld(B.neck_01,X,(.12*w-pitch*.5+.2*crouch)*(1-d2)-.18*d2+.3*dk);rotWorld(B.head,Z,-.16*w+.3*d2*Math.sin(seed*2+.5));
   return{lens:w>.5?RW(0,.085,.64):H.bino.localToWorld(new THREE.Vector3(0,0,.07)),muzzle:RW(0,.02,1.28)};
 }
-const _qY=new THREE.Quaternion(),_Y1=new THREE.Vector3(0,1,0);
+const _qY=new THREE.Quaternion(),_Y1=new THREE.Vector3(0,1,0),_hUp=new THREE.Vector3(0,.1,0);
+const eCrouch=e=>e.H?Math.min(1,(e.H.duck||0)*1.4):0;   /* a ducking enemy kneels lower too */
 function poseAll(dt){
   const t=S.time;
   for(const e of enemies){
-    const tw=(e.state==='aim'||e.state==='fire')?1:0;e.w+=(tw-e.w)*Math.min(1,dt*3);
+    const b=e.alive&&e.H?e.bh:null,tw=(e.state==='aim'||e.state==='fire')&&!(b&&b.peek&&!b.up)?1:0;e.w+=(tw-e.w)*Math.min(1,dt*3);
     if(!e.alive&&e.q0&&(e.fallDy||e.fallOff)){e.g.quaternion.copy(e.q0).multiply(_qY.setFromAxisAngle(_Y1,e.fallDy*ease(e.fall/.55)));const o=enemyFallOff(e,e.fall);if(o)e.g.position.set(e.p0.x+o[0],e.p0.y,e.p0.z+o[1]);e.g.updateMatrixWorld(true);}   /* the turn found by fitEnemyFall */
-    if(e.H){e.H.lift=e.lift||0;const p=poseHuman(e.H,e.w,e.pitch,t,e.seed,0,e.alive||e.fallHold?0:e.fall);if(e.alive){e.glint.position.copy(p.lens);e.flash.position.copy(p.muzzle);}}
+    if(b&&!(e.moving>0)){e.g.position.copy(b.base).addScaledVector(b.lat,b.x);e.g.updateMatrixWorld(true);e.H.duck=b.duck;}   /* level 3+: where his peek / shuffle has him */
+    if(e.H){e.H.lift=e.lift||0;const p=poseHuman(e.H,e.w,e.pitch,t,e.seed,eCrouch(e),e.alive||e.fallHold?0:e.fall);if(e.alive){e.glint.position.copy(p.lens);e.flash.position.copy(p.muzzle);if(b){e.torso=wp(e.H.B.spine_02);e.head=wp(e.H.B.head).add(_hUp);}}}
     else if(!e.alive)e.inner.rotation.x=-ease(e.fall)*1.35;   /* box stand-in before the model loads */
   }
   if(avatar){
@@ -2425,12 +2467,12 @@ function fitEnemyFall(e){
   e.fallMax=1;e.fallDy=0;e.fallOff=null;e.q0=e.g.quaternion.clone();e.p0=e.g.position.clone();const H=e.H;if(!H)return;
   const bx=enemyBoxes(e);if(!bx.length)return;
   const t=S.time,Yax=new THREE.Vector3(0,1,0);let best=null;
-  e.g.updateMatrixWorld(true);poseHuman(H,e.w,e.pitch,t,e.seed,0,0);const base=ptsDepth(fallPts(H,0),bx);   /* kneeling, a heel may already touch the wall: only going deeper counts */
+  e.g.updateMatrixWorld(true);poseHuman(H,e.w,e.pitch,t,e.seed,eCrouch(e),0);const base=ptsDepth(fallPts(H,0),bx);   /* kneeling, a heel may already touch the wall: only going deeper counts */
   /* in a window he must stay on what is under him: the sill (0.8 m out, the frame's width) or, behind cover, the balcony slab */
   const sup=e.winN?(()=>{const n=e.winN,F=e.p0.clone().addScaledVector(n,-.45),lat=new THREE.Vector3(n.z,0,-n.x),U=concL()?1.4:.8,V=concL()?1.42:1.0;
     return()=>{for(const k of ['pelvis','spine_02','spine_03','head']){const q=wp(H.B[k]).sub(F),u=q.dot(n),v=q.dot(lat);if(u>U||Math.abs(v)>V)return false;}return true;};})():()=>true;
   for(const dy of [0,.45,-.45,.9,-.9,1.4,-1.4,1.9,-1.9,2.5,-2.5,Math.PI]){let ok=0,ox=0,oz=0;const offs=[[0,0]];
-    for(let i=1;i<=12;i++){const d=i/12,set=()=>{e.g.position.set(e.p0.x+ox,e.p0.y,e.p0.z+oz);e.g.updateMatrixWorld(true);poseHuman(H,e.w,e.pitch,t,e.seed,0,d);};
+    for(let i=1;i<=12;i++){const d=i/12,set=()=>{e.g.position.set(e.p0.x+ox,e.p0.y,e.p0.z+oz);e.g.updateMatrixWorld(true);poseHuman(H,e.w,e.pitch,t,e.seed,eCrouch(e),d);};
       e.g.quaternion.copy(e.q0).multiply(new THREE.Quaternion().setFromAxisAngle(Yax,dy*ease(d/.55)));set();
       let pts=fallPts(H,d);
       for(let k=0;k<3&&ptsClash(pts,bx,base);k++){const w=boxPush(pts,bx);   /* the hit's push slides him off the wall, a little */
@@ -2438,7 +2480,7 @@ function fitEnemyFall(e){
       if(ptsClash(pts,bx,base)||!sup())break;ok=d;offs.push([ox,oz]);}
     const sl=Math.hypot(ox,oz),score=ok-.15*sl-.02*Math.abs(dy);
     if(!best||score>best.score+1e-6)best={dy,ok,offs,score};if(ok>=1&&sl<.05)break;}
-  e.g.quaternion.copy(e.q0);e.g.position.copy(e.p0);e.g.updateMatrixWorld(true);poseHuman(H,e.w,e.pitch,t,e.seed,0,0);
+  e.g.quaternion.copy(e.q0);e.g.position.copy(e.p0);e.g.updateMatrixWorld(true);poseHuman(H,e.w,e.pitch,t,e.seed,eCrouch(e),0);
   e.fallDy=best.dy;e.fallMax=Math.max(.25,best.ok);e.fallOff=best.offs.length>1?best.offs:null;e.fitBase=base;
 }
 /* where the fitted fall puts him at fall f: the slide runs a step ahead of the pose, so nothing touches the wall in between */
@@ -3837,7 +3879,7 @@ function beginPlay(){
 /* the level line on the start screen, and the weather picker only while still on level 1 */
 function showLevel(){
   const L=levelRules(LEVEL);
-  $('#lvl').innerHTML='<b>레벨 '+LEVEL+'</b> 적 '+L.n+'명 · 노출 '+L.aim+'초면 조준 · '+L.fire+'초면 사격 · 바람 x'+L.wind.toFixed(2).replace(/0$/,'').replace(/\.$/,'')+(LEVEL>=2?' · 적 엄폐: '+(LEVEL>=5?CONC_N[Math.min(LEVEL,6)]+' 보임':CONC_N[Math.min(LEVEL,6)]+' 가림'):'');
+  $('#lvl').innerHTML='<b>레벨 '+LEVEL+'</b> 적 '+L.n+'명 · 노출 '+L.aim+'초면 조준 · '+L.fire+'초면 사격 · 바람 x'+L.wind.toFixed(2).replace(/0$/,'').replace(/\.$/,'')+(LEVEL>=2?' · 적 엄폐: '+(LEVEL>=5?CONC_N[Math.min(LEVEL,6)]+' 보임':CONC_N[Math.min(LEVEL,6)]+' 가림'):'')+(LEVEL>=4?' · 숨었다 나오며 이동':LEVEL>=3?' · 숨었다 나오거나 이동':'');
   $('#lvlReset').hidden=LEVEL<=1;
   const first=LEVEL<=1;document.querySelectorAll('[data-k=weather] button').forEach(b=>b.disabled=!first);
   $('#wxNote').hidden=first;
@@ -4410,7 +4452,7 @@ function boot(data){
   try{drawGunCards();}catch(e){}
 }
 document.addEventListener('visibilitychange',()=>{if(document.hidden)return;if(S.running)keepAwake();else checkUpdate();});
-window.__sd={ret:()=>RET.L,renderer,scene,enemyBoxes,ptsClash,ptsDepth,fitEnemyFall,CITYM,parMesh:()=>parMesh,pgGo,pgI:()=>pgI,enemyFire,ebullets,city:()=>CL&&Object.assign(CL,{heliPos:()=>({x:CL.heli.x,y:CL.heli.y,z:CL.heli.z}),bus:()=>CLA?CLA.bus.gain.value:null}),shop:()=>({PTS,OWN}),setPts:n=>{PTS=n;saveShop();showPts();},setOwn:o=>{Object.assign(OWN,o);saveShop();attachAvatar();vm=null;syncOpts();},openMarket,award,hitDamage,isIR:()=>irOn,parVisible:()=>!!(parMesh&&parMesh.visible),endShow,fitFall,fallAt,fallPts,wallPush,startShow,setLevel:n=>{LEVEL=n;saveLevel();showLevel();},getLevel:()=>LEVEL,resetShop,rules:()=>({SAFE_T,FIRE_T,ENEMY_N}),covers:()=>COVERS,rinfo:()=>({calls:renderer.info.render.calls,tris:renderer.info.render.triangles}),signs:()=>SIGNS,signPos,concL,missPlan,markBodyMiss,sndGrunt,syncT,endGame,enemyEvade,fire,traceShot,enemyParts,shotCam,enemySpots,relocate,castRay,par,GX,GZ,rangeNow,getBX:()=>BX,camera,enemies,getS:()=>S,LIM,eSafe,eFire,setMag,setMode,kill,playerHit,model:()=>!!MODEL,HIT_PARTS,HP,radio,musicApply,curMusic:()=>MS&&MS.tr.n,openSheet,closeSheet,isPaused:()=>paused,spotter,VM_POS,VM_ROT,heroModel:k=>!!(HEROES[k]&&HEROES[k].model),avatar:()=>avatar,opts};
+window.__sd={setBehave,stepBehave,enemyVis,ret:()=>RET.L,renderer,scene,enemyBoxes,ptsClash,ptsDepth,fitEnemyFall,CITYM,parMesh:()=>parMesh,pgGo,pgI:()=>pgI,enemyFire,ebullets,city:()=>CL&&Object.assign(CL,{heliPos:()=>({x:CL.heli.x,y:CL.heli.y,z:CL.heli.z}),bus:()=>CLA?CLA.bus.gain.value:null}),shop:()=>({PTS,OWN}),setPts:n=>{PTS=n;saveShop();showPts();},setOwn:o=>{Object.assign(OWN,o);saveShop();attachAvatar();vm=null;syncOpts();},openMarket,award,hitDamage,isIR:()=>irOn,parVisible:()=>!!(parMesh&&parMesh.visible),endShow,fitFall,fallAt,fallPts,wallPush,startShow,setLevel:n=>{LEVEL=n;saveLevel();showLevel();},getLevel:()=>LEVEL,resetShop,rules:()=>({SAFE_T,FIRE_T,ENEMY_N}),covers:()=>COVERS,rinfo:()=>({calls:renderer.info.render.calls,tris:renderer.info.render.triangles}),signs:()=>SIGNS,signPos,concL,missPlan,markBodyMiss,sndGrunt,syncT,endGame,enemyEvade,fire,traceShot,enemyParts,shotCam,enemySpots,relocate,castRay,par,GX,GZ,rangeNow,getBX:()=>BX,camera,enemies,getS:()=>S,LIM,eSafe,eFire,setMag,setMode,kill,playerHit,model:()=>!!MODEL,HIT_PARTS,HP,radio,musicApply,curMusic:()=>MS&&MS.tr.n,openSheet,closeSheet,isPaused:()=>paused,spotter,VM_POS,VM_ROT,heroModel:k=>!!(HEROES[k]&&HEROES[k].model),avatar:()=>avatar,opts};
 const hot=window.claude&&window.claude.hot;
 if(hot&&hot.snapshot)hot.snapshot(()=>({opts}));
 if(hot&&hot.ready)hot.ready(boot);else boot(hot&&hot.data||{});
