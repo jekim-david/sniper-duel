@@ -418,7 +418,7 @@ h1,h2{font:700 clamp(34px,6vw,48px)/1.05 "Noto Sans KR",system-ui;letter-spacing
       <li><b>사격</b>스코프로 바꾸고 숨참기를 한 번 누르면 3초 동안 흔들림이 멎고 배율이 2배가 돼요. 그때 발사. 쏘면 시간이 멈추고 탄이 어디에 맞는지 보여줘요. 머리나 가슴을 맞혀야 쓰러져요.</li>
       <li><b>생존</b>엄폐 없이 오래 있으면 조준당하고, 더 있으면 적들이 쏴요(레벨 1은 5초·10초). 엄폐하면 다시 안전해져요. 가슴은 방탄판이라 두 발, 얼굴은 한 발이면 쓰러져요(마켓의 방탄조끼·헬멧으로 더 버텨요).</li>
       <li><b>점수</b>적 팔·다리 50점, 가슴·배 100점, 머리 200점. 모은 포인트로 마켓에서 더 좋은 총, 적외선 망원경, 고배율 스코프, 방탄조끼, 특수 헬멧을 사요(각 500점).</li>
-      <li><b>레벨</b>작전에 성공할 때마다 레벨이 올라요. 조준·사격까지의 시간이 1초씩 줄고, 적이 한 명씩 늘고, 바람이 세져요. 적 중 정예 저격수(위장복)는 조준·사격까지 시간이 절반이에요(레벨 1~2는 1명, 레벨 3부터 2명). 레벨 3부터 적은 몸 절반 넘게 숨기고, 엄폐물 뒤로 숨었다 나오거나 옆으로 움직여요(레벨 4부터는 둘 다). 일어서는 순간과 멈추는 순간을 노리세요.</li>
+      <li><b>레벨</b>작전에 성공할 때마다 레벨이 올라요. 조준·사격까지의 시간이 1초씩 줄고, 적이 한 명씩 늘고, 바람이 세져요. 적 중 정예 저격수(위장복)는 조준·사격까지 시간이 절반이에요(레벨 1~2는 1명, 레벨 3부터 2명). 레벨 3부터 적은 몸 절반 넘게 숨기고, 엄폐물 뒤로 숨었다 나오거나 옆으로 움직여요(레벨 4부터는 둘 다). 자세를 바꾸거나 자리를 옮긴 뒤에는 최소 1.5초 머무르고, 내가 쏜 총알이 날아가는 동안에는 아무도 움직이지 않아요. 일어서는 순간과 멈추는 순간을 노리세요.</li>
     </ol>
     <p class="note">가로 화면 권장 · 드래그로 둘러보기, 두 손가락이나 휠로 배율 조절<br>PC: Space 발사 · Shift 숨 참기(3초) · 1 2 3 장비 · C 엄폐 · Q/E 왼쪽·오른쪽 이동 · R 영점</p>
     <p class="note">© 2026 jekim-david. All rights reserved.</p>
@@ -488,7 +488,7 @@ const CITY_KEYS=['nyc','seoul','dubai','london'],pickCity=prev=>{const ks=CITY_K
 try{const c=localStorage.getItem('sniperDuel.city');if(CITY_KEYS.includes(c))opts.city=c;else if(c==='mix'){opts.mix=true;opts.city=pickCity(null);}}catch(e){}
 try{const h=localStorage.getItem('sniperDuel.hero');if(h==='m'||h==='f')opts.hero=h;const gn=localStorage.getItem('sniperDuel.gun');if(gn==='bolt'||gn==='supp'||gn==='heavy')opts.gun=gn;}catch(e){}
 /* auto-update: on the hosted copy, compare this build stamp with the file on the server and reload to the newest one */
-const BUILD='20261212-124844';
+const BUILD='20261212-152159';
 const checkUpdate=()=>{if(!/\.github\.io$/.test(location.hostname)||BUILD.indexOf('__')===0)return;
  fetch(location.pathname+'?_='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(t=>{const m=t.match(/const BUILD='([^']+)'/);if(!m||m[1]===BUILD||m[1].indexOf('__')===0)return;
   try{if(sessionStorage.getItem('sd_upd')===m[1])return;sessionStorage.setItem('sd_upd',m[1]);}catch(e){}location.replace(location.pathname+'?v='+m[1]);}).catch(()=>{});};
@@ -631,6 +631,7 @@ for(const k in CITYM){const m=CITYM[k];m.envMap=cityEnv;m.combine=THREE.MixOpera
       .replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\n totalEmissiveRadiance += uUp*diffuseColor.rgb*smoothstep(30.0,1.0,vWY);')
       .replace('#include <envmap_fragment>',THREE.ShaderChunk.envmap_fragment.replace('outgoingLight = mix( outgoingLight, envColor.xyz, specularStrength * reflectivity );',
         'outgoingLight = mix( outgoingLight - totalEmissiveRadiance, envColor.xyz, clamp(specularStrength * reflectivity * (0.45 + 0.75 * vFres),0.0,0.92) ) + totalEmissiveRadiance;'));
+    fogGlow(sh);
     CITYM.__ok=/vFres/.test(sh.fragmentShader)&&/totalEmissiveRadiance;/.test(sh.fragmentShader);};}
 /* paint the sky box for this map: sky gradient, the sun's glare, a skyline of towers (lit windows after dark), the streets below */
 function paintEnv(T,night,dusk,sunOn){
@@ -774,7 +775,10 @@ const own=m=>{m.userData.own=true;return m;};
 let GF=null;
 function lit(fn){const g=G;G=GF;try{fn();}finally{G=g;}}
 const litMat=new THREE.MeshLambertMaterial({vertexColors:true,map:null,emissive:0xffffff,emissiveIntensity:0});
-litMat.onBeforeCompile=sh=>{sh.fragmentShader=sh.fragmentShader.replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\n totalEmissiveRadiance *= diffuseColor.rgb;');};
+litMat.onBeforeCompile=sh=>{sh.fragmentShader=sh.fragmentShader.replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\n totalEmissiveRadiance *= diffuseColor.rgb;');fogGlow(sh);};
+/* lit windows shine through rain, snow and fog: the light itself sees a thinner haze than the walls around it, so a downpour
+   greys the city out but never switches its lights off */
+function fogGlow(sh){sh.fragmentShader=sh.fragmentShader.replace('#include <fog_fragment>','#include <fog_fragment>\n#if defined( USE_FOG ) && defined( FOG_EXP2 )\n {float fL=1.0-exp(-0.32*fogDensity*fogDensity*fogDepth*fogDepth);gl_FragColor.rgb+=totalEmissiveRadiance*max(0.0,fogFactor-fL);}\n#endif');}
 const litK=t=>({day:0,dusk:.62,night:1})[t]||0;
 /* points of light: lamps, bridge lights, aircraft beacons (blinking) */
 const BEACONS=[];
@@ -1438,7 +1442,7 @@ function buildWorld(seed){
   BEACONS.length=0;BEAC_PTS=[];
   env={T,Wt};
   /* overcast skies: grey for rain, pale for snow, milky for fog */
-  const fogCol=new THREE.Color(T.fog);if(foggy)fogCol.lerp(new THREE.Color(Wt.tint!=null?Wt.tint:T.fogG),Wt.tintK||.65);
+  const fogCol=new THREE.Color(T.fog);if(foggy)fogCol.lerp(new THREE.Color(Wt.tint!=null?Wt.tint:T.fogG).multiplyScalar(opts.time==='night'?.72:1),Wt.tintK||.65);   /* at night the haze is darker, so the lit windows stand out in it */
   env.fogD=.00045*Wt.fog*(opts.time==='night'?1.2:1);
   scene.fog=new THREE.FogExp2(fogCol,env.fogD);
   scene.background=fogCol.clone();
@@ -1849,15 +1853,15 @@ function updEnemy(e,dt){
   if(e.moving>0){e.moving-=dt;e.glintLevel=0;e.state='idle';if(e.moving<=0)placeEnemyAt(e,e.next);return;}
   if(S.over){e.glintLevel=0;return;}
   if(e.bh===undefined&&e.H)setBehave(e);
-  const bh=e.bh;if(bh)stepBehave(bh,dt);
+  const bh=e.bh;if(bh&&!(S.shotHold>0))stepBehave(bh,dt);   /* my round is in the air: nobody moves until it lands */
   let gl=0;
   if(S.expo>=eFire(e)){
     /* volley: every enemy fires, staggered by its index, then again every few seconds */
     gl=1;if(e.state!=='fire'){e.state='fire';e.fireT=e.idx*1.3+R(0,.4);}
     if(S.grace>0)e.fireT=Math.max(e.fireT,S.grace+e.idx*1.3+.4);   /* after a hit nobody fires for a moment, then they restart staggered */
     e.fireT-=dt;if(e.fireT<=0){
-      if(bh&&(bh.duck>.1||bh.mv)){if(bh.peek&&!bh.up){bh.up=true;bh.t=R(1.2,1.8);}}   /* ducked or shuffling: he comes up / stops first */
-      else{enemyFire(e);e.fireT=R(2.4,3.8);if(bh&&bh.peek)bh.t=Math.min(bh.t,R(.45,.9));}}   /* shoot and duck */
+      if(bh&&(bh.duck>.1||bh.mv)){if(bh.peek&&!bh.up&&!bh.mv&&bh.age>=DWELL&&!(S.shotHold>0)){bh.up=true;bh.age=0;bh.t=R(DWELL,1.9);}}   /* ducked or shuffling: he comes up / stops first */
+      else{enemyFire(e);e.fireT=R(2.4,3.8);if(bh&&bh.peek)bh.t=Math.max(DWELL-bh.age,Math.min(bh.t,R(.45,.9)));}}   /* shoot and duck, once he has been up long enough */
   }else if(S.expo>=eSafe(e)){gl=1;e.state='aim';}
   else{
     e.state='idle';
@@ -1885,17 +1889,19 @@ function setBehave(e){
     e.g.position.copy(base);e.g.updateMatrixWorld(true);poseHuman(H,1,e.pitch,t,e.seed,0);
   }
   const peek=both||!amp;
-  e.bh={peek,amp,lo,hi,base,lat,x:0,xT:Math.random()<.5?lo:hi,mv:false,wait:R(.5,2),duck:0,up:true,t:R(1,3),k:both?.8:1};
+  e.bh={peek,amp,lo,hi,base,lat,x:0,xT:Math.random()<.5?lo:hi,mv:false,wait:R(DWELL,2.6),duck:0,up:true,t:R(DWELL,3),k:both?.8:1,age:0};
 }
+const DWELL=1.5;   /* every stop he makes, up, down or after a shuffle, lasts at least this long: time to line up a shot */
 /* how much of an enemy I can see from my eye: the share of his body points with a clear line to them (tests) */
 function enemyVis(e,only){if(!e.H)return 1;const o=new THREE.Vector3(camX(),eyeAim(),camZ()),pts=(only||FALL_BONES).map(k=>e.H.B[k]).filter(Boolean).map(wp);pts.push(wp(e.H.B.head).add(_hUp));
   let v=0;for(const p of pts){const d=p.clone().sub(o),L=d.length();d.divideScalar(L);if(castRay(o.x,o.y,o.z,d.x,d.y,d.z,L)>=L-.12)v++;}return v/pts.length;}
 function stepBehave(b,dt){
-  if(b.peek&&(b.t-=dt)<=0){b.up=!b.up;b.t=b.up?R(1.8,3.4)*b.k:R(1.1,2.4);}
+  b.age=(b.age||0)+dt;   /* how long he has held his current stance and spot */
+  if(b.peek&&(b.t-=dt)<=0&&!b.mv&&b.age>=DWELL){b.up=!b.up;b.age=0;b.t=b.up?Math.max(DWELL,R(1.8,3.4)*b.k):R(DWELL,2.6);}   /* never mid-shuffle */
   if(b.amp){
     if(b.wait>0)b.wait-=dt;
-    else{const dx=b.xT-b.x,st=.42*dt;
-      if(Math.abs(dx)<=st){b.x=b.xT;b.mv=false;b.wait=R(1.3,2.8)*b.k;const far=b.x>(b.lo+b.hi)/2?b.lo:b.hi;b.xT=far+(b.x-far)*R(0,.35);}   /* back the other way, not always all the way */
+    else if(b.mv||b.age>=DWELL){const dx=b.xT-b.x,st=.42*dt;
+      if(Math.abs(dx)<=st){b.x=b.xT;b.mv=false;b.age=0;b.wait=Math.max(DWELL,R(1.3,2.8)*b.k);const far=b.x>(b.lo+b.hi)/2?b.lo:b.hi;b.xT=far+(b.x-far)*R(0,.35);}   /* back the other way, not always all the way */
       else{b.x+=Math.sign(dx)*st;b.mv=true;}}
   }
   const tg=b.peek&&!b.up?1:b.mv?.35:0;b.duck+=(tg-b.duck)*Math.min(1,dt*4.5);
@@ -2847,6 +2853,7 @@ function fire(){
   dir.multiplyScalar(Math.cos(th)).addScaledVector(up,Math.sin(th)).normalize();
   const right=new THREE.Vector3(1,0,0).applyQuaternion(camera.quaternion).setY(0).normalize();
   const shot=traceShot(camera.position.clone(),dir.multiplyScalar(G.v0),right);
+  S.shotHold=Math.max(S.shotHold||0,(shot.pts.length-1)/120+.15);   /* the enemies hold still while the round flies, even if I skip the shot cam */
   S.expo+=2;
   S.recoil+=G.recoil;S.bpm+=3;sndShot(0,G.loud);buzz(G.loud>1.2?80:G.loud<.7?28:45);
   shotCam(shot);
@@ -3270,7 +3277,7 @@ function update(dt){
   {const tgt=S.mode==='scope'&&S.holding&&S.holdT<FOCUS_T?FOCUS_X:1,b0=S.boost;S.boost+=(tgt-S.boost)*Math.min(1,dt*9);if(Math.abs(S.boost-tgt)<.003)S.boost=tgt;if(S.boost!==b0)updateFov();}
   const bt=S.gasp>0?2.3:(S.holding?0:1);S.breathAmp+=(bt-S.breathAmp)*Math.min(1,dt*4);
   S.kick*=Math.exp(-dt*10);S.recoil*=Math.exp(-dt*6);S.shake*=Math.exp(-dt*5);
-  S.grace=Math.max(0,S.grace-dt);S.introT=Math.max(0,S.introT-dt);
+  S.grace=Math.max(0,S.grace-dt);S.shotHold=Math.max(0,(S.shotHold||0)-dt);S.introT=Math.max(0,S.introT-dt);
   S.reload=Math.max(0,S.reload-dt);S.flash=Math.max(0,S.flash-dt*1.5);S.birdCD-=dt;
   for(const e of enemies)updEnemy(e,dt);
   updBullets(dt);updFx(dt);
