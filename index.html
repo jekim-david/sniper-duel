@@ -488,7 +488,7 @@ const CITY_KEYS=['nyc','seoul','dubai','london'],pickCity=prev=>{const ks=CITY_K
 try{const c=localStorage.getItem('sniperDuel.city');if(CITY_KEYS.includes(c))opts.city=c;else if(c==='mix'){opts.mix=true;opts.city=pickCity(null);}}catch(e){}
 try{const h=localStorage.getItem('sniperDuel.hero');if(h==='m'||h==='f')opts.hero=h;const gn=localStorage.getItem('sniperDuel.gun');if(gn==='bolt'||gn==='supp'||gn==='heavy')opts.gun=gn;}catch(e){}
 /* auto-update: on the hosted copy, compare this build stamp with the file on the server and reload to the newest one */
-const BUILD='20261212-123124';
+const BUILD='20261212-124844';
 const checkUpdate=()=>{if(!/\.github\.io$/.test(location.hostname)||BUILD.indexOf('__')===0)return;
  fetch(location.pathname+'?_='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(t=>{const m=t.match(/const BUILD='([^']+)'/);if(!m||m[1]===BUILD||m[1].indexOf('__')===0)return;
   try{if(sessionStorage.getItem('sd_upd')===m[1])return;sessionStorage.setItem('sd_upd',m[1]);}catch(e){}location.replace(location.pathname+'?v='+m[1]);}).catch(()=>{});};
@@ -4526,17 +4526,17 @@ function buildItemPhoto(k){
   },{yaw:.3,pitch:.14,fov:24,fill:.74});
   return null;
 }
-/* the user's own product pictures (assets/market, cleaned of the checkerboard and the phone's overlays) take the market
-   card when there is one: scaled to fit the 1200x600 card, centred; a picture with its own backdrop gets rounded corners */
-const MK_PHOTO=['bolt','heavy','ir','scope','vest','helmet'],MKP={};
+/* real product photos (public domain, Wikimedia Commons; cut out of their white studio background, see THIRD_PARTY_NOTICES.md)
+   take the market cards: scaled to fit the 1200x600 card, centred */
+const MK_PHOTO=['bolt','supp','heavy','ir','scope','vest','helmet'],MKP={};
 function loadMarketPhotos(){for(const k of MK_PHOTO){const im=new Image();im.onload=()=>{MKP[k]=im;for(const q in PHOTO)if(q===k||q===k+'h')delete PHOTO[q];mkImg={};
     try{if(!$('#market').hidden)renderMarket();drawGunCards();}catch(e){}};im.src='assets/market/'+k+'.webp';}}
-function fitPhoto(k){const im=MKP[k],c=document.createElement('canvas');c.width=1200;c.height=600;const x=c.getContext('2d'),own=k==='ir'||k==='helmet',pad=own?40:24;
+function fitPhoto(k){const im=MKP[k],c=document.createElement('canvas');c.width=1200;c.height=600;const x=c.getContext('2d'),own=false,pad=24;
   const sc=Math.min((1200-2*pad)/im.width,(600-2*pad)/im.height),w=im.width*sc,h=im.height*sc,px=(1200-w)/2,py=(600-h)/2;
   x.save();if(own){x.beginPath();if(x.roundRect)x.roundRect(px,py,w,h,22);else x.rect(px,py,w,h);x.clip();}x.imageSmoothingQuality='high';x.drawImage(im,px,py,w,h);x.restore();
   if(k==='scope'){x.fillStyle='#ff6a1a';x.beginPath();if(x.roundRect)x.roundRect(1040,30,132,62,14);else x.rect(1040,30,132,62);x.fill();x.fillStyle='#111';x.font='900 40px system-ui';x.textAlign='center';x.fillText('x2',1106,75);}
   return c;}
-/* market pictures: the user's photo, else the studio render, else the 2D art */
+/* market pictures: the photo, else the studio render, else the 2D art */
 function photoOf(k,hd){const key=k+(hd?'h':'');if(key in PHOTO)return PHOTO[key];
   if(MKP[k])return PHOTO[key]=fitPhoto(k);if(MK_PHOTO.includes(k))return null;   /* its photo is still loading: the 2D art meanwhile */
   if(window.__noPhoto)return PHOTO[key]=null;
