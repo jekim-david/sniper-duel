@@ -487,7 +487,7 @@ const CITY_KEYS=['nyc','seoul','dubai','london'],pickCity=prev=>{const ks=CITY_K
 try{const c=localStorage.getItem('sniperDuel.city');if(CITY_KEYS.includes(c))opts.city=c;else if(c==='mix'){opts.mix=true;opts.city=pickCity(null);}}catch(e){}
 try{const h=localStorage.getItem('sniperDuel.hero');if(h==='m'||h==='f')opts.hero=h;const gn=localStorage.getItem('sniperDuel.gun');if(gn==='bolt'||gn==='supp'||gn==='heavy')opts.gun=gn;}catch(e){}
 /* auto-update: on the hosted copy, compare this build stamp with the file on the server and reload to the newest one */
-const BUILD='20261214-002450';
+const BUILD='20261214-005257';
 const checkUpdate=()=>{if(!/\.github\.io$/.test(location.hostname)||BUILD.indexOf('__')===0)return;
  fetch(location.pathname+'?_='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(t=>{const m=t.match(/const BUILD='([^']+)'/);if(!m||m[1]===BUILD||m[1].indexOf('__')===0)return;
   try{if(sessionStorage.getItem('sd_upd')===m[1])return;sessionStorage.setItem('sd_upd',m[1]);}catch(e){}location.replace(location.pathname+'?v='+m[1]);}).catch(()=>{});};
@@ -3362,7 +3362,7 @@ const windWord=s=>s<3?'(약)':s<6?'(중)':'(강)';
 function windDrift(){
   const rg=S.range!=null?S.range:S.zero,t=rg/gun().v0,right=new THREE.Vector3(1,0,0).applyQuaternion(camera.quaternion).setY(0).normalize();
   const d=.5*.7*gun().wind*env.wind.dot(right)*t*t,cm=Math.round(Math.abs(d)*100);
-  return cm<1?'십자 가운데로 명중':'바람 '+cm+'cm · 자동 보정, 십자 가운데로 명중';   /* the round always lands on the crosshair (aimedShot) */
+  return cm<1?'십자 가운데로 명중':'바람 자동 보정 · 십자로 명중';   /* the round always lands on the crosshair (aimedShot) */
 }
 /* ---- weather on screen: falling rain or snow, a haze veil while a wave passes, drops or flakes sticking to the lens ---- */
 const WXP=[],LWET=[];let wxLast=0;
